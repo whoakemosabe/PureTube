@@ -139,10 +139,11 @@ internal fun HomeSection(
     Box(Modifier.fillMaxSize()) {
         Hero(shownHero, dataSaver)
         Column(Modifier.fillMaxSize()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // The row carries the margins, so the bar and the mic, both 46 dp tall, share one centre line.
+            Row(Modifier.padding(start = 40.dp, top = 22.dp), verticalAlignment = Alignment.CenterVertically) {
                 SearchBar(onSearch)
                 Spacer(Modifier.width(12.dp))
-                VoiceButton { heard -> browse.search(heard); browse.select(TvSection.Search) }
+                VoiceButton(size = SEARCH_BAR_HEIGHT) { heard -> browse.search(heard); browse.select(TvSection.Search) }
             }
             HeroText(shownHero, if (hero == null) "Recommended" else focusedRow, Modifier.height(HERO_HEIGHT))
             when {
@@ -178,7 +179,7 @@ internal fun HomeSection(
 private fun SearchBar(onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.padding(start = 40.dp, top = 22.dp).width(420.dp).height(46.dp),
+        modifier = Modifier.width(420.dp).height(SEARCH_BAR_HEIGHT),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(23.dp)),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color.Black.copy(alpha = 0.45f),
@@ -313,6 +314,19 @@ private fun Shelf(
         // Back from a video: open the row scrolled to the tile that was played, so it exists to take focus.
         val row = androidx.compose.foundation.lazy.rememberLazyListState(
             initialFirstVisibleItemIndex = cards.indexOfFirst { it.key == restoreKey }.coerceAtLeast(0).let { (it - 1).coerceAtLeast(0) })
+        // Recommended hides YouTube's general shelves, so a page can add few tiles or none, and
+        // focus then never reaches a tile that asks for more. Keep reading while the row is
+        // short or its end is on screen, giving up after a few pages that added nothing.
+        var emptyPages by remember(model) { mutableStateOf(0) }
+        var lastCount by remember(model) { mutableStateOf(cards.size) }
+        LaunchedEffect(state.cards.size, state.appending, state.done, state.appendFailed) {
+            if (cards.size > lastCount) emptyPages = 0 else if (state.cards.isNotEmpty() && !state.appending) emptyPages++
+            lastCount = cards.size
+            if (!loadsMore || state.loading || state.appending || state.done || state.appendFailed) return@LaunchedEffect
+            if (emptyPages > SHELF_EMPTY_PAGES) return@LaunchedEffect
+            val lastShown = row.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            if (cards.size < SHELF_MIN_TILES || lastShown >= cards.size - SHELF_PREFETCH) model.loadMore()
+        }
         LazyRow(
             state = row,
             modifier = Modifier.fillMaxWidth().then(rowFocus?.let { Modifier.focusRequester(it) } ?: Modifier).focusRestorer(),
@@ -389,7 +403,11 @@ internal fun minutesLeft(duration: String, progress: Float): String? {
 
 private val HERO_EYEBROW = Color(0xFFFF6B85)
 private val HERO_HEIGHT = 186.dp
+/** The search bar and the mic beside it are the same height. */
+private val SEARCH_BAR_HEIGHT = 46.dp
 private val WIDE_TILE = 250.dp
 private val TALL_TILE = 136.dp
 private const val HERO_FADE_MS = 350
 private const val SHELF_PREFETCH = 4
+private const val SHELF_MIN_TILES = 40
+private const val SHELF_EMPTY_PAGES = 5

@@ -139,6 +139,8 @@ internal fun TvBrowse(
     val notice by browse.notice.collectAsStateWithLifecycle()
     var menuCard by remember { mutableStateOf<TvCard?>(null) }
     var sectionMenu by remember { mutableStateOf<TvSection?>(null) }
+    var lastHeld by remember { mutableStateOf<TvSection?>(null) }
+    val heldFocus = remember { FocusRequester() }
     // Back at the top asks once more before leaving, as on YouTube TV.
     var exitArmedAt by remember { mutableStateOf(0L) }
     var exitHint by remember { mutableStateOf<String?>(null) }
@@ -251,7 +253,30 @@ internal fun TvBrowse(
             onProfile = { if (account == null) onSignIn() else pick(TvSection.Settings) },
             // Moving through the sidebar only highlights; pressing picks the section and goes into it.
             onSelect = pick,
-            onHold = { if (it in REFRESHABLE) sectionMenu = it },
+            onHold = { if (it in REFRESHABLE) { sectionMenu = it; lastHeld = it } },
+            lastHeld = lastHeld,
+            held = sectionMenu,
+            heldMenu = { held ->
+            SectionMenu(held, browse.signedIn, values, onPick = { action ->
+                when (action) {
+                    SectionAction.Refresh -> {
+                        sectionMenu = null
+                        browse.refresh(held)
+                        pick(held)
+                        exitHint = "Refreshing ${held.label}…"
+                    }
+                    SectionAction.SignIn -> { sectionMenu = null; onSignIn() }
+                    SectionAction.Search -> { sectionMenu = null; pick(TvSection.Search) }
+                    SectionAction.Settings -> { sectionMenu = null; pick(TvSection.Settings) }
+                    // Switches stay open, so several can be flipped; the feed reads again on its own.
+                    else -> action.key?.let { key -> settings.set(key, values[key] != true) }
+                }
+            }, onClose = {
+                sectionMenu = null
+                scope.launch { requestFocusSoon(heldFocus) }
+            }, onLeave = { sectionMenu = null })
+            },
+            heldFocus = heldFocus,
             modifier = Modifier
                 .onFocusChanged {
                     if (it.hasFocus != sidebarFocused) picked = false
@@ -275,23 +300,6 @@ internal fun TvBrowse(
                 },
         )
         BrowseNotice(notice ?: exitHint, onDone = { browse.clearNotice(); exitHint = null }, Modifier.align(Alignment.TopCenter))
-        sectionMenu?.let { held ->
-            SectionMenu(held, browse.signedIn, values, onPick = { action ->
-                when (action) {
-                    SectionAction.Refresh -> {
-                        sectionMenu = null
-                        browse.refresh(held)
-                        pick(held)
-                        exitHint = "Refreshing ${held.label}…"
-                    }
-                    SectionAction.SignIn -> { sectionMenu = null; onSignIn() }
-                    SectionAction.Search -> { sectionMenu = null; pick(TvSection.Search) }
-                    SectionAction.Settings -> { sectionMenu = null; pick(TvSection.Settings) }
-                    // Switches stay open, so several can be flipped; the feed reads again on its own.
-                    else -> action.key?.let { key -> settings.set(key, values[key] != true) }
-                }
-            }, onClose = { sectionMenu = null })
-        }
         menuCard?.let { card ->
             LaunchedEffect(card.key) { browse.lookUpSubscription(card) }
             val subscribed by browse.menuSubscribed.collectAsStateWithLifecycle()
@@ -326,6 +334,12 @@ private fun Sidebar(
     onProfile: () -> Unit,
     onSelect: (TvSection) -> Unit,
     onHold: (TvSection) -> Unit,
+    /** The section whose hold menu is open; it opens right under that section. */
+    held: TvSection? = null,
+    heldMenu: @Composable (TvSection) -> Unit = {},
+    /** The section held last, which takes focus back when its menu closes. */
+    lastHeld: TvSection? = null,
+    heldFocus: FocusRequester? = null,
     modifier: Modifier = Modifier,
 ) {
     val width by animateDpAsState(if (open) SIDEBAR_OPEN else SIDEBAR_COLLAPSED, label = "sidebarWidth")
@@ -365,7 +379,8 @@ private fun Sidebar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(42.dp)
-                    .then(if (isSelected) Modifier.focusRequester(focus) else Modifier),
+                    .then(if (isSelected) Modifier.focusRequester(focus) else Modifier)
+                    .then(if (section == lastHeld && heldFocus != null) Modifier.focusRequester(heldFocus) else Modifier),
                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(24.dp)),
                 colors = ClickableSurfaceDefaults.colors(
                     containerColor = if (isSelected && open) TvColors.Frost else Color.Transparent,
@@ -387,6 +402,7 @@ private fun Sidebar(
                     }
                 }
             }
+            if (section == held) heldMenu(section)
         }
     }
 }
@@ -697,7 +713,7 @@ private fun SearchSection(browse: TvBrowseModels, onPlay: (TvCard, List<TvCard>)
             )
         }
         Spacer(Modifier.width(12.dp))
-        VoiceButton(runSearch)
+        VoiceButton(onHeard = runSearch)
       }
         SearchFilterPills(filters, browse::filterSearch, Modifier.padding(start = 40.dp, top = 14.dp))
         val showRows = query.isBlank() || typed.trim() != query

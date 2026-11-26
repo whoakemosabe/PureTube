@@ -4,7 +4,7 @@ import android.view.SurfaceView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -53,9 +54,12 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -89,6 +93,7 @@ import com.hhst.youtubelite.watch.chat.LiveChatViewModel
 import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
 @Composable
 internal fun TvApp(receiver: TvReceiver, engine: PlaybackApi, browse: TvBrowseModels, player: TvPlayerSession,
@@ -568,9 +573,13 @@ private fun VideoSurface(engine: PlaybackApi) {
 }
 
 /**
- * Laid out like the YouTube TV player: title and channel at the top left; at the bottom the
- * time and chapter, a chapter-split progress bar, then previous, play and next in the
- * middle with the action pills on the right.
+ * The full info overlay, sized for a 960 x 540 dp TV screen. From the top: the channel, title
+ * and numbers; chapter names over the bar; the bar; the times; one row of named buttons in
+ * three groups; then the top of the recommended row, which Down slides up into view.
+ *
+ * Heights in dp, tallest case: 40 fade + 136 info + 12 + 20 chapters + 24 bar + 24 times +
+ * 10 + 66 buttons + 14 + 56 of Recommended = 402, so it starts 138 from the top, clear of the
+ * clock. With the recommended row open the info goes, and 198 + 287 = 485 still fits.
  */
 @Composable
 private fun PlayerControls(
@@ -596,111 +605,138 @@ private fun PlayerControls(
 ) {
     // Down from the buttons slides the recommended row up from below, as on YouTube TV.
     var relatedOpen by remember { mutableStateOf(false) }
-    val lift by animateDpAsState(if (relatedOpen) 0.dp else RELATED_HIDDEN, label = "relatedLift")
+    val open by animateFloatAsState(if (relatedOpen) 1f else 0f, label = "relatedOpen")
+    // While a seek target is being picked, its preview frame takes the info's place.
+    var scrubbing by remember { mutableStateOf(false) }
     // The clock in the corner adds when this video ends, while the controls are up.
     val clockNote = LocalClockNote.current
     val endsAt = endsAtText(snapshot)
-    androidx.compose.runtime.SideEffect { clockNote.value = endsAt }
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { clockNote.value = null } }
-    Box(Modifier.fillMaxSize()) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .align(Alignment.BottomCenter)
-                .offset(y = lift)
-                .background(Brush.verticalGradient(0f to Color.Transparent, 0.25f to Color.Black.copy(alpha = 0.7f), 1f to Color.Black.copy(alpha = 0.94f)))
-                .padding(top = 60.dp, bottom = 14.dp),
-        ) {
-          Column(Modifier.padding(horizontal = 48.dp)) {
-            // 1. About the video: channel, title, then the numbers and what's streaming.
-            if (!relatedOpen) {
-                VideoInfo(snapshot, video, title, author, onChannel = { onPanel(TvPanel.Channel) }, onSubscribe = onSubscribe)
-                Spacer(Modifier.height(18.dp))
-            }
-            // 2. Where you are: chapter names over their parts of the bar, then the times.
-            ChapterLabels(live)
-            Scrubber(live, engine, Modifier.focusRequester(playFocus))
-            TimeRow(live)
-            Spacer(Modifier.height(14.dp))
-            // 3. The buttons, in three groups: playback, the player, this video.
-            Row(verticalAlignment = Alignment.Top) {
-                Row(horizontalArrangement = Arrangement.spacedBy(CONTROL_GAP), verticalAlignment = Alignment.Top) {
-                    if (canSkip) Control("Previous") { FrostButton(R.drawable.ic_player_previous, "Previous", onPrevious, size = 52.dp) }
-                    Control(if (snapshot.userWantsPlay) "Pause" else "Play") {
-                        FrostButton(if (snapshot.userWantsPlay) R.drawable.ic_player_pause else R.drawable.ic_player_play,
-                            if (snapshot.userWantsPlay) "Pause" else "Play", onPlayPause, size = 60.dp)
-                    }
-                    if (canSkip) Control("Next") { FrostButton(R.drawable.ic_player_next, "Next", onNext, size = 52.dp) }
+    SideEffect { clockNote.value = endsAt }
+    DisposableEffect(Unit) { onDispose { clockNote.value = null } }
+    val peek = with(LocalDensity.current) { RELATED_PEEK.roundToPx() }
+    Layout(
+        modifier = Modifier.fillMaxSize(),
+        content = {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Brush.verticalGradient(0f to Color.Transparent, 0.45f to Color.Black.copy(alpha = 0.8f), 1f to Color.Black.copy(alpha = OVERLAY_DARK)))
+                    .padding(start = 48.dp, end = 48.dp, top = 40.dp, bottom = 14.dp),
+            ) {
+                // 1. About the video: channel, title, then the numbers and what's streaming.
+                if (!relatedOpen && !scrubbing) {
+                    VideoInfo(snapshot, video, title, author, onChannel = { onPanel(TvPanel.Channel) }, onSubscribe = onSubscribe)
+                    Spacer(Modifier.height(12.dp))
                 }
-                Spacer(Modifier.width(GROUP_GAP))
-                Row(horizontalArrangement = Arrangement.spacedBy(CONTROL_GAP), verticalAlignment = Alignment.Top) {
-                    if (snapshot.subtitleTracks.isNotEmpty()) Control("Captions") {
-                        FrostButton(if (snapshot.subtitleEnabled) R.drawable.ic_subtitles_on else R.drawable.ic_subtitles_off,
-                            "Captions", { onPanel(TvPanel.Captions) }, size = 52.dp)
+                // 2. Where you are: chapter names over their parts of the bar, then the times.
+                if (!scrubbing) ChapterLabels(live)
+                Scrubber(live, engine, Modifier.focusRequester(playFocus), onScrubbing = { scrubbing = it })
+                TimeRow(live)
+                Spacer(Modifier.height(10.dp))
+                // 3. The buttons, in three groups: playback, the player, this video. All
+                // fourteen take 14 x 58 + 2 x 16 = 844 dp of the 864 between the margins.
+                Row(horizontalArrangement = Arrangement.spacedBy(GROUP_GAP), verticalAlignment = Alignment.Top) {
+                    Row(verticalAlignment = Alignment.Top) {
+                        if (canSkip) Control("Previous") { FrostButton(R.drawable.ic_player_previous, "Previous", onPrevious, size = CONTROL_SIZE) }
+                        Control(if (snapshot.userWantsPlay) "Pause" else "Play") {
+                            FrostButton(if (snapshot.userWantsPlay) R.drawable.ic_player_pause else R.drawable.ic_player_play,
+                                if (snapshot.userWantsPlay) "Pause" else "Play", onPlayPause, size = PLAY_SIZE)
+                        }
+                        if (canSkip) Control("Next") { FrostButton(R.drawable.ic_player_next, "Next", onNext, size = CONTROL_SIZE) }
                     }
-                    Control("Quality") { FrostButton(AppIcon.Sparkle, "Quality", { onPanel(TvPanel.Quality) }, size = 52.dp, focusLabel = false) }
-                    Control("Speed") { FrostButton(AppIcon.Clock, "Speed", { onPanel(TvPanel.Speed) }, size = 52.dp, focusLabel = false) }
-                    Control("Loop") {
-                        FrostButton(AppIcon.Refresh, "Loop", { engine.setLoopMode(toggledLoop(snapshot.loopMode)) }, size = 52.dp,
-                            active = snapshot.loopMode == com.hhst.youtubelite.player.engine.LoopMode.LOOP_ONE, focusLabel = false)
+                    Row(verticalAlignment = Alignment.Top) {
+                        if (snapshot.subtitleTracks.isNotEmpty()) Control("Captions") {
+                            FrostButton(if (snapshot.subtitleEnabled) R.drawable.ic_subtitles_on else R.drawable.ic_subtitles_off,
+                                "Captions", { onPanel(TvPanel.Captions) }, size = CONTROL_SIZE)
+                        }
+                        Control("Quality") { FrostButton(AppIcon.Sparkle, "Quality", { onPanel(TvPanel.Quality) }, size = CONTROL_SIZE, focusLabel = false) }
+                        Control("Speed") { FrostButton(AppIcon.Clock, "Speed", { onPanel(TvPanel.Speed) }, size = CONTROL_SIZE, focusLabel = false) }
+                        Control("Loop") {
+                            FrostButton(AppIcon.Refresh, "Loop", { engine.setLoopMode(toggledLoop(snapshot.loopMode)) }, size = CONTROL_SIZE,
+                                active = snapshot.loopMode == com.hhst.youtubelite.player.engine.LoopMode.LOOP_ONE, focusLabel = false)
+                        }
+                        Control("Settings") { FrostButton(AppIcon.Settings, "Settings", { onPanel(TvPanel.Settings) }, size = CONTROL_SIZE, focusLabel = false) }
                     }
-                    Control("Settings") { FrostButton(AppIcon.Settings, "Settings", { onPanel(TvPanel.Settings) }, size = 52.dp, focusLabel = false) }
+                    Row(Modifier.alpha(if (video.busy) 0.55f else 1f), verticalAlignment = Alignment.Top) {
+                        // Pressed thumbs fill in white, as on YouTube; dimmed while YouTube is still answering.
+                        Control("Like") {
+                            FrostButton(if (video.rating == VideoRating.Like) AppIcon.LikeFilled else AppIcon.Like, "Like", onLike, size = CONTROL_SIZE, focusLabel = false)
+                        }
+                        Control("Dislike") {
+                            FrostButton(if (video.rating == VideoRating.Dislike) AppIcon.DislikeFilled else AppIcon.Dislike, "Dislike", onDislike, size = CONTROL_SIZE, focusLabel = false)
+                        }
+                        Control("Save") { FrostButton(AppIcon.Bookmark, "Save", { onPanel(TvPanel.Save) }, size = CONTROL_SIZE, focusLabel = false) }
+                        Control(if (hasChat) "Live chat" else "Comments") {
+                            FrostButton(AppIcon.Comment, if (hasChat) "Live chat" else "Comments",
+                                { onPanel(if (hasChat) TvPanel.Chat else TvPanel.Comments) }, size = CONTROL_SIZE, focusLabel = false)
+                        }
+                        Control("Description") { FrostButton(AppIcon.Info, "Description", { onPanel(TvPanel.Description) }, size = CONTROL_SIZE, focusLabel = false) }
+                        Control("Download") { FrostButton(AppIcon.Download, "Download", onDownload, size = CONTROL_SIZE, focusLabel = false) }
+                    }
                 }
-                Spacer(Modifier.width(GROUP_GAP))
-                Row(
-                    Modifier.alpha(if (video.busy) 0.55f else 1f),
-                    horizontalArrangement = Arrangement.spacedBy(CONTROL_GAP),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    // Pressed thumbs fill in white, as on YouTube; dimmed while YouTube is still answering.
-                    Control("Like") {
-                        FrostButton(if (video.rating == VideoRating.Like) AppIcon.LikeFilled else AppIcon.Like, "Like", onLike, size = 52.dp, focusLabel = false)
+                snapshot.error?.let {
+                    Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(it, color = TvColors.Red, maxLines = 2, modifier = Modifier.weight(1f, fill = false))
+                        Spacer(Modifier.width(14.dp))
+                        FrostPill("Try again", engine::retry)
                     }
-                    Control("Dislike") {
-                        FrostButton(if (video.rating == VideoRating.Dislike) AppIcon.DislikeFilled else AppIcon.Dislike, "Dislike", onDislike, size = 52.dp, focusLabel = false)
-                    }
-                    Control("Save") { FrostButton(AppIcon.Bookmark, "Save", { onPanel(TvPanel.Save) }, size = 52.dp, focusLabel = false) }
-                    Control(if (hasChat) "Live chat" else "Comments") {
-                        FrostButton(AppIcon.Comment, if (hasChat) "Live chat" else "Comments",
-                            { onPanel(if (hasChat) TvPanel.Chat else TvPanel.Comments) }, size = 52.dp, focusLabel = false)
-                    }
-                    Control("Description") { FrostButton(AppIcon.Info, "Description", { onPanel(TvPanel.Description) }, size = 52.dp, focusLabel = false) }
-                    Control("Download") { FrostButton(AppIcon.Download, "Download", onDownload, size = 52.dp, focusLabel = false) }
-                }
-            }
-            snapshot.error?.let {
-                Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(it, color = TvColors.Red, maxLines = 2, modifier = Modifier.weight(1f, fill = false))
-                    Spacer(Modifier.width(14.dp))
-                    FrostPill("Try again", engine::retry)
                 }
             }
-          }
-            Text(
-                "Recommended",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium,
-                color = TvColors.Text,
-                modifier = Modifier.padding(start = 48.dp, top = 14.dp, bottom = 8.dp),
-            )
-            RelatedRow(related, onPlay = onPlayCard, modifier = Modifier.onFocusChanged { relatedOpen = it.hasFocus })
+            // 4. Down for more: the label and the top of the thumbnails peek in at the bottom.
+            Column(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = OVERLAY_DARK)).padding(bottom = 14.dp)) {
+                Text(
+                    "Recommended",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Medium,
+                    color = TvColors.Text.copy(alpha = 0.85f),
+                    modifier = Modifier.padding(start = 48.dp, top = 8.dp, bottom = 8.dp),
+                )
+                RelatedRow(related, onPlay = onPlayCard, modifier = Modifier.onFocusChanged { relatedOpen = it.hasFocus })
+            }
+        },
+    ) { measurables, constraints ->
+        // Both parts keep their own height and stack against the bottom of the screen. Closed,
+        // the recommended part hangs below the screen edge with RELATED_PEEK of it showing,
+        // whatever its height; open, all of it is up.
+        val loose = constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
+        val main = measurables[0].measure(loose)
+        val more = measurables[1].measure(loose)
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            val hidden = (more.height - peek).coerceAtLeast(0)
+            val top = constraints.maxHeight - main.height - more.height + (hidden * (1f - open)).roundToInt()
+            main.place(0, top)
+            more.place(0, top + main.height)
         }
     }
 }
 
-/** A player button with its name written small underneath, always shown. */
+/**
+ * A player button with its name written small underneath, always shown and lit while the
+ * button has focus. Every cell is as wide and as tall as the others, so the names line up
+ * under buttons of different sizes.
+ */
 @Composable
 private fun Control(label: String, button: @Composable () -> Unit) {
-    Column(Modifier.width(CONTROL_WIDTH), horizontalAlignment = Alignment.CenterHorizontally) {
-        button()
-        Text(label, style = MaterialTheme.typography.labelMedium, color = TvColors.Text.copy(alpha = 0.72f),
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+    var focused by remember { mutableStateOf(false) }
+    Column(Modifier.width(CONTROL_WIDTH).onFocusChanged { focused = it.hasFocus }, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.height(PLAY_SIZE), contentAlignment = Alignment.Center) { button() }
+        Text(
+            label,
+            // 10 sp keeps the longest name, "Description", about 52 dp wide inside its 58 dp cell.
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 14.sp, letterSpacing = 0.sp),
+            fontWeight = if (focused) FontWeight.Bold else FontWeight.Normal,
+            color = if (focused) TvColors.Text else TvColors.Text.copy(alpha = 0.7f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 4.dp),
+        )
     }
 }
 
 /**
  * Channel picture, name and Subscribe; the title; then views, date, likes and dislikes, with
  * what's streaming (quality, frame rate, codec, captions) as small badges on the right.
+ * 32 + 6 + up to 72 for a two-line title + 6 + 20 = 136 dp at most.
  */
 @Composable
 private fun VideoInfo(
@@ -712,28 +748,41 @@ private fun VideoInfo(
     onSubscribe: () -> Unit,
 ) {
     val page = video.video
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.height(32.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val channel = page?.channel?.takeIf(String::isNotBlank) ?: author.orEmpty()
-            FrostAvatar(page?.avatar, channel, onChannel, Modifier.size(40.dp))
-            Text(channel, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium, color = TvColors.Text, maxLines = 1)
+            // A size given here wins over the avatar's and the pill's own larger defaults.
+            FrostAvatar(page?.avatar, channel, onChannel, Modifier.size(32.dp))
+            Text(channel, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, color = TvColors.Text,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             if (page?.channelId?.isNotBlank() == true) {
-                if (video.subscribed) FrostPill("Subscribed", onChannel) else FrostPill("Subscribe", onSubscribe)
+                if (video.subscribed) FrostPill("Subscribed", onChannel, Modifier.height(30.dp))
+                else FrostPill("Subscribe", onSubscribe, Modifier.height(30.dp))
             }
         }
         Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Medium,
             color = TvColors.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.height(20.dp), verticalAlignment = Alignment.CenterVertically) {
+            val soft = TvColors.Text.copy(alpha = 0.85f)
             val likes = video.votes?.likes?.let(::compactCount) ?: page?.likes?.takeIf(String::isNotBlank)
             val dislikes = video.votes?.dislikes?.let(::compactCount)
-            val meta = listOfNotNull(page?.views, page?.age, likes?.let { "$it likes" }, dislikes?.let { "$it dislikes" })
-                .filter(String::isNotBlank).joinToString("  •  ")
-            Text(meta, style = MaterialTheme.typography.titleSmall, color = TvColors.Text.copy(alpha = 0.85f), maxLines = 1,
-                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            val meta = listOfNotNull(page?.views, page?.age).filter(String::isNotBlank).joinToString("  •  ")
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text(meta, style = MaterialTheme.typography.titleSmall, color = soft, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                listOf(AppIcon.Like to likes, AppIcon.Dislike to dislikes).forEach { (icon, count) ->
+                    if (count != null) {
+                        Spacer(Modifier.width(14.dp))
+                        AppIcon(icon, Modifier.size(15.dp), color = soft)
+                        Spacer(Modifier.width(5.dp))
+                        Text(count, style = MaterialTheme.typography.titleSmall, color = soft, maxLines = 1)
+                    }
+                }
+            }
             streamBadges(snapshot).forEach { badge ->
-                Spacer(Modifier.width(8.dp))
-                Text(badge, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = TvColors.Text,
-                    modifier = Modifier.border(1.dp, TvColors.Text.copy(alpha = 0.4f), RoundedCornerShape(5.dp)).padding(horizontal = 7.dp, vertical = 2.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(badge, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = TvColors.Text, maxLines = 1,
+                    modifier = Modifier.border(1.dp, TvColors.Text.copy(alpha = 0.4f), RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
             }
         }
     }
@@ -766,7 +815,10 @@ private fun endsAtText(snapshot: PlaybackSnapshot): String? {
     return remember(at) { "ends " + android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(at)) }
 }
 
-/** Each chapter's name over its own part of the bar; the one playing is bold. */
+/**
+ * Each chapter's name over its own part of the bar; the one playing is bold. A part too
+ * narrow for a few letters keeps its place but shows no name.
+ */
 @Composable
 private fun ChapterLabels(live: () -> PlaybackSnapshot) {
     val snapshot = live()
@@ -774,38 +826,50 @@ private fun ChapterLabels(live: () -> PlaybackSnapshot) {
     val chapters = snapshot.chapters
     if (chapters.size < 2 || duration <= 0 || snapshot.isLive) return
     val current = chapters.indexOfLast { it.startSeconds * 1000L <= snapshot.positionMs }
-    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+    Row(Modifier.fillMaxWidth().height(20.dp), verticalAlignment = Alignment.CenterVertically) {
         chapters.forEachIndexed { index, chapter ->
             val end = chapters.getOrNull(index + 1)?.startSeconds?.times(1000L) ?: duration
             val share = ((end - chapter.startSeconds * 1000L).toFloat() / duration).coerceAtLeast(0.001f)
-            Text(
-                chapter.title,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (index == current) FontWeight.Bold else FontWeight.Normal,
-                color = if (index == current) TvColors.Text else TvColors.Text.copy(alpha = 0.6f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(share).padding(end = 6.dp),
-            )
+            if (share < MIN_LABEL_SHARE) {
+                Spacer(Modifier.weight(share))
+            } else {
+                Text(
+                    chapter.title,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = if (index == current) FontWeight.Bold else FontWeight.Normal,
+                    color = if (index == current) TvColors.Text else TvColors.Text.copy(alpha = 0.6f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(share).padding(end = 6.dp),
+                )
+            }
         }
     }
 }
 
-/** Time and chapter over the bar: the only text that changes as the video plays. */
+/**
+ * Under the bar: "2:04 / 30:11 • chapter" on the left and the time left on the right; the
+ * only text that changes as the video plays.
+ */
 @Composable
 private fun TimeRow(live: () -> PlaybackSnapshot) {
     val snapshot = live()
-    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.Bottom) {
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         val chapter = currentChapter(snapshot)
+        val length = if (snapshot.isLive || snapshot.durationMs <= 0) "" else " / " + PlayerUi.formatTime(snapshot.durationMs)
         Text(
-            PlayerUi.formatTime(snapshot.positionMs) + (chapter?.let { " • $it" } ?: ""),
+            PlayerUi.formatTime(snapshot.positionMs) + length + (chapter?.let { "  •  $it" } ?: ""),
             color = TvColors.Text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
         )
         Text(
-            if (snapshot.isLive) "LIVE" else PlayerUi.formatTime(snapshot.durationMs),
-            color = if (snapshot.isLive) TvColors.Red else TvColors.Text,
-            style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
+            when {
+                snapshot.isLive -> "LIVE"
+                snapshot.durationMs <= 0 -> ""
+                else -> PlayerUi.formatTime((snapshot.durationMs - snapshot.positionMs).coerceAtLeast(0)) + " left"
+            },
+            color = if (snapshot.isLive) TvColors.Red else TvColors.Text.copy(alpha = 0.85f),
+            style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1,
         )
     }
 }
@@ -858,16 +922,21 @@ internal fun chapterAt(snapshot: PlaybackSnapshot, positionMs: Long): String? =
     snapshot.chapters.lastOrNull { it.startSeconds * 1000L <= positionMs }?.title?.takeIf { it.isNotBlank() }
 
 private val CHAPTER_GAP = 3.dp
-private val CONTROL_WIDTH = 68.dp
-private val CONTROL_GAP = 4.dp
-private val GROUP_GAP = 28.dp
+/** One button and its name. Fourteen of these and two group gaps are 844 dp, inside the 864 available. */
+private val CONTROL_WIDTH = 58.dp
+private val CONTROL_SIZE = 44.dp
+private val PLAY_SIZE = 48.dp
+private val GROUP_GAP = 16.dp
+/** A chapter under 5% of the bar, about 43 dp, is too narrow for its name. */
+private const val MIN_LABEL_SHARE = 0.05f
+private const val OVERLAY_DARK = 0.94f
 
 /**
  * The progress bar takes focus first when the controls come up, as on YouTube TV: left and
  * right seek (further the longer they are held), OK plays or pauses, down reaches the buttons.
  */
 @Composable
-private fun Scrubber(live: () -> PlaybackSnapshot, engine: PlaybackApi, modifier: Modifier = Modifier) {
+private fun Scrubber(live: () -> PlaybackSnapshot, engine: PlaybackApi, modifier: Modifier = Modifier, onScrubbing: (Boolean) -> Unit = {}) {
     val snapshot = live()
     var focused by remember { mutableStateOf(false) }
     // Left and right move a target with a preview frame over it, as on YouTube TV; the video
@@ -883,6 +952,9 @@ private fun Scrubber(live: () -> PlaybackSnapshot, engine: PlaybackApi, modifier
         target = null
     }
     val duration = snapshot.durationMs.coerceAtLeast(1)
+    // The preview frame needs the room above the bar, so the overlay is told while one is up.
+    val previewing = target != null && !snapshot.isLive
+    LaunchedEffect(previewing) { onScrubbing(previewing) }
     Column(modifier.fillMaxWidth()) {
         val shown = target
         if (shown != null && !snapshot.isLive) {
@@ -1057,8 +1129,8 @@ private const val WARM_NEXT_MS = 20_000L
 private const val CAPTION_STYLE = "caption-style"
 private val SETTINGS_CHILDREN = setOf(TvPanel.Quality, TvPanel.Speed, TvPanel.Captions, TvPanel.Audio, TvPanel.Sleep)
 private const val NOTICE_MS = 3_000L
-/** How far the recommended row sits below: its label and the top of its thumbnails still show. */
-private val RELATED_HIDDEN = 150.dp
+/** How much of the recommended part shows while closed: its 36 dp label and the top 20 dp of its thumbnails. */
+private val RELATED_PEEK = 56.dp
 private const val STATS = "stats"
 private const val FADE_IN_MS = 220
 private const val SCRUB_SETTLE_MS = 650L

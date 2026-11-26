@@ -32,9 +32,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
@@ -144,31 +146,60 @@ internal val SectionAction.key: String? get() = when (this) {
     else -> null
 }
 
-/** The menu for a held sidebar section: refresh it, the feed switches, and quick ways out. */
+/**
+ * The menu for a held sidebar section, opened in the sidebar right under that section:
+ * refresh it, the feed switches, and quick ways out. Left, Right or Back closes it.
+ */
 @Composable
 internal fun SectionMenu(
     section: TvSection,
     signedIn: Boolean,
     values: Map<String, Boolean>,
     onPick: (SectionAction) -> Unit,
+    /** Back, Left or Right: focus goes back to the section. */
     onClose: () -> Unit,
+    /** Focus moved off the menu (Up or Down past its ends) and already rests elsewhere. */
+    onLeave: () -> Unit = onClose,
 ) {
-    SideMenu(section.label, "Options", onClose = onClose, focusKey = section) { first ->
+    val first = remember { FocusRequester() }
+    LaunchedEffect(section) { requestFocusSoon(first) }
+    BackHandler(onBack = onClose)
+    var hadFocus by remember(section) { androidx.compose.runtime.mutableStateOf(false) }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 8.dp, top = 4.dp, bottom = 6.dp)
+            .background(SECTION_MENU_BACKGROUND, RoundedCornerShape(18.dp))
+            .padding(6.dp)
+            .onFocusChanged {
+                // Up past its first row or down past its last closes it, as leaving a dropdown does.
+                if (it.hasFocus) hadFocus = true else if (hadFocus) onLeave()
+            }
+            .heldOkFilter(section)
+            .onPreviewKeyEvent { event ->
+                val sideways = event.key == Key.DirectionLeft || event.key == Key.DirectionRight
+                if (sideways && event.type == KeyEventType.KeyDown) onClose()
+                sideways
+            }
+            .focusGroup(),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text("Options", style = MaterialTheme.typography.labelMedium, color = TvColors.Muted,
+            modifier = Modifier.padding(start = 12.dp, top = 4.dp, bottom = 2.dp))
         sectionActions(section, signedIn).forEachIndexed { index, action ->
             val modifier = if (index == 0) Modifier.focusRequester(first) else Modifier
             val key = action.key
             when (action) {
-                SectionAction.Refresh -> TvMenuRow("Refresh ${section.label}", { onPick(action) }, modifier, icon = AppIcon.Refresh)
-                SectionAction.SignIn -> TvMenuRow("Sign in", { onPick(action) }, modifier, icon = AppIcon.You,
-                    summary = "See your own recommendations", opens = true)
+                SectionAction.Refresh -> TvMenuRow("Refresh", { onPick(action) }, modifier, icon = AppIcon.Refresh)
+                SectionAction.SignIn -> TvMenuRow("Sign in", { onPick(action) }, modifier, icon = AppIcon.You, opens = true)
                 SectionAction.Search -> TvMenuRow("Search", { onPick(action) }, modifier, icon = AppIcon.Search, opens = true)
                 SectionAction.Settings -> TvMenuRow("All settings", { onPick(action) }, modifier, icon = AppIcon.Settings, opens = true)
                 else -> {
                     val on = key != null && values[key] == true
                     val (label, icon) = when (action) {
                         SectionAction.HideShorts -> "Hide Shorts" to AppIcon.Shorts
-                        SectionAction.HideWatched -> "Hide watched videos" to AppIcon.Check
-                        else -> "Better titles (DeArrow)" to AppIcon.Sparkle
+                        SectionAction.HideWatched -> "Hide watched" to AppIcon.Check
+                        else -> "Better titles" to AppIcon.Sparkle
                     }
                     TvMenuRow(label, { onPick(action) }, modifier, icon = icon) { TvSwitch(on) }
                 }
@@ -176,6 +207,8 @@ internal fun SectionMenu(
         }
     }
 }
+
+private val SECTION_MENU_BACKGROUND = Color(0xFF262626)
 
 /** A small menu of [options] under a title, from the right. */
 @Composable
@@ -199,21 +232,32 @@ private fun SideMenu(
     val first = remember { FocusRequester() }
     LaunchedEffect(focusKey) { requestFocusSoon(first) }
     BackHandler(onBack = onClose)
-    // The menu opens while OK is still held: letting go must not press its first row.
-    // Only an OK pressed inside the menu counts.
-    var pressedHere by remember(focusKey) { androidx.compose.runtime.mutableStateOf(false) }
     TvSidePanel(title, eyebrow = eyebrow) {
         Column(
-            Modifier.verticalScroll(rememberScrollState()).focusGroup().onPreviewKeyEvent { event ->
-                if (!isOk(event.key)) return@onPreviewKeyEvent false
-                when (event.type) {
-                    KeyEventType.KeyDown -> { pressedHere = true; false }
-                    KeyEventType.KeyUp -> !pressedHere
-                    else -> false
-                }
-            },
+            Modifier.verticalScroll(rememberScrollState()).focusGroup().heldOkFilter(focusKey),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) { rows(first) }
+    }
+}
+
+/**
+ * Hold menus open while OK is still held, and the remote keeps sending repeats of that press
+ * until it's let go: neither the repeats nor the release may press a row. Only a fresh press
+ * (no repeats) made inside the menu counts.
+ */
+@Composable
+private fun Modifier.heldOkFilter(key: Any): Modifier {
+    var pressedHere by remember(key) { androidx.compose.runtime.mutableStateOf(false) }
+    return onPreviewKeyEvent { event ->
+        if (!isOk(event.key)) return@onPreviewKeyEvent false
+        when (event.type) {
+            KeyEventType.KeyDown -> {
+                if (event.nativeKeyEvent.repeatCount == 0) pressedHere = true
+                !pressedHere
+            }
+            KeyEventType.KeyUp -> !pressedHere.also { pressedHere = false }
+            else -> false
+        }
     }
 }
 
@@ -272,7 +316,7 @@ private inline fun <reified E : Enum<E>> E.next(): E {
 
 /** The remote's mic: Google TV's voice search, its words go into the field and search. */
 @Composable
-internal fun VoiceButton(onHeard: (String) -> Unit) {
+internal fun VoiceButton(size: Dp = 52.dp, onHeard: (String) -> Unit) {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.takeIf(String::isNotBlank)?.let(onHeard)
     }
@@ -281,7 +325,7 @@ internal fun VoiceButton(onHeard: (String) -> Unit) {
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_PROMPT, "Search YouTube")
         runCatching { launcher.launch(intent) }
-    }, size = 52.dp)
+    }, size = size)
 }
 
 /** Recent searches first, then YouTube's suggestions, as pills to press. */
