@@ -35,6 +35,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import com.hhst.youtubelite.tv.browse.menuRow
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -76,6 +77,23 @@ internal data class TvPanelRow(
     /** Opens another panel: drawn with an arrow. */
     val opens: Boolean = false,
 )
+
+/** The lists the Settings panel's rows open. */
+internal val SETTINGS_CHILDREN = setOf(TvPanel.Quality, TvPanel.Speed, TvPanel.Captions, TvPanel.Audio, TvPanel.Sleep)
+
+/**
+ * Where Back goes from [panel]: one step back the way it was reached, null for "close the
+ * panels". [origin] is the panel a player button opened: a list reached through Settings goes
+ * back to Settings, the same list opened from its own button closes.
+ */
+internal fun panelAfterBack(panel: TvPanel, origin: TvPanel?): TvPanel? = when {
+    panel == TvPanel.CaptionStyle -> TvPanel.Captions
+    panel in SETTINGS_CHILDREN && origin == TvPanel.Settings -> TvPanel.Settings
+    else -> null
+}
+
+/** Where a pick in one of the settings lists goes: back to Settings if it came from there, else the panels close. */
+internal fun panelAfterPick(origin: TvPanel?): TvPanel? = TvPanel.Settings.takeIf { origin == TvPanel.Settings }
 
 internal fun settingsRows(snapshot: PlaybackSnapshot, sleep: SleepChoice): List<TvPanelRow> = listOfNotNull(
     TvPanelRow(TvPanel.Quality.name, "Quality", snapshot.qualityLabel ?: snapshot.activeQuality?.let { "Auto ($it)" } ?: "Auto",
@@ -213,7 +231,8 @@ internal fun TvPanelList(rows: List<TvPanelRow>, focusKey: String? = null, onPic
             TvMenuRow(
                 label = row.label,
                 onClick = { onPick(row) },
-                modifier = if (index == start) Modifier.focusRequester(first) else Modifier,
+                // The D-pad stays in the list: the controls fading out behind it are no place to go.
+                modifier = (if (index == start) Modifier.focusRequester(first) else Modifier).menuRow(index, rows.size),
                 icon = row.icon,
                 value = row.value,
                 checked = row.checked,

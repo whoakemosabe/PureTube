@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
@@ -40,6 +42,12 @@ import com.hhst.youtubelite.ui.design.Artwork
 internal fun ChannelScreen(model: TvChannelModel, onPlay: (TvCard, List<TvCard>) -> Unit, onOpen: (TvCard) -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
     val header = state.header
+    // Entering this page lands on its first video. Until the channel itself is read there is no
+    // grid to say "still loading", so the page says it.
+    val entry = LocalTvEntry.current
+    val showsGrid = !state.loading && !state.failed && header != null
+    SideEffect { if (!showsGrid) entry?.loading = state.loading }
+    DisposableEffect(entry) { onDispose { entry?.loading = false } }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(start = 40.dp, top = 28.dp, end = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             header?.avatar?.takeIf(String::isNotBlank)?.let {
@@ -90,6 +98,9 @@ internal fun ChannelScreen(model: TvChannelModel, onPlay: (TvCard, List<TvCard>)
                         onPlay = onPlay,
                         onOpen = onOpen,
                         tall = state.tab == TvChannelTab.Shorts,
+                        // Each tab keeps its own spot, to come back to after a video.
+                        placeKey = channelPlace(model.channelId, state.tab),
+                        enters = true,
                     )
                 }
             }

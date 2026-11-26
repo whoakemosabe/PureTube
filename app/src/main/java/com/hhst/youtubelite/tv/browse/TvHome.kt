@@ -341,11 +341,11 @@ private fun Shelf(
                         onFocused(card)
                         if (loadsMore && index >= cards.size - SHELF_PREFETCH) model.loadMore()
                     },
-                    modifier = Modifier.width(if (shelf.tall) TALL_TILE else WIDE_TILE).then(when {
-                        card.key == restoreKey -> Modifier.focusRequester(restore)
-                        index == 0 && firstTile != null -> Modifier.focusRequester(firstTile)
-                        else -> Modifier
-                    }),
+                    // The row's first tile always answers to "back to the top", even when it is
+                    // also the tile to come back to after a video.
+                    modifier = Modifier.width(if (shelf.tall) TALL_TILE else WIDE_TILE)
+                        .then(if (card.key == restoreKey) Modifier.focusRequester(restore) else Modifier)
+                        .then(if (index == 0 && firstTile != null) Modifier.focusRequester(firstTile) else Modifier),
                     tall = shelf.tall,
                 )
             }

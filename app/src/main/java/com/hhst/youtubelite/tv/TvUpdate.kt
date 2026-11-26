@@ -13,12 +13,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.focusGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -54,14 +56,19 @@ internal fun TvUpdatePanel() {
         if (ui !is UpdateUi.Available && ui !is UpdateUi.Downloading && ui !is UpdateUi.Ready) UpdateWatch.bannerTap(context)
         requestFocusSoon(main)
     }
-    LaunchedEffect(ui is UpdateUi.Ready) { requestFocusSoon(main) }
+    // Each step swaps the main button (Download, then Install): the new one takes focus.
+    LaunchedEffect(ui::class) { requestFocusSoon(main) }
     BackHandler(onBack = close)
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
         Column(
             Modifier
                 .width(620.dp)
                 .background(Color(0xFF212121), RoundedCornerShape(24.dp))
-                .padding(36.dp),
+                .padding(36.dp)
+                // The panel is in front of everything: the D-pad stays on its buttons, and
+                // nothing behind it can pull focus away, until it closes.
+                .focusProperties { onExit = { cancelFocusChange() } }
+                .focusGroup(),
         ) {
             Text("Puretube $version is out", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = TvColors.Text)
             Spacer(Modifier.height(14.dp))

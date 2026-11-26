@@ -31,6 +31,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -58,8 +59,26 @@ import com.hhst.youtubelite.tv.requestFocusSoon
 import com.hhst.youtubelite.ui.design.AppIcon
 import kotlinx.coroutines.delay
 
-/** Holding OK on a tile opens its menu; screens deep in the tree reach it through this. */
-internal val LocalTileMenu = staticCompositionLocalOf<(TvCard) -> Unit> { {} }
+/**
+ * Holding OK on a tile opens its menu; screens deep in the tree reach it through this. The
+ * tile hands over its own focus handle, so focus goes back to it when the menu closes. Null
+ * where tiles have no menu (the player's recommended row): there a hold is a plain press.
+ */
+internal val LocalTileMenu = staticCompositionLocalOf<((TvCard, FocusRequester) -> Unit)?> { null }
+
+/**
+ * Where a section's content takes focus when it is entered from the sidebar: its grid's first
+ * tile, wherever the sidebar row happened to sit. The grid on screen keeps it up to date.
+ */
+internal class TvEntry {
+    val firstTile = FocusRequester()
+    /** The first tile is on screen and can take focus. */
+    var tiles = false
+    /** The tiles are still being read: entering waits for them instead of landing on a filter. */
+    var loading = false
+}
+
+internal val LocalTvEntry = staticCompositionLocalOf<TvEntry?> { null }
 
 /** Each screen's scroll spot and focused tile, kept for the activity's life. */
 internal val LocalTvPlaces = staticCompositionLocalOf<MutableMap<String, TvPlace>> { mutableMapOf() }
@@ -106,7 +125,7 @@ internal fun TileMenu(
     SideMenu(card.title, card.author?.takeIf(String::isNotBlank) ?: card.subtitle.takeIf(String::isNotBlank),
         onClose = onClose, focusKey = card.key) { first ->
         actions.forEachIndexed { index, action ->
-            val modifier = if (index == 0) Modifier.focusRequester(first) else Modifier
+            val modifier = (if (index == 0) Modifier.focusRequester(first) else Modifier).menuRow(index, actions.size)
             if (action == TileAction.Subscribe) {
                 // Waits for YouTube's answer rather than guess which way it goes.
                 TvMenuRow(
@@ -175,7 +194,7 @@ internal fun SectionMenu(
                 // Up past its first row or down past its last closes it, as leaving a dropdown does.
                 if (it.hasFocus) hadFocus = true else if (hadFocus) onLeave()
             }
-            .heldOkFilter(section)
+            .okPress(section)
             .onPreviewKeyEvent { event ->
                 val sideways = event.key == Key.DirectionLeft || event.key == Key.DirectionRight
                 if (sideways && event.type == KeyEventType.KeyDown) onClose()
@@ -215,7 +234,8 @@ private val SECTION_MENU_BACKGROUND = Color(0xFF262626)
 internal fun ActionMenu(title: String, options: List<String>, onPick: (String) -> Unit, onClose: () -> Unit) {
     SideMenu(title, null, onClose = onClose, focusKey = title) { first ->
         options.forEachIndexed { index, option ->
-            TvMenuRow(option, { onPick(option) }, if (index == 0) Modifier.focusRequester(first) else Modifier)
+            TvMenuRow(option, { onPick(option) },
+                (if (index == 0) Modifier.focusRequester(first) else Modifier).menuRow(index, options.size))
         }
     }
 }
@@ -234,28 +254,84 @@ private fun SideMenu(
     BackHandler(onBack = onClose)
     TvSidePanel(title, eyebrow = eyebrow) {
         Column(
-            Modifier.verticalScroll(rememberScrollState()).focusGroup().heldOkFilter(focusKey),
+            Modifier.verticalScroll(rememberScrollState()).focusGroup().okPress(focusKey),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) { rows(first) }
     }
 }
 
 /**
- * Hold menus open while OK is still held, and the remote keeps sending repeats of that press
- * until it's let go: neither the repeats nor the release may press a row. Only a fresh press
- * (no repeats) made inside the menu counts.
+ * A side menu row: the D-pad stays inside the menu. Left and right go nowhere, and up from the
+ * first row or down from the last doesn't wander off to the tiles behind. Back closes the menu.
+ */
+internal fun Modifier.menuRow(index: Int, count: Int): Modifier = focusProperties {
+    left = FocusRequester.Cancel
+    right = FocusRequester.Cancel
+    if (index == 0) up = FocusRequester.Cancel
+    if (index == count - 1) down = FocusRequester.Cancel
+}
+
+/** What to do with one OK key event. */
+internal enum class OkStep { Pass, Hold, Swallow }
+
+/**
+ * Follows the remote's OK key on one thing (a tile, a sidebar row, a menu), so a press and a
+ * hold never get mixed up. TV buttons click when OK is let go, whoever saw it go down, and a
+ * held OK keeps sending repeats, so three rules apply:
+ * - only a press that started here counts: repeats and the release of an OK that went down
+ *   somewhere else (the hold that opened this menu) are swallowed;
+ * - with [holds], the first repeat is the hold, and it fires once;
+ * - the release after a hold is swallowed, so a hold never also clicks.
+ */
+internal class OkPress {
+    private var started = false
+    private var held = false
+
+    /** OK went down; [repeat] is 0 for the press itself and counts up while it is held. */
+    fun down(repeat: Int, holds: Boolean): OkStep = when {
+        repeat == 0 -> {
+            started = true
+            held = false
+            OkStep.Pass
+        }
+        !started -> OkStep.Swallow
+        !holds -> OkStep.Pass
+        held -> OkStep.Swallow
+        else -> {
+            held = true
+            OkStep.Hold
+        }
+    }
+
+    /** OK was let go: a click only when the press started here and didn't become a hold. */
+    fun up(): OkStep = (if (started && !held) OkStep.Pass else OkStep.Swallow).also { reset() }
+
+    /** Focus left: whatever was pressed here is over. */
+    fun reset() {
+        started = false
+        held = false
+    }
+}
+
+/**
+ * Applies [OkPress] to what follows: [onHold] runs when OK is held (null: holding is just a
+ * press), and nothing here is clicked by an OK that was pressed elsewhere.
  */
 @Composable
-private fun Modifier.heldOkFilter(key: Any): Modifier {
-    var pressedHere by remember(key) { androidx.compose.runtime.mutableStateOf(false) }
-    return onPreviewKeyEvent { event ->
+internal fun Modifier.okPress(key: Any? = null, onHold: (() -> Unit)? = null): Modifier {
+    val press = remember(key) { OkPress() }
+    return onFocusChanged { if (!it.hasFocus) press.reset() }.onPreviewKeyEvent { event ->
         if (!isOk(event.key)) return@onPreviewKeyEvent false
         when (event.type) {
-            KeyEventType.KeyDown -> {
-                if (event.nativeKeyEvent.repeatCount == 0) pressedHere = true
-                !pressedHere
+            KeyEventType.KeyDown -> when (press.down(event.nativeKeyEvent.repeatCount, holds = onHold != null)) {
+                OkStep.Pass -> false
+                OkStep.Hold -> {
+                    onHold?.invoke()
+                    true
+                }
+                OkStep.Swallow -> true
             }
-            KeyEventType.KeyUp -> !pressedHere.also { pressedHere = false }
+            KeyEventType.KeyUp -> press.up() == OkStep.Swallow
             else -> false
         }
     }
@@ -298,10 +374,16 @@ internal fun SubscriptionsFilter.label(): String = when (this) {
 
 /** Search's filters as three pills that each step to the next choice when pressed. */
 @Composable
-internal fun SearchFilterPills(filters: SearchFilters, onChange: (SearchFilters) -> Unit, modifier: Modifier = Modifier) {
+internal fun SearchFilterPills(
+    filters: SearchFilters,
+    onChange: (SearchFilters) -> Unit,
+    modifier: Modifier = Modifier,
+    /** Takes focus when a search starts: the first pill, which is always on screen. */
+    first: FocusRequester? = null,
+) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         FrostPill("Type: ${filters.type.label}", { onChange(filters.copy(type = filters.type.next())) },
-            selected = filters.type != SearchResultType.All)
+            first?.let { Modifier.focusRequester(it) } ?: Modifier, selected = filters.type != SearchResultType.All)
         FrostPill("Uploaded: ${filters.uploaded.label}", { onChange(filters.copy(uploaded = filters.uploaded.next())) },
             selected = filters.uploaded != SearchUploadDate.Anytime)
         FrostPill("Sort: ${filters.sort.label}", { onChange(filters.copy(sort = filters.sort.next())) },

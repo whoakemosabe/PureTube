@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -244,7 +246,14 @@ private fun PlayerScreen(
     var panel by remember { mutableStateOf<TvPanel?>(null) }
     /** The settings row last opened, so going back lands on it again. */
     var settingsReturn by remember { mutableStateOf<String?>(null) }
+    /**
+     * The panel a player button opened. Back from it (or from what it led to) ends on that
+     * button, and a list opened straight from its own button (Quality, Speed, Captions) closes
+     * back to the player instead of going through Settings.
+     */
+    var panelOrigin by remember { mutableStateOf<TvPanel?>(null) }
     val openPanel: (TvPanel?) -> Unit = { next ->
+        if (panel == null) panelOrigin = next
         if (next in SETTINGS_CHILDREN) settingsReturn = next?.name
         if (next == null) settingsReturn = null
         panel = next
@@ -260,6 +269,9 @@ private fun PlayerScreen(
     val screenFocus = remember { FocusRequester() }
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val playFocus = remember { FocusRequester() }
+    val returnFocus = remember { FocusRequester() }
+    /** True while focus sits on the screen itself and not on a control, a panel row or a card. */
+    var screenFocused by remember { mutableStateOf(false) }
     /** The key that brought the controls up; its release must not also press what got focus. */
     var swallowRelease by remember { mutableStateOf<Key?>(null) }
 
@@ -269,25 +281,51 @@ private fun PlayerScreen(
             controlsVisible = false
         }
     }
-    LaunchedEffect(controlsVisible, panel) {
-        // The controls compose a frame later than this effect runs: retry until focus lands.
-        if (panel == null) requestFocusSoon(if (controlsVisible) playFocus else screenFocus)
-    }
     // A failed video brings the controls up, where the error and Try again are.
     LaunchedEffect(snapshot.error) { if (snapshot.error != null) controlsVisible = true }
     // Up next, as on YouTube TV: a countdown that Back or Cancel stops.
     var upNextCancelled by remember(snapshot.videoId) { mutableStateOf(false) }
     val showUpNext = nextUp != null && !upNextCancelled
     val showEnd = snapshot.ended && !showUpNext && !waitingForNext
-    LaunchedEffect(showUpNext, showEnd) { if (showUpNext || showEnd) { controlsVisible = false; panel = null } }
+    LaunchedEffect(showUpNext, showEnd) { if (showUpNext || showEnd) { controlsVisible = false; panel = null; panelOrigin = null } }
+    // The Captions button is there only for videos that have captions.
+    val returnTo = panelOrigin?.takeIf { it != TvPanel.Captions || snapshot.subtitleTracks.isNotEmpty() }
+    LaunchedEffect(controlsVisible, panel) {
+        // A panel focuses its own rows; Up next and the end card their own buttons.
+        if (panel != null || showUpNext || showEnd) return@LaunchedEffect
+        when {
+            !controlsVisible -> requestFocusSoon(screenFocus)
+            // Back from a panel: the button that opened it.
+            returnTo != null && requestFocusSoon(returnFocus) -> panelOrigin = null
+            // The controls just came up: the bar, as on YouTube TV.
+            else -> {
+                panelOrigin = null
+                requestFocusSoon(playFocus)
+            }
+        }
+    }
+    // A focused control that leaves the screen (Try again, once it worked) drops focus onto the
+    // screen itself, where OK does nothing: the bar takes it.
+    LaunchedEffect(screenFocused) {
+        if (screenFocused && controlsVisible && panel == null && !showUpNext && !showEnd) requestFocusSoon(playFocus)
+    }
     // Left and right with the controls hidden add up, and seek once the presses stop.
     var pendingSeek by remember { mutableStateOf(0L) }
     var seekPresses by remember { mutableIntStateOf(0) }
+    /** Where that seek lands, until the player reports it: presses on the bar build on it. */
+    var landingMs by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(seekPresses) {
         if (pendingSeek == 0L) return@LaunchedEffect
         delay(HIDDEN_SEEK_SETTLE_MS)
+        val now = live()
+        landingMs = seekTarget(now.positionMs, pendingSeek, now.durationMs)
         engine.seekRelative(pendingSeek)
         pendingSeek = 0L
+        try {
+            delay(SCRUB_HOLD_MS)
+        } finally {
+            landingMs = null
+        }
     }
     LaunchedEffect(video.notice) {
         if (video.notice != null) {
@@ -305,12 +343,12 @@ private fun PlayerScreen(
         onDispose { chat.close() }
     }
     BackHandler {
+        val open = panel
         when {
             showUpNext -> upNextCancelled = true
-            panel == TvPanel.Comments && player.video.closeReplies() -> {}
-            panel == TvPanel.CaptionStyle -> openPanel(TvPanel.Captions)
-            panel in SETTINGS_CHILDREN -> openPanel(TvPanel.Settings)
-            panel != null -> openPanel(null)
+            open == TvPanel.Comments && player.video.closeReplies() -> {}
+            // One step back the way the panel was reached, then the controls, then out.
+            open != null -> openPanel(panelAfterBack(open, panelOrigin))
             controlsVisible -> controlsVisible = false
             else -> onStop()
         }
@@ -321,41 +359,53 @@ private fun PlayerScreen(
             .fillMaxSize()
             .background(Color.Black)
             .focusRequester(screenFocus)
+            .onFocusChanged { screenFocused = it.isFocused }
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyUp) {
+                    // A media key's release belongs to the press handled here, and to nothing else.
+                    if (event.key in MEDIA_KEYS) return@onPreviewKeyEvent true
                     if (event.key != swallowRelease) return@onPreviewKeyEvent false
                     swallowRelease = null
                     return@onPreviewKeyEvent true
                 }
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 activity++
+                // A held key repeats: play, pause and skip act once a press, seeking keeps going.
+                val pressed = event.nativeKeyEvent.repeatCount == 0
                 when (event.key) {
-                    Key.MediaPlayPause -> { engine.playOrPause(); true }
-                    Key.MediaPlay -> { engine.play(); true }
-                    Key.MediaPause -> { engine.pause(); true }
+                    Key.MediaPlayPause -> { if (pressed) engine.playOrPause(); true }
+                    Key.MediaPlay -> { if (pressed) engine.play(); true }
+                    Key.MediaPause -> { if (pressed) engine.pause(); true }
                     Key.MediaFastForward -> { engine.seekRelative(SEEK_STEP_MS); true }
                     Key.MediaRewind -> { engine.seekRelative(-SEEK_STEP_MS); true }
-                    Key.MediaNext -> { if (canSkip) onSkip(true); true }
-                    Key.MediaPrevious -> { if (canSkip) onSkip(false); true }
-                    // With the controls up, the D-pad moves between them; the scrubber seeks.
-                    else -> if (controlsVisible || panel != null || showUpNext || showEnd) false else {
-                        val handled = when (event.key) {
-                            Key.DirectionLeft, Key.DirectionRight -> {
+                    Key.MediaNext -> { if (pressed && canSkip) onSkip(true); true }
+                    Key.MediaPrevious -> { if (pressed && canSkip) onSkip(false); true }
+                    else -> {
+                        val sideways = event.key == Key.DirectionLeft || event.key == Key.DirectionRight
+                        val bare = panel == null && !showUpNext && !showEnd
+                        when {
+                            // Left and right with the controls hidden seek. The first press also
+                            // brings the controls up, so the presses that follow it quickly keep
+                            // adding to the same jump here instead of starting another on the bar.
+                            sideways && bare && (!controlsVisible || pendingSeek != 0L) -> {
                                 val step = seekStep(event.nativeKeyEvent.repeatCount)
                                 pendingSeek += if (event.key == Key.DirectionLeft) -step else step
                                 seekPresses++
+                                controlsVisible = true
+                                swallowRelease = event.key
                                 true
                             }
-                            // OK brings the controls up and leaves the video playing, as on YouTube TV.
-                            Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> true
-                            Key.DirectionUp, Key.DirectionDown -> true
+                            // With the controls up, the D-pad moves between them; the bar seeks.
+                            controlsVisible || !bare -> false
+                            // OK, up or down brings the controls up and leaves the video playing,
+                            // as on YouTube TV.
+                            event.key in SHOW_CONTROLS_KEYS -> {
+                                controlsVisible = true
+                                swallowRelease = event.key
+                                true
+                            }
                             else -> false
                         }
-                        if (handled) {
-                            controlsVisible = true
-                            swallowRelease = event.key
-                        }
-                        handled
                     }
                 }
             }
@@ -410,6 +460,9 @@ private fun PlayerScreen(
                 title = nowPlaying?.title?.takeIf { it.isNotBlank() } ?: snapshot.title,
                 author = nowPlaying?.author ?: snapshot.author,
                 playFocus = playFocus,
+                returnTo = returnTo,
+                returnFocus = returnFocus,
+                seekBase = { landingMs },
                 canSkip = canSkip,
                 onPlayPause = engine::playOrPause,
                 onPrevious = { onSkip(false) },
@@ -432,7 +485,7 @@ private fun PlayerScreen(
             exit = fadeOut(tween(FADE_OUT_MS)),
         ) {
           shownPanel?.let { open ->
-            PlayerPanel(open, snapshot, video, sleep, engine, player, statsVisible, settingsReturn, chatState, captionStyle, captions::set,
+            PlayerPanel(open, panelOrigin, snapshot, video, sleep, engine, player, statsVisible, settingsReturn, chatState, captionStyle, captions::set,
                 onStats = { statsVisible = !statsVisible; openPanel(null) }, onPanel = openPanel,
                 onOpenChannel = onOpenChannel,
                 onDownload = {
@@ -460,6 +513,8 @@ private fun PlayerScreen(
 @Composable
 private fun PlayerPanel(
     panel: TvPanel,
+    /** The panel a player button opened, which decides where a pick goes back to. */
+    origin: TvPanel?,
     snapshot: PlaybackSnapshot,
     video: TvVideoState,
     sleep: SleepChoice,
@@ -477,7 +532,7 @@ private fun PlayerPanel(
 ) {
     val pick: (TvPanelRow) -> Unit = { row ->
         applyPick(panel, row.key, engine, player::setSleep)
-        onPanel(TvPanel.Settings)
+        onPanel(panelAfterPick(origin))
     }
     val nowTitle = video.video?.title ?: snapshot.title
     when (panel) {
@@ -594,6 +649,11 @@ private fun PlayerControls(
     title: String,
     author: String?,
     playFocus: FocusRequester,
+    /** The panel that just closed: the button that opened it takes focus back through [returnFocus]. */
+    returnTo: TvPanel?,
+    returnFocus: FocusRequester,
+    /** Where a seek made with the controls hidden lands, while the player hasn't reported it yet. */
+    seekBase: () -> Long?,
     canSkip: Boolean,
     onPlayPause: () -> Unit,
     onPrevious: () -> Unit,
@@ -614,6 +674,8 @@ private fun PlayerControls(
     SideEffect { clockNote.value = endsAt }
     DisposableEffect(Unit) { onDispose { clockNote.value = null } }
     val peek = with(LocalDensity.current) { RELATED_PEEK.roundToPx() }
+    val playButton = remember { FocusRequester() }
+    fun Modifier.returnsFrom(vararg panels: TvPanel): Modifier = if (returnTo in panels) focusRequester(returnFocus) else this
     Layout(
         modifier = Modifier.fillMaxSize(),
         content = {
@@ -625,37 +687,47 @@ private fun PlayerControls(
             ) {
                 // 1. About the video: channel, title, then the numbers and what's streaming.
                 if (!relatedOpen && !scrubbing) {
-                    VideoInfo(snapshot, video, title, author, onChannel = { onPanel(TvPanel.Channel) }, onSubscribe = onSubscribe)
+                    VideoInfo(snapshot, video, title, author, onChannel = { onPanel(TvPanel.Channel) }, onSubscribe = onSubscribe,
+                        avatarModifier = Modifier.returnsFrom(TvPanel.Channel))
                     Spacer(Modifier.height(12.dp))
                 }
                 // 2. Where you are: chapter names over their parts of the bar, then the times.
                 if (!scrubbing) ChapterLabels(live)
-                Scrubber(live, engine, Modifier.focusRequester(playFocus), onScrubbing = { scrubbing = it })
+                Scrubber(live, engine, Modifier.focusRequester(playFocus), seekBase = seekBase, onScrubbing = { scrubbing = it })
                 TimeRow(live)
                 Spacer(Modifier.height(10.dp))
                 // 3. The buttons, in three groups: playback, the player, this video. All
                 // fourteen take 14 x 58 + 2 x 16 = 844 dp of the 864 between the margins.
-                Row(horizontalArrangement = Arrangement.spacedBy(GROUP_GAP), verticalAlignment = Alignment.Top) {
+                Row(
+                    // Down from the bar lands on Play/Pause, as on YouTube TV, not on whichever
+                    // button happens to sit under the middle of the bar. Up from Recommended
+                    // still goes to the button above the tile.
+                    Modifier
+                        .focusProperties { onEnter = { if (requestedFocusDirection == FocusDirection.Down) playButton.requestFocus() } }
+                        .focusGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(GROUP_GAP),
+                    verticalAlignment = Alignment.Top,
+                ) {
                     Row(verticalAlignment = Alignment.Top) {
                         if (canSkip) Control("Previous") { FrostButton(R.drawable.ic_player_previous, "Previous", onPrevious, size = CONTROL_SIZE) }
                         Control(if (snapshot.userWantsPlay) "Pause" else "Play") {
                             FrostButton(if (snapshot.userWantsPlay) R.drawable.ic_player_pause else R.drawable.ic_player_play,
-                                if (snapshot.userWantsPlay) "Pause" else "Play", onPlayPause, size = PLAY_SIZE)
+                                if (snapshot.userWantsPlay) "Pause" else "Play", onPlayPause, Modifier.focusRequester(playButton), size = PLAY_SIZE)
                         }
                         if (canSkip) Control("Next") { FrostButton(R.drawable.ic_player_next, "Next", onNext, size = CONTROL_SIZE) }
                     }
                     Row(verticalAlignment = Alignment.Top) {
                         if (snapshot.subtitleTracks.isNotEmpty()) Control("Captions") {
                             FrostButton(if (snapshot.subtitleEnabled) R.drawable.ic_subtitles_on else R.drawable.ic_subtitles_off,
-                                "Captions", { onPanel(TvPanel.Captions) }, size = CONTROL_SIZE)
+                                "Captions", { onPanel(TvPanel.Captions) }, Modifier.returnsFrom(TvPanel.Captions), size = CONTROL_SIZE)
                         }
-                        Control("Quality") { FrostButton(AppIcon.Sparkle, "Quality", { onPanel(TvPanel.Quality) }, size = CONTROL_SIZE, focusLabel = false) }
-                        Control("Speed") { FrostButton(AppIcon.Clock, "Speed", { onPanel(TvPanel.Speed) }, size = CONTROL_SIZE, focusLabel = false) }
+                        Control("Quality") { FrostButton(AppIcon.Sparkle, "Quality", { onPanel(TvPanel.Quality) }, Modifier.returnsFrom(TvPanel.Quality), size = CONTROL_SIZE, focusLabel = false) }
+                        Control("Speed") { FrostButton(AppIcon.Clock, "Speed", { onPanel(TvPanel.Speed) }, Modifier.returnsFrom(TvPanel.Speed), size = CONTROL_SIZE, focusLabel = false) }
                         Control("Loop") {
                             FrostButton(AppIcon.Refresh, "Loop", { engine.setLoopMode(toggledLoop(snapshot.loopMode)) }, size = CONTROL_SIZE,
                                 active = snapshot.loopMode == com.hhst.youtubelite.player.engine.LoopMode.LOOP_ONE, focusLabel = false)
                         }
-                        Control("Settings") { FrostButton(AppIcon.Settings, "Settings", { onPanel(TvPanel.Settings) }, size = CONTROL_SIZE, focusLabel = false) }
+                        Control("Settings") { FrostButton(AppIcon.Settings, "Settings", { onPanel(TvPanel.Settings) }, Modifier.returnsFrom(TvPanel.Settings), size = CONTROL_SIZE, focusLabel = false) }
                     }
                     Row(Modifier.alpha(if (video.busy) 0.55f else 1f), verticalAlignment = Alignment.Top) {
                         // Pressed thumbs fill in white, as on YouTube; dimmed while YouTube is still answering.
@@ -665,12 +737,13 @@ private fun PlayerControls(
                         Control("Dislike") {
                             FrostButton(if (video.rating == VideoRating.Dislike) AppIcon.DislikeFilled else AppIcon.Dislike, "Dislike", onDislike, size = CONTROL_SIZE, focusLabel = false)
                         }
-                        Control("Save") { FrostButton(AppIcon.Bookmark, "Save", { onPanel(TvPanel.Save) }, size = CONTROL_SIZE, focusLabel = false) }
+                        Control("Save") { FrostButton(AppIcon.Bookmark, "Save", { onPanel(TvPanel.Save) }, Modifier.returnsFrom(TvPanel.Save), size = CONTROL_SIZE, focusLabel = false) }
                         Control(if (hasChat) "Live chat" else "Comments") {
                             FrostButton(AppIcon.Comment, if (hasChat) "Live chat" else "Comments",
-                                { onPanel(if (hasChat) TvPanel.Chat else TvPanel.Comments) }, size = CONTROL_SIZE, focusLabel = false)
+                                { onPanel(if (hasChat) TvPanel.Chat else TvPanel.Comments) },
+                                Modifier.returnsFrom(TvPanel.Chat, TvPanel.Comments), size = CONTROL_SIZE, focusLabel = false)
                         }
-                        Control("Description") { FrostButton(AppIcon.Info, "Description", { onPanel(TvPanel.Description) }, size = CONTROL_SIZE, focusLabel = false) }
+                        Control("Description") { FrostButton(AppIcon.Info, "Description", { onPanel(TvPanel.Description) }, Modifier.returnsFrom(TvPanel.Description), size = CONTROL_SIZE, focusLabel = false) }
                         Control("Download") { FrostButton(AppIcon.Download, "Download", onDownload, size = CONTROL_SIZE, focusLabel = false) }
                     }
                 }
@@ -746,18 +819,20 @@ private fun VideoInfo(
     author: String?,
     onChannel: () -> Unit,
     onSubscribe: () -> Unit,
+    avatarModifier: Modifier = Modifier,
 ) {
     val page = video.video
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.height(32.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val channel = page?.channel?.takeIf(String::isNotBlank) ?: author.orEmpty()
             // A size given here wins over the avatar's and the pill's own larger defaults.
-            FrostAvatar(page?.avatar, channel, onChannel, Modifier.size(32.dp))
+            FrostAvatar(page?.avatar, channel, onChannel, avatarModifier.size(32.dp))
             Text(channel, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, color = TvColors.Text,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             if (page?.channelId?.isNotBlank() == true) {
-                if (video.subscribed) FrostPill("Subscribed", onChannel, Modifier.height(30.dp))
-                else FrostPill("Subscribe", onSubscribe, Modifier.height(30.dp))
+                // One pill whose words change, so it keeps focus when Subscribe becomes Subscribed.
+                FrostPill(if (video.subscribed) "Subscribed" else "Subscribe", if (video.subscribed) onChannel else onSubscribe,
+                    Modifier.height(30.dp))
             }
         }
         Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Medium,
@@ -936,7 +1011,13 @@ private const val OVERLAY_DARK = 0.94f
  * right seek (further the longer they are held), OK plays or pauses, down reaches the buttons.
  */
 @Composable
-private fun Scrubber(live: () -> PlaybackSnapshot, engine: PlaybackApi, modifier: Modifier = Modifier, onScrubbing: (Boolean) -> Unit = {}) {
+private fun Scrubber(
+    live: () -> PlaybackSnapshot,
+    engine: PlaybackApi,
+    modifier: Modifier = Modifier,
+    seekBase: () -> Long? = { null },
+    onScrubbing: (Boolean) -> Unit = {},
+) {
     val snapshot = live()
     var focused by remember { mutableStateOf(false) }
     // Left and right move a target with a preview frame over it, as on YouTube TV; the video
@@ -970,15 +1051,20 @@ private fun Scrubber(live: () -> PlaybackSnapshot, engine: PlaybackApi, modifier
                     val step = seekStep(event.nativeKeyEvent.repeatCount)
                     when (event.key) {
                         Key.DirectionLeft, Key.DirectionRight -> {
-                            val from = target ?: snapshot.positionMs
-                            val delta = if (event.key == Key.DirectionLeft) -step else step
-                            target = (from + delta).coerceIn(0L, if (snapshot.durationMs > 0) snapshot.durationMs else Long.MAX_VALUE)
+                            // From the spot already being picked, else where a seek just made is
+                            // about to land, else where the video is.
+                            val from = target ?: seekBase() ?: snapshot.positionMs
+                            target = seekTarget(from, if (event.key == Key.DirectionLeft) -step else step, snapshot.durationMs)
                             presses++
                             true
                         }
                         Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
-                            // Seeking now also restarts the settle wait, which then finds no target.
-                            target?.let { engine.seekTo(it); target = null; presses++ } ?: engine.playOrPause()
+                            // A held OK repeats: only the press itself counts, or the video would
+                            // flick between playing and paused. Seeking now also restarts the
+                            // settle wait, which then finds no target.
+                            if (event.nativeKeyEvent.repeatCount == 0) {
+                                target?.let { engine.seekTo(it); target = null; presses++ } ?: engine.playOrPause()
+                            }
                             true
                         }
                         else -> false
@@ -1046,18 +1132,27 @@ private fun StoryboardFrameImage(frame: com.hhst.youtubelite.extractor.Storyboar
 }
 
 /** 10 s a press; held down, the steps grow so a long video can be crossed quickly. */
-private fun seekStep(repeatCount: Int): Long = when {
+internal fun seekStep(repeatCount: Int): Long = when {
     repeatCount >= 20 -> 60_000L
     repeatCount >= 8 -> 30_000L
     else -> SEEK_STEP_MS
 }
 
-/** Moves focus to [requester] once its target is on screen, trying for about a second. */
-internal suspend fun requestFocusSoon(requester: FocusRequester) {
+/** [fromMs] moved by [deltaMs], kept inside the video; a length that isn't known yet (0) doesn't limit it. */
+internal fun seekTarget(fromMs: Long, deltaMs: Long, durationMs: Long): Long =
+    (fromMs + deltaMs).coerceIn(0L, if (durationMs > 0) durationMs else Long.MAX_VALUE)
+
+/**
+ * Moves focus to [requester] once its target is on screen, trying for about a second; true
+ * when it landed. A request for something not on screen yet (or one that was refused) comes
+ * back false rather than throwing, and is tried again on the next frame.
+ */
+internal suspend fun requestFocusSoon(requester: FocusRequester): Boolean {
     repeat(FOCUS_TRIES) {
-        if (runCatching { requester.requestFocus() }.isSuccess) return
+        if (runCatching { requester.requestFocus() }.getOrDefault(false)) return true
         withFrameNanos { }
     }
+    return false
 }
 
 /** Played in white, buffered in grey, split at chapters, with SponsorBlock parts coloured by kind. */
@@ -1127,7 +1222,10 @@ internal fun statsLines(snapshot: PlaybackSnapshot): List<String> {
 
 private const val WARM_NEXT_MS = 20_000L
 private const val CAPTION_STYLE = "caption-style"
-private val SETTINGS_CHILDREN = setOf(TvPanel.Quality, TvPanel.Speed, TvPanel.Captions, TvPanel.Audio, TvPanel.Sleep)
+private val MEDIA_KEYS = setOf(Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause, Key.MediaFastForward, Key.MediaRewind,
+    Key.MediaNext, Key.MediaPrevious)
+/** The keys that bring the hidden controls up without doing anything else. */
+private val SHOW_CONTROLS_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.DirectionUp, Key.DirectionDown)
 private const val NOTICE_MS = 3_000L
 /** How much of the recommended part shows while closed: its 36 dp label and the top 20 dp of its thumbnails. */
 private val RELATED_PEEK = 56.dp

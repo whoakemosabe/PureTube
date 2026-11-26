@@ -31,6 +31,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -42,7 +44,10 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
@@ -138,6 +143,14 @@ internal fun TvBrowse(
     val hidden = if (values[com.hhst.youtubelite.extension.PreferenceKeys.ENABLE_HIDE_SHORTS] == true) setOf(TvSection.Shorts) else emptySet()
     val notice by browse.notice.collectAsStateWithLifecycle()
     var menuCard by remember { mutableStateOf<TvCard?>(null) }
+    /** The tile whose menu is open: it takes focus back when the menu closes. */
+    var menuReturn by remember { mutableStateOf<FocusRequester?>(null) }
+    val entry = remember { TvEntry() }
+    // Whether anything on the browse screens holds focus, and whether the focus park does.
+    val focusInside = remember { mutableStateOf(false) }
+    val parked = remember { mutableStateOf(false) }
+    // Read here, so picking a filter swaps the list under it straight away.
+    val subscriptionsFilter by browse.subscriptionsFilter.collectAsStateWithLifecycle()
     var sectionMenu by remember { mutableStateOf<TvSection?>(null) }
     var lastHeld by remember { mutableStateOf<TvSection?>(null) }
     val heldFocus = remember { FocusRequester() }
@@ -150,10 +163,44 @@ internal fun TvBrowse(
     LaunchedEffect(identity) {
         val place = when (val top = opened.lastOrNull()) {
             is TvOpen.Playlist -> "p-${top.id}"
-            is TvOpen.Channel -> null
-            null -> if (section == TvSection.Home) HOME_PLACE else section.name
+            is TvOpen.Channel -> channelPlace(top.model.channelId, top.model.state.value.tab)
+            null -> when (section) {
+                TvSection.Home -> HOME_PLACE
+                TvSection.Search -> searchPlace(browse.query.value, browse.searchFilters.value)
+                else -> section.name
+            }
         }
-        if (place == null || browse.places[place]?.focusedKey == null) requestFocusSoon(contentFocus)
+        if (browse.places[place]?.focusedKey == null) requestFocusSoon(contentFocus)
+    }
+    val focusManager = LocalFocusManager.current
+    val scope = rememberCoroutineScope()
+    // Stepping into the content stops once focus is there, or once the sidebar was opened again.
+    val entered = { !sidebarFocused || !picked }
+    // Focus has nowhere to be (what held it left the screen, or nothing took it yet): it rests on
+    // the section's icon in the closed sidebar and steps back into the content, as after a pick.
+    val rest: () -> Unit = {
+        if (runCatching { sidebarFocus.requestFocus() }.getOrDefault(false)) {
+            // Taking focus clears `picked` (see the sidebar's onFocusChanged), so it is set after.
+            picked = true
+            scope.launch {
+                // A screen that puts focus back on its own tile gets to do that first.
+                repeat(REST_FRAMES) { withFrameNanos { } }
+                enterContent(focusManager, entry, entered)
+            }
+        }
+    }
+    val closeTileMenu: () -> Unit = {
+        val tile = menuReturn
+        menuCard = null
+        menuReturn = null
+        // Focus goes back to the tile before the menu leaves the screen, so it never drops to
+        // nothing; a tile that is gone by now leaves it to rest().
+        if (tile == null || !runCatching { tile.requestFocus() }.getOrDefault(false)) rest()
+    }
+    // The section menu closes with focus already back on its section, for the same reason.
+    val leaveSectionMenu: () -> Unit = {
+        runCatching { heldFocus.requestFocus() }
+        sectionMenu = null
     }
     BackHandler {
         when {
@@ -170,8 +217,26 @@ internal fun TvBrowse(
         }
     }
 
-    androidx.compose.runtime.CompositionLocalProvider(LocalTileMenu provides { card -> menuCard = card }, LocalTvPlaces provides browse.places) {
-    Box(Modifier.fillMaxSize().background(TvColors.Background)) {
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalTileMenu provides { card, tile -> menuCard = card; menuReturn = tile },
+        LocalTvPlaces provides browse.places,
+        LocalTvEntry provides entry,
+    ) {
+    Box(Modifier.fillMaxSize().background(TvColors.Background).onFocusChanged { focusInside.value = it.hasFocus }) {
+        // The focus park. When the focused thing leaves the screen (a menu closes, a list reloads,
+        // a page opens), Android hands focus to whatever is nearest the top left corner, which
+        // used to be the sidebar: it sprang open by itself. This invisible dot sits in that corner,
+        // can take focus only while nothing else has it, and passes it straight on to rest().
+        Box(
+            Modifier
+                .size(1.dp)
+                .onFocusChanged {
+                    parked.value = it.isFocused
+                    if (it.isFocused) scope.launch { rest() }
+                }
+                .focusProperties { canFocus = !focusInside.value || parked.value }
+                .focusTarget(),
+        )
         // No real blur behind the open sidebar: it is too heavy for a TV's chip; the dimming does the job.
         Box(
             Modifier
@@ -182,7 +247,9 @@ internal fun TvBrowse(
           key(identity) {
             androidx.compose.runtime.SideEffect { shown = section }
             when (val top = opened.lastOrNull()) {
-                is TvOpen.Playlist -> key(top) { CardGrid(top.title, top.list, onPlay = onPlay, onOpen = browse::open, placeKey = "p-${top.id}") }
+                is TvOpen.Playlist -> key(top) {
+                    CardGrid(top.title, top.list, onPlay = onPlay, onOpen = browse::open, placeKey = "p-${top.id}", enters = true)
+                }
                 is TvOpen.Channel -> key(top) { ChannelScreen(top.model, onPlay = onPlay, onOpen = browse::open) }
                 null -> when (section) {
                     TvSection.Search -> SearchSection(browse, onPlay, typeNow = typeSearch, onTyping = { typeSearch = false })
@@ -199,17 +266,21 @@ internal fun TvBrowse(
                         val list = browse.list(section)
                         if (section.needsAccount && !browse.signedIn) {
                             NeedsAccount(section, onSignIn)
-                        } else {
-                            val header: (@Composable () -> Unit)? = if (section == TvSection.Subscriptions) {
-                                {
-                                    val filter by browse.subscriptionsFilter.collectAsStateWithLifecycle()
-                                    ChipRow(TV_SUBSCRIPTION_FILTERS, filter, { it.label() }, browse::filterSubscriptions,
-                                        Modifier.padding(start = 40.dp, bottom = 4.dp))
+                        } else if (section == TvSection.Subscriptions) {
+                            // The filters stay where they are while the list under them changes,
+                            // so the one just pressed keeps focus.
+                            Column(Modifier.fillMaxSize()) {
+                                SectionTitle(section.label)
+                                ChipRow(TV_SUBSCRIPTION_FILTERS, subscriptionsFilter, { it.label() }, browse::filterSubscriptions,
+                                    Modifier.padding(start = 40.dp, bottom = 4.dp))
+                                key(list) {
+                                    CardGrid(null, list, onPlay = onPlay, onOpen = browse::open, placeKey = section.name, enters = true)
                                 }
-                            } else null
+                            }
+                        } else {
                             key(list) {
                                 CardGrid(section.label, list, onPlay = onPlay, onOpen = browse::open, tall = section == TvSection.Shorts,
-                                    placeKey = section.name, header = header)
+                                    placeKey = section.name, enters = true)
                             }
                         }
                     }
@@ -220,8 +291,6 @@ internal fun TvBrowse(
         if (sidebarOpen) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)))
         }
-        val focusManager = LocalFocusManager.current
-        val scope = rememberCoroutineScope()
         // Close the sidebar now, wait for the picked section to be on screen, then step into it.
         val pick: (TvSection) -> Unit = { target ->
             picked = true
@@ -236,7 +305,7 @@ internal fun TvBrowse(
                             homeEnter++
                             repeat(HOME_ENTER_FRAMES) { if (!sidebarFocused) return@launch; withFrameNanos { } }
                         }
-                        enterContent(focusManager) { !sidebarFocused }
+                        enterContent(focusManager, entry, entered)
                         return@launch
                     }
                 }
@@ -253,28 +322,25 @@ internal fun TvBrowse(
             onProfile = { if (account == null) onSignIn() else pick(TvSection.Settings) },
             // Moving through the sidebar only highlights; pressing picks the section and goes into it.
             onSelect = pick,
-            onHold = { if (it in REFRESHABLE) { sectionMenu = it; lastHeld = it } },
+            onHold = { sectionMenu = it; lastHeld = it },
             lastHeld = lastHeld,
             held = sectionMenu,
             heldMenu = { held ->
             SectionMenu(held, browse.signedIn, values, onPick = { action ->
                 when (action) {
                     SectionAction.Refresh -> {
-                        sectionMenu = null
+                        leaveSectionMenu()
                         browse.refresh(held)
                         pick(held)
                         exitHint = "Refreshing ${held.label}…"
                     }
-                    SectionAction.SignIn -> { sectionMenu = null; onSignIn() }
-                    SectionAction.Search -> { sectionMenu = null; pick(TvSection.Search) }
-                    SectionAction.Settings -> { sectionMenu = null; pick(TvSection.Settings) }
+                    SectionAction.SignIn -> { leaveSectionMenu(); onSignIn() }
+                    SectionAction.Search -> { leaveSectionMenu(); pick(TvSection.Search) }
+                    SectionAction.Settings -> { leaveSectionMenu(); pick(TvSection.Settings) }
                     // Switches stay open, so several can be flipped; the feed reads again on its own.
                     else -> action.key?.let { key -> settings.set(key, values[key] != true) }
                 }
-            }, onClose = {
-                sectionMenu = null
-                scope.launch { requestFocusSoon(heldFocus) }
-            }, onLeave = { sectionMenu = null })
+            }, onClose = leaveSectionMenu, onLeave = { sectionMenu = null })
             },
             heldFocus = heldFocus,
             modifier = Modifier
@@ -282,7 +348,7 @@ internal fun TvBrowse(
                     if (it.hasFocus != sidebarFocused) picked = false
                     // Coming in from the content (Left), land on the section on screen, not
                     // on whatever row was last highlighted.
-                    if (it.hasFocus && !sidebarFocused) scope.launch { runCatching { sidebarFocus.requestFocus() } }
+                    if (it.hasFocus && !sidebarFocused) scope.launch { if (sidebarFocused) runCatching { sidebarFocus.requestFocus() } }
                     sidebarFocused = it.hasFocus
                 }
                 // Still in the closed sidebar after a pick (the section had nothing to focus):
@@ -291,7 +357,7 @@ internal fun TvBrowse(
                     if (!picked || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                     when (event.key) {
                         Key.DirectionRight -> {
-                            scope.launch { enterContent(focusManager) { !sidebarFocused } }
+                            scope.launch { enterContent(focusManager, entry, entered) }
                             true
                         }
                         Key.DirectionUp, Key.DirectionDown -> { picked = false; true }
@@ -304,7 +370,7 @@ internal fun TvBrowse(
             LaunchedEffect(card.key) { browse.lookUpSubscription(card) }
             val subscribed by browse.menuSubscribed.collectAsStateWithLifecycle()
             TileMenu(card, tileActions(card, browse.signedIn), subscribed, onPick = { action ->
-                menuCard = null
+                closeTileMenu()
                 when (action) {
                     TileAction.Play -> if (card.videoId != null) onPlay(card, emptyList()) else browse.open(card)
                     TileAction.StartOver -> onPlay(card.copy(progress = null), emptyList())
@@ -314,9 +380,15 @@ internal fun TvBrowse(
                     TileAction.PlayNext -> { onPlayNext(card); exitHint = "Plays next" }
                     TileAction.WatchLater -> browse.saveToWatchLater(card)
                     TileAction.Channel -> card.ownerId?.let(browse::openChannel)
-                    TileAction.NotInterested -> browse.notInterested(card)
+                    TileAction.NotInterested -> scope.launch {
+                        // The tile is about to leave Home: once the menu is off the screen, step
+                        // to the tile's neighbour, so focus doesn't leave with it.
+                        repeat(2) { withFrameNanos { } }
+                        if (!focusManager.moveFocus(FocusDirection.Right)) focusManager.moveFocus(FocusDirection.Left)
+                        browse.notInterested(card)
+                    }
                 }
-            }, onClose = { menuCard = null })
+            }, onClose = closeTileMenu)
         }
     }
     }
@@ -349,9 +421,12 @@ private fun Sidebar(
             .width(width)
             .fillMaxHeight()
             .then(if (open) Modifier.background(glass) else Modifier)
+            // Coming in from anywhere lands on the section on screen. This sits before the
+            // scroll (which is the sidebar's focus group) so it applies to the sidebar as a
+            // whole and not to the hold menu inside it.
+            .focusProperties { onEnter = { focus.requestFocus() } }
             .verticalScroll(rememberScrollState())
-            .padding(vertical = 20.dp, horizontal = 12.dp)
-            .focusRestorer(focus),
+            .padding(vertical = 20.dp, horizontal = 12.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
     ) {
         // Your picture with Search beside it, so Search isn't a row of the list.
@@ -374,13 +449,14 @@ private fun Sidebar(
             val isSelected = section == selected
             Surface(
                 onClick = { onSelect(section) },
-                // Holding OK on a section opens its small menu (Refresh).
-                onLongClick = { onHold(section) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(42.dp)
                     .then(if (isSelected) Modifier.focusRequester(focus) else Modifier)
-                    .then(if (section == lastHeld && heldFocus != null) Modifier.focusRequester(heldFocus) else Modifier),
+                    .then(if (section == lastHeld && heldFocus != null) Modifier.focusRequester(heldFocus) else Modifier)
+                    // Holding OK on a section opens its menu under it; a section with nothing
+                    // to refresh has no menu, and a hold there is a plain press.
+                    .okPress(section, onHold = if (section in REFRESHABLE) ({ onHold(section) }) else null),
                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(24.dp)),
                 colors = ClickableSurfaceDefaults.colors(
                     containerColor = if (isSelected && open) TvColors.Frost else Color.Transparent,
@@ -457,7 +533,8 @@ internal fun CardGrid(
     tall: Boolean = false,
     /** Where this grid's scroll spot and focused tile are kept, to come back to after a video. */
     placeKey: String? = null,
-    header: (@Composable () -> Unit)? = null,
+    /** A screen's main grid: entering the screen from the sidebar lands on its first tile. */
+    enters: Boolean = false,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     LaunchedEffect(model) { model.loadFirst() }
@@ -472,10 +549,25 @@ internal fun CardGrid(
     val restore = remember { FocusRequester() }
     val firstTile = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
-    // Back on a grid you came back to: the tile you left from gets focus again.
+    val entry = LocalTvEntry.current.takeIf { enters }
+    val showsTiles = !state.loading && !state.failed && state.cards.isNotEmpty()
+    SideEffect {
+        entry?.loading = state.loading
+        entry?.tiles = showsTiles
+    }
+    DisposableEffect(entry) {
+        onDispose {
+            entry?.loading = false
+            entry?.tiles = false
+        }
+    }
+    // Back on a grid you came back to: the tile you left from gets focus again. Once: a list
+    // read again later (Refresh, Try again) doesn't pull focus back to it.
+    var restored by remember { mutableStateOf(false) }
     LaunchedEffect(state.cards.isNotEmpty()) {
         val key = saved?.focusedKey ?: return@LaunchedEffect
-        if (state.cards.none { it.key == key }) return@LaunchedEffect
+        if (restored || state.cards.none { it.key == key }) return@LaunchedEffect
+        restored = true
         withFrameNanos { }
         requestFocusSoon(restore)
     }
@@ -487,14 +579,7 @@ internal fun CardGrid(
         }
     }
     Column(Modifier.fillMaxSize()) {
-        if (title != null) Text(
-            title,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            color = TvColors.Text,
-            modifier = Modifier.padding(start = 40.dp, top = 28.dp, bottom = 8.dp),
-        )
-        header?.invoke()
+        if (title != null) SectionTitle(title)
         when {
             state.loading -> Message("Loading…")
             state.failed && state.needsAccount -> Message("Sign in from Settings to see this here.")
@@ -514,10 +599,13 @@ internal fun CardGrid(
                         if (index >= state.cards.size - PREFETCH_ROWS * columns) model.loadMore()
                     }
                     val click = { if (card.videoId != null) onPlay(card, state.cards) else onOpen(card) }
-                    val target = when {
-                        card.key == saved?.focusedKey -> Modifier.focusRequester(restore)
-                        index == 0 -> Modifier.focusRequester(firstTile)
-                        else -> Modifier
+                    // The first tile always answers to "go to the top" and to entering the
+                    // screen, even when it is also the tile to come back to.
+                    var target: Modifier = Modifier
+                    if (card.key == saved?.focusedKey) target = target.focusRequester(restore)
+                    if (index == 0) {
+                        target = target.focusRequester(firstTile)
+                        if (entry != null) target = target.focusRequester(entry.firstTile)
                     }
                     if (card.channelId != null && card.videoId == null) ChannelTile(card, click, focused, target)
                     else VideoTile(card, onClick = click, onFocused = focused, modifier = target, tall = tall)
@@ -526,6 +614,18 @@ internal fun CardGrid(
             }
         }
     }
+}
+
+/** A screen's name, top left over its tiles. */
+@Composable
+internal fun SectionTitle(title: String) {
+    Text(
+        title,
+        style = MaterialTheme.typography.headlineSmall,
+        fontWeight = FontWeight.Bold,
+        color = TvColors.Text,
+        modifier = Modifier.padding(start = 40.dp, top = 28.dp, bottom = 8.dp),
+    )
 }
 
 /** The end of a paged grid: "Loading more…", or what failed with Try again. */
@@ -548,15 +648,18 @@ internal fun androidx.compose.foundation.lazy.grid.LazyGridScope.listFooter(stat
 @Composable
 internal fun VideoTile(card: TvCard, onClick: () -> Unit, onFocused: () -> Unit = {}, modifier: Modifier = Modifier, tall: Boolean = false) {
     val menu = LocalTileMenu.current
+    val self = remember { FocusRequester() }
     // DeArrow's crowd-sourced title and thumbnail, when those settings are on.
     val title = rememberDeArrowTitle(card.videoId, card.title)
     val artwork = rememberDeArrowArtwork(card.videoId, card.artwork)
     Column(modifier) {
         Surface(
             onClick = onClick,
-            // Holding OK opens the tile's menu: Play next, Watch later, Go to channel, Not interested.
-            onLongClick = { menu(card) },
-            modifier = Modifier.fillMaxWidth().aspectRatio(if (tall) 9f / 16f else 16f / 9f).onFocusChanged {
+            modifier = Modifier.fillMaxWidth().aspectRatio(if (tall) 9f / 16f else 16f / 9f).focusRequester(self)
+                // Holding OK opens the tile's menu (Play next, Watch later, Go to channel, Not
+                // interested); the menu gets this tile's focus handle to give focus back.
+                .okPress(card.key, onHold = menu?.let { open -> { open(card, self) } })
+                .onFocusChanged {
                 if (it.isFocused) {
                     onFocused()
                     com.hhst.youtubelite.tv.TvWarmup.rest(card.videoId)
@@ -658,7 +761,8 @@ private fun SearchSection(browse: TvBrowseModels, onPlay: (TvCard, List<TvCard>)
     val query by browse.query.collectAsStateWithLifecycle()
     var typed by remember { mutableStateOf(query) }
     val field = remember { FocusRequester() }
-    val focusManager = LocalFocusManager.current
+    val bar = remember { FocusRequester() }
+    val filterPills = remember { FocusRequester() }
     // From Home's search bar: straight into the field, keyboard up.
     LaunchedEffect(typeNow) {
         if (typeNow) {
@@ -675,14 +779,16 @@ private fun SearchSection(browse: TvBrowseModels, onPlay: (TvCard, List<TvCard>)
     }
     val runSearch: (String) -> Unit = { text ->
         typed = text
+        // The suggestion just pressed is about to leave the screen: focus moves to the filters,
+        // which are always there, one step above the results.
+        runCatching { filterPills.requestFocus() }
         browse.search(text)
-        focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down)
     }
     Column(Modifier.fillMaxSize()) {
       Row(Modifier.padding(start = 40.dp, top = 28.dp, end = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Surface(
             onClick = { runCatching { field.requestFocus() } },
-            modifier = Modifier.widthIn(max = 720.dp).weight(1f, fill = false),
+            modifier = Modifier.widthIn(max = 720.dp).weight(1f, fill = false).focusRequester(bar),
             shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(28.dp)),
             colors = ClickableSurfaceDefaults.colors(containerColor = TvColors.Frost, focusedContainerColor = TvColors.Frost),
             border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, TvColors.Focused), shape = RoundedCornerShape(28.dp))),
@@ -704,9 +810,9 @@ private fun SearchSection(browse: TvBrowseModels, onPlay: (TvCard, List<TvCard>)
                     .fillMaxWidth()
                     .focusRequester(field)
                     .onPreviewKeyEvent { event ->
-                        // Back leaves the field instead of leaving the screen.
+                        // Back leaves the field for the bar around it, instead of leaving the screen.
                         if (event.type == KeyEventType.KeyUp && (event.key == Key.Back || event.key == Key.Escape)) {
-                            focusManager.clearFocus()
+                            runCatching { bar.requestFocus() }
                             true
                         } else false
                     },
@@ -715,13 +821,14 @@ private fun SearchSection(browse: TvBrowseModels, onPlay: (TvCard, List<TvCard>)
         Spacer(Modifier.width(12.dp))
         VoiceButton(onHeard = runSearch)
       }
-        SearchFilterPills(filters, browse::filterSearch, Modifier.padding(start = 40.dp, top = 14.dp))
+        SearchFilterPills(filters, browse::filterSearch, Modifier.padding(start = 40.dp, top = 14.dp), first = filterPills)
         val showRows = query.isBlank() || typed.trim() != query
         if (showRows && (rows.history.isNotEmpty() || rows.suggestions.isNotEmpty())) {
             SearchRows(rows.history, rows.suggestions, runSearch, Modifier.padding(start = 40.dp, top = 18.dp, end = 48.dp))
         } else if (query.isNotBlank()) {
             key(browse.searchResults) {
-                CardGrid("Results for \"$query\"", browse.searchResults, onPlay = onPlay, onOpen = browse::open)
+                CardGrid("Results for \"$query\"", browse.searchResults, onPlay = onPlay, onOpen = browse::open,
+                    placeKey = searchPlace(query, filters))
             }
         } else {
             Message("Type with the remote, press the mic, or use your phone's keyboard from the Google TV app.")
@@ -824,7 +931,7 @@ private fun ChannelsSection(browse: TvBrowseModels) {
                 placeholder = { androidx.compose.material3.Text("Find a channel", color = TvColors.Muted) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Down) }),
+                keyboardActions = KeyboardActions(onDone = { focusManager.moveFocus(FocusDirection.Down) }),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = TvColors.Text, unfocusedTextColor = TvColors.Text,
                     focusedBorderColor = TvColors.Focused, unfocusedBorderColor = TvColors.Frost,
@@ -832,8 +939,9 @@ private fun ChannelsSection(browse: TvBrowseModels) {
                 ),
                 shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.width(300.dp).onPreviewKeyEvent { event ->
+                    // Back leaves the field for the channels under it (or the orders beside it).
                     if (event.type == KeyEventType.KeyUp && (event.key == Key.Back || event.key == Key.Escape)) {
-                        focusManager.clearFocus()
+                        if (!focusManager.moveFocus(FocusDirection.Down)) focusManager.moveFocus(FocusDirection.Right)
                         true
                     } else false
                 },
@@ -903,18 +1011,32 @@ internal fun RetryMessage(text: String, onRetry: () -> Unit) {
 }
 
 /**
- * After a section is picked its tiles compose a frame or two later: keep stepping right
- * until focus leaves the sidebar, or give up and stay on it.
+ * After a section is picked its tiles compose a frame or two later: keep trying until focus
+ * leaves the sidebar, or give up and stay on it. A grid of tiles is entered at its first tile
+ * (waiting while it loads); any other screen by stepping right.
  */
-private suspend fun enterContent(focusManager: androidx.compose.ui.focus.FocusManager, entered: () -> Boolean) {
+private suspend fun enterContent(focusManager: androidx.compose.ui.focus.FocusManager, entry: TvEntry, entered: () -> Boolean) {
     repeat(ENTER_TRIES) {
         if (entered()) return
-        focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Right)
+        when {
+            entry.loading -> Unit
+            entry.tiles && entry.firstTile.requestFocus() -> return
+            else -> focusManager.moveFocus(FocusDirection.Right)
+        }
         withFrameNanos { }
     }
 }
 
+/** Where a search's results keep their place: one per search, so a new search starts at the top. */
+internal fun searchPlace(query: String, filters: com.hhst.youtubelite.search.domain.SearchFilters): String =
+    "q-$query|${filters.type}|${filters.uploaded}|${filters.sort}"
+
+/** Where a channel page keeps its place: one per tab. */
+internal fun channelPlace(channelId: String, tab: TvChannelTab): String = "c-$channelId|${tab.name}"
+
 private const val ENTER_TRIES = 300
+/** Frames a screen gets to put focus back on its own tile before rest() steps in for it. */
+private const val REST_FRAMES = 3
 private const val HOME_ENTER_FRAMES = 30
 private const val EXIT_WINDOW_MS = 2_500L
 /** Sections with a list to read again; the rest have nothing to refresh. */
