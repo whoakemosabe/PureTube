@@ -26,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -186,11 +185,13 @@ internal fun TvClock(dimmed: Boolean, modifier: Modifier = Modifier, note: Strin
         DateFormat.format(DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), "EEEMMMd"), now).toString()
     }
     val alpha by animateFloatAsState(if (dimmed) DIMMED_ALPHA else 1f, tween(CLOCK_FADE_MS), label = "clock")
-    val shadow = Shadow(Color.Black.copy(alpha = 0.6f), blurRadius = 8f)
-    Column(modifier.alpha(alpha), horizontalAlignment = Alignment.End) {
-        Text(time, color = TvColors.Text,
+    // The dimming goes into the colours, not a layer over the clock: a faded layer is drawn
+    // offscreen at the clock's size and cuts the soft shadow off in a hard box.
+    val shadow = Shadow(Color.Black.copy(alpha = 0.6f * alpha), blurRadius = 8f)
+    Column(modifier, horizontalAlignment = Alignment.End) {
+        Text(time, color = TvColors.Text.copy(alpha = alpha),
             style = MaterialTheme.typography.titleLarge.merge(TextStyle(fontWeight = FontWeight.Medium, shadow = shadow)))
-        Text(listOfNotNull(date, note).joinToString(" · "), color = TvColors.Text.copy(alpha = 0.8f),
+        Text(listOfNotNull(date, note).joinToString(" · "), color = TvColors.Text.copy(alpha = 0.8f * alpha),
             style = MaterialTheme.typography.bodyMedium.merge(TextStyle(shadow = shadow)))
     }
 }

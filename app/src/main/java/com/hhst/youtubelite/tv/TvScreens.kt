@@ -683,21 +683,21 @@ private fun PlayerControls(
                 Modifier
                     .fillMaxWidth()
                     .background(Brush.verticalGradient(0f to Color.Transparent, 0.45f to Color.Black.copy(alpha = 0.8f), 1f to Color.Black.copy(alpha = OVERLAY_DARK)))
-                    .padding(start = 48.dp, end = 48.dp, top = 40.dp, bottom = 14.dp),
+                    .padding(start = 48.dp, end = 48.dp, top = 20.dp, bottom = 6.dp),
             ) {
                 // 1. About the video: channel, title, then the numbers and what's streaming.
                 if (!relatedOpen && !scrubbing) {
                     VideoInfo(snapshot, video, title, author, onChannel = { onPanel(TvPanel.Channel) }, onSubscribe = onSubscribe,
                         avatarModifier = Modifier.returnsFrom(TvPanel.Channel))
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(8.dp))
                 }
                 // 2. Where you are: chapter names over their parts of the bar, then the times.
                 if (!scrubbing) ChapterLabels(live)
                 Scrubber(live, engine, Modifier.focusRequester(playFocus), seekBase = seekBase, onScrubbing = { scrubbing = it })
                 TimeRow(live)
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(6.dp))
                 // 3. The buttons, in three groups: playback, the player, this video. All
-                // fourteen take 14 x 58 + 2 x 16 = 844 dp of the 864 between the margins.
+                // fourteen take 14 x 48 + 2 x 20 = 712 dp of the 864 between the margins.
                 Row(
                     // Down from the bar lands on Play/Pause, as on YouTube TV, not on whichever
                     // button happens to sit under the middle of the bar. Up from Recommended
@@ -721,30 +721,30 @@ private fun PlayerControls(
                             FrostButton(if (snapshot.subtitleEnabled) R.drawable.ic_subtitles_on else R.drawable.ic_subtitles_off,
                                 "Captions", { onPanel(TvPanel.Captions) }, Modifier.returnsFrom(TvPanel.Captions), size = CONTROL_SIZE)
                         }
-                        Control("Quality") { FrostButton(AppIcon.Sparkle, "Quality", { onPanel(TvPanel.Quality) }, Modifier.returnsFrom(TvPanel.Quality), size = CONTROL_SIZE, focusLabel = false) }
-                        Control("Speed") { FrostButton(AppIcon.Clock, "Speed", { onPanel(TvPanel.Speed) }, Modifier.returnsFrom(TvPanel.Speed), size = CONTROL_SIZE, focusLabel = false) }
+                        Control("Quality") { FrostButton(AppIcon.Sparkle, "Quality", { onPanel(TvPanel.Quality) }, Modifier.returnsFrom(TvPanel.Quality), size = CONTROL_SIZE) }
+                        Control("Speed") { FrostButton(AppIcon.Clock, "Speed", { onPanel(TvPanel.Speed) }, Modifier.returnsFrom(TvPanel.Speed), size = CONTROL_SIZE) }
                         Control("Loop") {
                             FrostButton(AppIcon.Refresh, "Loop", { engine.setLoopMode(toggledLoop(snapshot.loopMode)) }, size = CONTROL_SIZE,
-                                active = snapshot.loopMode == com.hhst.youtubelite.player.engine.LoopMode.LOOP_ONE, focusLabel = false)
+                                active = snapshot.loopMode == com.hhst.youtubelite.player.engine.LoopMode.LOOP_ONE)
                         }
-                        Control("Settings") { FrostButton(AppIcon.Settings, "Settings", { onPanel(TvPanel.Settings) }, Modifier.returnsFrom(TvPanel.Settings), size = CONTROL_SIZE, focusLabel = false) }
+                        Control("Settings") { FrostButton(AppIcon.Settings, "Settings", { onPanel(TvPanel.Settings) }, Modifier.returnsFrom(TvPanel.Settings), size = CONTROL_SIZE) }
                     }
                     Row(Modifier.alpha(if (video.busy) 0.55f else 1f), verticalAlignment = Alignment.Top) {
                         // Pressed thumbs fill in white, as on YouTube; dimmed while YouTube is still answering.
                         Control("Like") {
-                            FrostButton(if (video.rating == VideoRating.Like) AppIcon.LikeFilled else AppIcon.Like, "Like", onLike, size = CONTROL_SIZE, focusLabel = false)
+                            FrostButton(if (video.rating == VideoRating.Like) AppIcon.LikeFilled else AppIcon.Like, "Like", onLike, size = CONTROL_SIZE)
                         }
                         Control("Dislike") {
-                            FrostButton(if (video.rating == VideoRating.Dislike) AppIcon.DislikeFilled else AppIcon.Dislike, "Dislike", onDislike, size = CONTROL_SIZE, focusLabel = false)
+                            FrostButton(if (video.rating == VideoRating.Dislike) AppIcon.DislikeFilled else AppIcon.Dislike, "Dislike", onDislike, size = CONTROL_SIZE)
                         }
-                        Control("Save") { FrostButton(AppIcon.Bookmark, "Save", { onPanel(TvPanel.Save) }, Modifier.returnsFrom(TvPanel.Save), size = CONTROL_SIZE, focusLabel = false) }
+                        Control("Save") { FrostButton(AppIcon.Bookmark, "Save", { onPanel(TvPanel.Save) }, Modifier.returnsFrom(TvPanel.Save), size = CONTROL_SIZE) }
                         Control(if (hasChat) "Live chat" else "Comments") {
                             FrostButton(AppIcon.Comment, if (hasChat) "Live chat" else "Comments",
                                 { onPanel(if (hasChat) TvPanel.Chat else TvPanel.Comments) },
-                                Modifier.returnsFrom(TvPanel.Chat, TvPanel.Comments), size = CONTROL_SIZE, focusLabel = false)
+                                Modifier.returnsFrom(TvPanel.Chat, TvPanel.Comments), size = CONTROL_SIZE)
                         }
-                        Control("Description") { FrostButton(AppIcon.Info, "Description", { onPanel(TvPanel.Description) }, Modifier.returnsFrom(TvPanel.Description), size = CONTROL_SIZE, focusLabel = false) }
-                        Control("Download") { FrostButton(AppIcon.Download, "Download", onDownload, size = CONTROL_SIZE, focusLabel = false) }
+                        Control("Description") { FrostButton(AppIcon.Info, "Description", { onPanel(TvPanel.Description) }, Modifier.returnsFrom(TvPanel.Description), size = CONTROL_SIZE) }
+                        Control("Download") { FrostButton(AppIcon.Download, "Download", onDownload, size = CONTROL_SIZE) }
                     }
                 }
                 snapshot.error?.let {
@@ -762,7 +762,7 @@ private fun PlayerControls(
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Medium,
                     color = TvColors.Text.copy(alpha = 0.85f),
-                    modifier = Modifier.padding(start = 48.dp, top = 8.dp, bottom = 8.dp),
+                    modifier = Modifier.padding(start = 48.dp, top = 6.dp, bottom = 6.dp),
                 )
                 RelatedRow(related, onPlay = onPlayCard, modifier = Modifier.onFocusChanged { relatedOpen = it.hasFocus })
             }
@@ -784,32 +784,18 @@ private fun PlayerControls(
 }
 
 /**
- * A player button with its name written small underneath, always shown and lit while the
- * button has focus. Every cell is as wide and as tall as the others, so the names line up
- * under buttons of different sizes.
+ * One player button in a cell as wide as the others. Its name pops up only while it has
+ * focus, so the row stays one button tall.
  */
 @Composable
-private fun Control(label: String, button: @Composable () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Column(Modifier.width(CONTROL_WIDTH).onFocusChanged { focused = it.hasFocus }, horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.height(PLAY_SIZE), contentAlignment = Alignment.Center) { button() }
-        Text(
-            label,
-            // 10 sp keeps the longest name, "Description", about 52 dp wide inside its 58 dp cell.
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 14.sp, letterSpacing = 0.sp),
-            fontWeight = if (focused) FontWeight.Bold else FontWeight.Normal,
-            color = if (focused) TvColors.Text else TvColors.Text.copy(alpha = 0.7f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 4.dp),
-        )
-    }
+private fun Control(@Suppress("UNUSED_PARAMETER") label: String, button: @Composable () -> Unit) {
+    Box(Modifier.width(CONTROL_WIDTH).height(PLAY_SIZE), contentAlignment = Alignment.Center) { button() }
 }
 
 /**
  * Channel picture, name and Subscribe; the title; then views, date, likes and dislikes, with
  * what's streaming (quality, frame rate, codec, captions) as small badges on the right.
- * 32 + 6 + up to 72 for a two-line title + 6 + 20 = 136 dp at most.
+ * One line of title (about 28 dp) + 4 + one 28 dp line of the rest = 60 dp.
  */
 @Composable
 private fun VideoInfo(
@@ -822,42 +808,45 @@ private fun VideoInfo(
     avatarModifier: Modifier = Modifier,
 ) {
     val page = video.video
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.height(32.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Medium,
+            color = TvColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(Modifier.height(28.dp), verticalAlignment = Alignment.CenterVertically) {
+            val soft = TvColors.Text.copy(alpha = 0.85f)
             val channel = page?.channel?.takeIf(String::isNotBlank) ?: author.orEmpty()
             // A size given here wins over the avatar's and the pill's own larger defaults.
-            FrostAvatar(page?.avatar, channel, onChannel, avatarModifier.size(32.dp))
-            Text(channel, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Medium, color = TvColors.Text,
+            FrostAvatar(page?.avatar, channel, onChannel, avatarModifier.size(26.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(channel, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = TvColors.Text,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             if (page?.channelId?.isNotBlank() == true) {
+                Spacer(Modifier.width(8.dp))
                 // One pill whose words change, so it keeps focus when Subscribe becomes Subscribed.
                 FrostPill(if (video.subscribed) "Subscribed" else "Subscribe", if (video.subscribed) onChannel else onSubscribe,
-                    Modifier.height(30.dp))
+                    Modifier.height(26.dp))
             }
-        }
-        Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Medium,
-            color = TvColors.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Row(Modifier.height(20.dp), verticalAlignment = Alignment.CenterVertically) {
-            val soft = TvColors.Text.copy(alpha = 0.85f)
             val likes = video.votes?.likes?.let(::compactCount) ?: page?.likes?.takeIf(String::isNotBlank)
             val dislikes = video.votes?.dislikes?.let(::compactCount)
             val meta = listOfNotNull(page?.views, page?.age).filter(String::isNotBlank).joinToString("  •  ")
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                Text(meta, style = MaterialTheme.typography.titleSmall, color = soft, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (meta.isNotEmpty()) {
+                    Spacer(Modifier.width(14.dp))
+                    Text(meta, style = MaterialTheme.typography.bodyMedium, color = soft, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                }
                 listOf(AppIcon.Like to likes, AppIcon.Dislike to dislikes).forEach { (icon, count) ->
                     if (count != null) {
-                        Spacer(Modifier.width(14.dp))
-                        AppIcon(icon, Modifier.size(15.dp), color = soft)
-                        Spacer(Modifier.width(5.dp))
-                        Text(count, style = MaterialTheme.typography.titleSmall, color = soft, maxLines = 1)
+                        Spacer(Modifier.width(12.dp))
+                        AppIcon(icon, Modifier.size(14.dp), color = soft)
+                        Spacer(Modifier.width(4.dp))
+                        Text(count, style = MaterialTheme.typography.bodyMedium, color = soft, maxLines = 1)
                     }
                 }
             }
             streamBadges(snapshot).forEach { badge ->
                 Spacer(Modifier.width(6.dp))
                 Text(badge, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = TvColors.Text, maxLines = 1,
-                    modifier = Modifier.border(1.dp, TvColors.Text.copy(alpha = 0.4f), RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
+                    modifier = Modifier.border(1.dp, TvColors.Text.copy(alpha = 0.4f), RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 1.dp))
             }
         }
     }
@@ -901,7 +890,7 @@ private fun ChapterLabels(live: () -> PlaybackSnapshot) {
     val chapters = snapshot.chapters
     if (chapters.size < 2 || duration <= 0 || snapshot.isLive) return
     val current = chapters.indexOfLast { it.startSeconds * 1000L <= snapshot.positionMs }
-    Row(Modifier.fillMaxWidth().height(20.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().height(16.dp), verticalAlignment = Alignment.CenterVertically) {
         chapters.forEachIndexed { index, chapter ->
             val end = chapters.getOrNull(index + 1)?.startSeconds?.times(1000L) ?: duration
             val share = ((end - chapter.startSeconds * 1000L).toFloat() / duration).coerceAtLeast(0.001f)
@@ -997,11 +986,11 @@ internal fun chapterAt(snapshot: PlaybackSnapshot, positionMs: Long): String? =
     snapshot.chapters.lastOrNull { it.startSeconds * 1000L <= positionMs }?.title?.takeIf { it.isNotBlank() }
 
 private val CHAPTER_GAP = 3.dp
-/** One button and its name. Fourteen of these and two group gaps are 844 dp, inside the 864 available. */
-private val CONTROL_WIDTH = 58.dp
-private val CONTROL_SIZE = 44.dp
-private val PLAY_SIZE = 48.dp
-private val GROUP_GAP = 16.dp
+/** One button's cell. Fourteen of these and two group gaps are 712 dp, well inside the 864 available. */
+private val CONTROL_WIDTH = 48.dp
+private val CONTROL_SIZE = 38.dp
+private val PLAY_SIZE = 44.dp
+private val GROUP_GAP = 20.dp
 /** A chapter under 5% of the bar, about 43 dp, is too narrow for its name. */
 private const val MIN_LABEL_SHARE = 0.05f
 private const val OVERLAY_DARK = 0.94f
@@ -1227,8 +1216,8 @@ private val MEDIA_KEYS = setOf(Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause
 /** The keys that bring the hidden controls up without doing anything else. */
 private val SHOW_CONTROLS_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.DirectionUp, Key.DirectionDown)
 private const val NOTICE_MS = 3_000L
-/** How much of the recommended part shows while closed: its 36 dp label and the top 20 dp of its thumbnails. */
-private val RELATED_PEEK = 56.dp
+/** How much of the recommended part shows while closed: just its label, as a hint that Down opens it. */
+private val RELATED_PEEK = 32.dp
 private const val STATS = "stats"
 private const val FADE_IN_MS = 220
 private const val SCRUB_SETTLE_MS = 650L
