@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -696,19 +697,23 @@ private fun PlayerControls(
                 Scrubber(live, engine, Modifier.focusRequester(playFocus), seekBase = seekBase, onScrubbing = { scrubbing = it })
                 TimeRow(live)
                 Spacer(Modifier.height(6.dp))
-                // 3. The buttons, in three groups: playback, the player, this video. All
-                // fourteen take 14 x 48 + 2 x 20 = 712 dp of the 864 between the margins.
+                // 3. The buttons, in three groups: playback, the player, this video. They spread
+                // across the bar's full width: every button gets the same share of it, and each
+                // group's share is its number of buttons, so all of them sit evenly apart.
+                val playbackCount = if (canSkip) 3 else 1
+                val playerCount = (if (snapshot.subtitleTracks.isNotEmpty()) 1 else 0) + 4
                 Row(
                     // Down from the bar lands on Play/Pause, as on YouTube TV, not on whichever
                     // button happens to sit under the middle of the bar. Up from Recommended
                     // still goes to the button above the tile.
                     Modifier
                         .focusProperties { onEnter = { if (requestedFocusDirection == FocusDirection.Down) playButton.requestFocus() } }
+                        .fillMaxWidth()
                         .focusGroup(),
                     horizontalArrangement = Arrangement.spacedBy(GROUP_GAP),
-                    verticalAlignment = Alignment.Top,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(verticalAlignment = Alignment.Top) {
+                    Row(Modifier.weight(playbackCount.toFloat()), verticalAlignment = Alignment.CenterVertically) {
                         if (canSkip) Control("Previous") { FrostButton(R.drawable.ic_player_previous, "Previous", onPrevious, size = CONTROL_SIZE) }
                         Control(if (snapshot.userWantsPlay) "Pause" else "Play") {
                             FrostButton(if (snapshot.userWantsPlay) R.drawable.ic_player_pause else R.drawable.ic_player_play,
@@ -716,7 +721,7 @@ private fun PlayerControls(
                         }
                         if (canSkip) Control("Next") { FrostButton(R.drawable.ic_player_next, "Next", onNext, size = CONTROL_SIZE) }
                     }
-                    Row(verticalAlignment = Alignment.Top) {
+                    Row(Modifier.weight(playerCount.toFloat()), verticalAlignment = Alignment.CenterVertically) {
                         if (snapshot.subtitleTracks.isNotEmpty()) Control("Captions") {
                             FrostButton(if (snapshot.subtitleEnabled) R.drawable.ic_subtitles_on else R.drawable.ic_subtitles_off,
                                 "Captions", { onPanel(TvPanel.Captions) }, Modifier.returnsFrom(TvPanel.Captions), size = CONTROL_SIZE)
@@ -729,7 +734,7 @@ private fun PlayerControls(
                         }
                         Control("Settings") { FrostButton(AppIcon.Settings, "Settings", { onPanel(TvPanel.Settings) }, Modifier.returnsFrom(TvPanel.Settings), size = CONTROL_SIZE) }
                     }
-                    Row(Modifier.alpha(if (video.busy) 0.55f else 1f), verticalAlignment = Alignment.Top) {
+                    Row(Modifier.weight(VIDEO_BUTTONS.toFloat()).alpha(if (video.busy) 0.55f else 1f), verticalAlignment = Alignment.CenterVertically) {
                         // Pressed thumbs fill in white, as on YouTube; dimmed while YouTube is still answering.
                         Control("Like") {
                             FrostButton(if (video.rating == VideoRating.Like) AppIcon.LikeFilled else AppIcon.Like, "Like", onLike, size = CONTROL_SIZE)
@@ -784,12 +789,12 @@ private fun PlayerControls(
 }
 
 /**
- * One player button in a cell as wide as the others. Its name pops up only while it has
+ * One player button in a cell as wide as the others (an equal share of its group's width). Its name pops up only while it has
  * focus, so the row stays one button tall.
  */
 @Composable
-private fun Control(@Suppress("UNUSED_PARAMETER") label: String, button: @Composable () -> Unit) {
-    Box(Modifier.width(CONTROL_WIDTH).height(PLAY_SIZE), contentAlignment = Alignment.Center) { button() }
+private fun RowScope.Control(@Suppress("UNUSED_PARAMETER") label: String, button: @Composable () -> Unit) {
+    Box(Modifier.weight(1f).height(PLAY_SIZE), contentAlignment = Alignment.Center) { button() }
 }
 
 /**
@@ -811,7 +816,7 @@ private fun VideoInfo(
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Medium,
             color = TvColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Row(Modifier.height(28.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(28.dp), verticalAlignment = Alignment.CenterVertically) {
             val soft = TvColors.Text.copy(alpha = 0.85f)
             val channel = page?.channel?.takeIf(String::isNotBlank) ?: author.orEmpty()
             // A size given here wins over the avatar's and the pill's own larger defaults.
@@ -986,11 +991,11 @@ internal fun chapterAt(snapshot: PlaybackSnapshot, positionMs: Long): String? =
     snapshot.chapters.lastOrNull { it.startSeconds * 1000L <= positionMs }?.title?.takeIf { it.isNotBlank() }
 
 private val CHAPTER_GAP = 3.dp
-/** One button's cell. Fourteen of these and two group gaps are 712 dp, well inside the 864 available. */
-private val CONTROL_WIDTH = 48.dp
+/** Like, Dislike, Save, Comments, Description, Download. */
+private const val VIDEO_BUTTONS = 6
 private val CONTROL_SIZE = 38.dp
 private val PLAY_SIZE = 44.dp
-private val GROUP_GAP = 20.dp
+private val GROUP_GAP = 24.dp
 /** A chapter under 5% of the bar, about 43 dp, is too narrow for its name. */
 private const val MIN_LABEL_SHARE = 0.05f
 private const val OVERLAY_DARK = 0.94f
