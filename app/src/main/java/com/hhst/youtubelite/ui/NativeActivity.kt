@@ -128,6 +128,20 @@ abstract class NativeActivity : ComponentActivity() {
             android.app.ActivityOptions.makeCustomAnimation(this, resources.first, resources.second).toBundle()
         }
         super.startActivity(intent, options ?: animation)
+        // The new page starts on this thread after this returns, so the player request goes
+        // out while Android brings the watch page up instead of after it is created.
+        if (watch) com.hhst.youtubelite.navigation.WatchPreparation.start(
+            intent.getStringExtra(com.hhst.youtubelite.watch.WatchActivity.EXTRA_VIDEO_ID),
+            ContentRepositories.fixtures(intent),
+        ) { id ->
+            (application as? com.hhst.youtubelite.App)?.startMediaRuntime()
+            val engine = org.koin.java.KoinJavaComponent.getKoin()
+                .getOrNull<com.hhst.youtubelite.player.engine.PlaybackApi>()
+            // Reopening the video already loaded (mini player, back to it) needs no request.
+            if (engine != null && engine.snapshot.value.videoId != com.hhst.youtubelite.extractor.VideoId.parse(id)) {
+                engine.preparePlayback(id)
+            }
+        }
     }
 
     private fun suppressNavigationPip(intent: Intent) {
