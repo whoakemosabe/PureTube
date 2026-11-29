@@ -1314,7 +1314,7 @@ private const val NOTICE_MS = 3_000L
 /** How much of the recommended part shows while closed: just its label, as a hint that Down opens it. */
 private val RELATED_PEEK = 32.dp
 private const val STATS = "stats"
-private const val FADE_IN_MS = 220
+private const val FADE_IN_MS = 150
 private const val SCRUB_SETTLE_MS = 650L
 private const val SCRUB_HOLD_MS = 400L
 private val PREVIEW_WIDTH = 240.dp

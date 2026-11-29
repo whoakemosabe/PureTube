@@ -385,7 +385,7 @@ private const val RECOMMENDED = "Recommended"
 internal const val HOME_PLACE = "home"
 private const val SHELF_RETRIES = 2
 private const val SHELF_RETRY_MS = 2_500L
-private const val HERO_SETTLE_MS = 300L
+private const val HERO_SETTLE_MS = 200L
 @Composable
 private fun HeroBadge(text: String) {
     Text(text, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TvColors.Text,
@@ -407,7 +407,7 @@ private val HERO_HEIGHT = 186.dp
 private val SEARCH_BAR_HEIGHT = 46.dp
 private val WIDE_TILE = 250.dp
 private val TALL_TILE = 136.dp
-private const val HERO_FADE_MS = 350
+private const val HERO_FADE_MS = 250
 private const val SHELF_PREFETCH = 4
 private const val SHELF_MIN_TILES = 40
 private const val SHELF_EMPTY_PAGES = 5

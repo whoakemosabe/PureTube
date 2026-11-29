@@ -414,7 +414,9 @@ private fun Sidebar(
     heldFocus: FocusRequester? = null,
     modifier: Modifier = Modifier,
 ) {
-    val width by animateDpAsState(if (open) SIDEBAR_OPEN else SIDEBAR_COLLAPSED, label = "sidebarWidth")
+    // A quick tween, not the default spring, so the sidebar is open by the time the next key lands.
+    val width by animateDpAsState(if (open) SIDEBAR_OPEN else SIDEBAR_COLLAPSED,
+        androidx.compose.animation.core.tween(SIDEBAR_SLIDE_MS), label = "sidebarWidth")
     Column(
         modifier = modifier
             .width(width)
@@ -1046,6 +1048,7 @@ private const val SUGGEST_DELAY_MS = 300L
 private val SIDEBAR_LIST = TvSection.entries.toSet() - TvSection.Search
 private val SIDEBAR_COLLAPSED = 72.dp
 private val SIDEBAR_OPEN = 300.dp
+private const val SIDEBAR_SLIDE_MS = 140
 private val SIDEBAR_BACKGROUND = Color(0xFF161616)
 private const val PREFETCH_ROWS = 2
 private const val COLUMNS = 4

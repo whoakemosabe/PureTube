@@ -60,6 +60,7 @@ internal object TvColors {
     val Sponsor = Color(0xFFF2C94C)
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun TvTheme(content: @Composable () -> Unit) {
     MaterialTheme(
@@ -71,13 +72,31 @@ internal fun TvTheme(content: @Composable () -> Unit) {
             onBackground = TvColors.Text,
         ),
     ) {
-        // Tiles read how far you got in each video from here.
+        // Tiles read how far you got in each video from here. Lists and rows keep their usual
+        // focus position but get there in a quick glide instead of the default spring, which
+        // trails behind the D-pad and makes every move feel late.
+        val base = androidx.compose.foundation.gestures.LocalBringIntoViewSpec.current
+        val quick = remember(base) { QuickBringIntoView(base) }
         androidx.compose.runtime.CompositionLocalProvider(
             com.hhst.youtubelite.ui.design.LocalWatchProgress provides com.hhst.youtubelite.ui.design.rememberWatchProgress(),
+            androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides quick,
             content = content,
         )
     }
 }
+
+/** [base]'s scroll positions, reached with a short tween so focus moves feel immediate. */
+@Suppress("DEPRECATION")
+private class QuickBringIntoView(private val base: androidx.compose.foundation.gestures.BringIntoViewSpec) :
+    androidx.compose.foundation.gestures.BringIntoViewSpec {
+    override val scrollAnimationSpec: androidx.compose.animation.core.AnimationSpec<Float> =
+        androidx.compose.animation.core.tween(SCROLL_GLIDE_MS, easing = androidx.compose.animation.core.LinearOutSlowInEasing)
+
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
+        base.calculateScrollDistance(offset, size, containerSize)
+}
+
+private const val SCROLL_GLIDE_MS = 140
 
 /** Light catching the top edge of the glass, fading out by the middle. */
 private val litEdge = Brush.verticalGradient(0f to TvColors.FrostEdge, 0.5f to Color.Transparent)
