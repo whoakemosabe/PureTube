@@ -241,6 +241,12 @@ private fun PlayerScreen(
     onStop: () -> Unit,
 ) {
     val video by player.video.state.collectAsStateWithLifecycle()
+    // No chapters from the player (it happens): read them from the description instead,
+    // as YouTube does, so the bar still splits into its parts.
+    val watchPage = video.video?.takeIf { it.id == snapshot.videoId }
+    val fallbackChapters = remember(watchPage?.id, watchPage?.description) { descriptionChapters(watchPage?.description.orEmpty()) }
+    @Suppress("NAME_SHADOWING") val snapshot = withChapters(snapshot, fallbackChapters)
+    @Suppress("NAME_SHADOWING") val live: () -> PlaybackSnapshot = remember(live, fallbackChapters) { { withChapters(live(), fallbackChapters) } }
     val chatState by chat.uiState.collectAsStateWithLifecycle()
     val sleep by player.sleep.collectAsStateWithLifecycle()
     val captionStyle by captions.style.collectAsStateWithLifecycle()
@@ -990,7 +996,7 @@ private fun currentChapter(snapshot: PlaybackSnapshot): String? = chapterAt(snap
 internal fun chapterAt(snapshot: PlaybackSnapshot, positionMs: Long): String? =
     snapshot.chapters.lastOrNull { it.startSeconds * 1000L <= positionMs }?.title?.takeIf { it.isNotBlank() }
 
-private val CHAPTER_GAP = 3.dp
+private val CHAPTER_GAP = 4.dp
 /** Like, Dislike, Save, Comments, Description, Download. */
 private const val VIDEO_BUTTONS = 6
 private val CONTROL_SIZE = 38.dp
