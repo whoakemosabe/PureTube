@@ -42,13 +42,33 @@ object YoutubeThumbnail {
         .callTimeout(10, TimeUnit.SECONDS).build() }
     const val HOST = "i.ytimg.com"
     private const val CACHE_BYTES = 24 * 1024 * 1024
+    private const val MAX_CACHE_BYTES = 96L * 1024 * 1024
     private const val MAX_DOWNLOAD_BYTES = 4 * 1024 * 1024
     private const val PARALLEL_LOADS = 6
     private const val DISK_CACHE_BYTES = 48L * 1024 * 1024
 
-    private val cache = MemoryCache.Builder().maxSizeBytes(CACHE_BYTES.toLong())
-        // Clearing memory must also drop entries still owned by visible views.
-        .weakReferencesEnabled(false).build()
+    // Sized from the device's memory once the app context is known, so a scroll back up
+    // finds its pictures still decoded on phones with room for them.
+    private val cache by lazy {
+        MemoryCache.Builder().maxSizeBytes(memoryCacheBytes())
+            // Clearing memory must also drop entries still owned by visible views.
+            .weakReferencesEnabled(false).build()
+    }
+
+    private fun memoryCacheBytes(): Long = runCatching {
+        val activity = context.getSystemService(android.app.ActivityManager::class.java)
+        memoryCacheBytes(activity.memoryClass, activity.isLowRamDevice, android.os.Build.VERSION.SDK_INT)
+    }.getOrDefault(CACHE_BYTES.toLong())
+
+    /**
+     * A sixth of the app's memory class, between 24 and 96 MB. Low-RAM devices, and Android 7
+     * where bitmap pixels count against the app's own heap, keep the 24 MB floor.
+     */
+    internal fun memoryCacheBytes(memoryClassMb: Int, lowRam: Boolean, sdk: Int): Long {
+        val floor = CACHE_BYTES.toLong()
+        if (lowRam || sdk < android.os.Build.VERSION_CODES.O) return floor
+        return (memoryClassMb.toLong() * 1024 * 1024 / 6).coerceIn(floor, MAX_CACHE_BYTES)
+    }
     private lateinit var context: Context
     private val imageLoader by lazy {
         ImageLoader.Builder(context).memoryCache(cache).diskCache(null)
