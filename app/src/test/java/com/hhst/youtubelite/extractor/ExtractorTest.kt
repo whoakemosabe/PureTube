@@ -119,6 +119,15 @@ class ExtractorTest {
         assertEquals(0, chapters.first().startSeconds)
     }
 
+    /** The player's last resort uses this exact call on the device: MSC's own HTTP client, no account. */
+    @Test
+    fun publicChapters_gJrjgg1KVL4() {
+        val chapters = playback.publicChapters("gJrjgg1KVL4")
+        assertTrue("public read should find chapters, got ${chapters.size}", chapters.size >= 3)
+        assertEquals(0, chapters.first().startSeconds)
+        assertTrue(playback.publicChapters("dQw4w9WgXcQ").isEmpty())
+    }
+
     private fun isOnline(): Boolean = try {
         OkHttpClient.Builder()
             .connectTimeout(5, TimeUnit.SECONDS)

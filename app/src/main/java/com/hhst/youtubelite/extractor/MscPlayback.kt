@@ -161,6 +161,17 @@ class MscPlayback(
         }
     }
 
+    /**
+     * Chapters from the public WEB watch page, read with MediaServiceCore's own HTTP client:
+     * no account, no captured session, no extraction deadline or response cap. The player
+     * falls back to this when the normal read brings no chapters.
+     */
+    fun publicChapters(videoId: String): List<Chapter> {
+        val read = loadWatch(videoId, RequestContext(), http = com.liskovsoft.youtubeapi.videoinfo.V2.JvmHttpClient())
+        if (!read.ok) throw IOException("public_watch_failed:" + read.error?.toString().orEmpty())
+        return chaptersOf(read.value!!)
+    }
+
     /** The page's chapter list, else the timestamps in its description, as YouTube does. */
     private fun chaptersOf(page: com.liskovsoft.youtubeapi.videoinfo.V2.WatchPage): List<Chapter> =
         page.chapters.map { Chapter(it.title.orEmpty(), (it.startMs / 1000).toInt(), it.thumbnail) }

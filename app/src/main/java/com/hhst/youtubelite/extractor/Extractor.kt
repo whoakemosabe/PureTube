@@ -23,6 +23,8 @@ interface PlaybackHost {
     fun watchExtras(videoId: String, context: ExtractionContext): ChapterList = ChapterList(chapters(videoId, context))
     /** Preview sheets from this video's /player reply, when one was read in this process. */
     fun playerStoryboard(videoId: String): StoryboardSpec? = null
+    /** Chapters from the public watch page, read with no account, session or extraction task. */
+    fun publicChapters(videoId: String): List<Chapter> = emptyList()
     /** Clients to try last for this video (recent media refusals). */
     fun deferredClients(videoId: String): Set<StreamClient>
     fun cache(inner: Cache, context: () -> ExtractionContext): Cache
@@ -63,6 +65,7 @@ class Extractor(
     fun noteMediaRejected(videoId: String, url: String, reason: MediaRejection, diagnosticContext: DiagnosticContext? = null): StreamClient? =
         host?.noteMediaRejected(videoId, url, reason, diagnosticContext)
     fun extractionDiagnostics(): String = host?.extractionDiagnostics().orEmpty()
+    fun publicChapters(videoId: String): List<Chapter> = host?.publicChapters(videoId).orEmpty()
     fun recoveryScope(): String = host?.recoveryScope().orEmpty()
 
     fun extract(urlOrId: String, catalog: Boolean = false, demand: PlaybackDemand? = null, diagnosticContext: DiagnosticContext? = null): Extraction {
@@ -358,7 +361,8 @@ internal fun Promise<ChapterList>.resolveChapters(
     }
     val read = loaded()
     set { copyFrom(read); if (this.storyboard == null) this.storyboard = storyboard() }
-    cache.putChapters(videoId, value)
+    // An empty list is not kept: the next play reads again instead of hiding chapters for hours.
+    if (value.chapters.isNotEmpty()) cache.putChapters(videoId, value)
 }
 
 /**

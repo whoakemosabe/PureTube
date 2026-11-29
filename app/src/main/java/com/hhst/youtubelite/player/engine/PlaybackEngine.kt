@@ -930,15 +930,32 @@ class PlaybackEngine(
             if (castPlayer != null) mediaReady.complete(Unit)
             chapterJob = scope.launch {
                 if (withTimeoutOrNull(15_000) { mediaReady.await(); true } != true) return@launch
+                var failure: String? = null
                 val extras = try {
                     withContext(Dispatchers.IO) { extraction.chapters.await() }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    failure = e.javaClass.simpleName + ":" + e.message
                     null
                 }
+                // The account's read can come back without chapters (a TV sign-in reads through the
+                // TV client, which sends none). Chapters are public: read the public page directly.
+                var source = if (extras?.chapters.isNullOrEmpty()) "none" else "watch"
+                val chapters = extras?.chapters.orEmpty().ifEmpty {
+                    try {
+                        withContext(Dispatchers.IO) { extractor.publicChapters(videoId) }.also { if (it.isNotEmpty()) source = "public" }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (e: Exception) {
+                        failure = (failure?.plus(" | ") ?: "") + e.javaClass.simpleName + ":" + e.message
+                        emptyList()
+                    }
+                }
+                AppLog.event(AppLog.Category.PLAYER, "chapters_loaded", mapOf("count" to chapters.size, "source" to source,
+                    "failure" to failure.orEmpty().take(200)), context = context)
                 if (stillCurrent(generation) && attachedGeneration == generation) {
-                    _snapshot.value = _snapshot.value.copy(chapters = extras?.chapters.orEmpty(), storyboard = extras?.storyboard)
+                    _snapshot.value = _snapshot.value.copy(chapters = chapters, storyboard = extras?.storyboard)
                 }
             }
         } catch (t: Throwable) {
