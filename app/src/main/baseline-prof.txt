@@ -2,7 +2,8 @@
 # without this the TV and phone run these paths interpreted or JIT-compiled at first,
 # which shows as a slow start and stutter on the first scroll. Android compiles the
 # classes and methods listed here ahead of time when the APK is installed.
-# Compose and the other AndroidX libraries ship their own profiles; these rules cover ours.
+# Compose and the other AndroidX libraries ship their own profiles; these rules cover ours,
+# from Home and the TV screens to the watch page, the other tabs and MediaServiceCore.
 HSPLcom/hhst/youtubelite/App;->**(**)**
 Lcom/hhst/youtubelite/App;
 HSPLcom/hhst/youtubelite/tv/**;->**(**)**
@@ -17,9 +18,34 @@ HSPLcom/hhst/youtubelite/ui/**;->**(**)**
 Lcom/hhst/youtubelite/ui/**;
 HSPLcom/hhst/youtubelite/core/**;->**(**)**
 Lcom/hhst/youtubelite/core/**;
-HSPLcom/hhst/youtubelite/data/media/**;->**(**)**
-Lcom/hhst/youtubelite/data/media/**;
 HSPLcom/hhst/youtubelite/extractor/**;->**(**)**
 Lcom/hhst/youtubelite/extractor/**;
 HSPLcom/hhst/youtubelite/di/**;->**(**)**
 Lcom/hhst/youtubelite/di/**;
+HSPLcom/hhst/youtubelite/watch/**;->**(**)**
+Lcom/hhst/youtubelite/watch/**;
+HSPLcom/hhst/youtubelite/navigation/**;->**(**)**
+Lcom/hhst/youtubelite/navigation/**;
+HSPLcom/hhst/youtubelite/search/**;->**(**)**
+Lcom/hhst/youtubelite/search/**;
+HSPLcom/hhst/youtubelite/subscriptions/**;->**(**)**
+Lcom/hhst/youtubelite/subscriptions/**;
+HSPLcom/hhst/youtubelite/library/**;->**(**)**
+Lcom/hhst/youtubelite/library/**;
+HSPLcom/hhst/youtubelite/channel/**;->**(**)**
+Lcom/hhst/youtubelite/channel/**;
+HSPLcom/hhst/youtubelite/playlist/**;->**(**)**
+Lcom/hhst/youtubelite/playlist/**;
+HSPLcom/hhst/youtubelite/shorts/**;->**(**)**
+Lcom/hhst/youtubelite/shorts/**;
+HSPLcom/hhst/youtubelite/comments/**;->**(**)**
+Lcom/hhst/youtubelite/comments/**;
+HSPLcom/hhst/youtubelite/dearrow/**;->**(**)**
+Lcom/hhst/youtubelite/dearrow/**;
+HSPLcom/hhst/youtubelite/tvlink/**;->**(**)**
+Lcom/hhst/youtubelite/tvlink/**;
+HSPLcom/hhst/youtubelite/data/**;->**(**)**
+Lcom/hhst/youtubelite/data/**;
+# MediaServiceCore reads every video's player reply and the feeds, on phone and TV alike.
+HSPLcom/liskovsoft/**;->**(**)**
+Lcom/liskovsoft/**;
