@@ -187,9 +187,9 @@ internal fun SectionMenu(
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(start = 8.dp, top = 4.dp, bottom = 6.dp)
+            .padding(top = 4.dp, bottom = 6.dp)
             .background(SECTION_MENU_BACKGROUND, RoundedCornerShape(18.dp))
-            .padding(6.dp)
+            .padding(4.dp)
             .onFocusChanged {
                 // Up past its first row or down past its last closes it, as leaving a dropdown does.
                 if (it.hasFocus) hadFocus = true else if (hadFocus) onLeave()
@@ -209,10 +209,10 @@ internal fun SectionMenu(
             val modifier = if (index == 0) Modifier.focusRequester(first) else Modifier
             val key = action.key
             when (action) {
-                SectionAction.Refresh -> TvMenuRow("Refresh", { onPick(action) }, modifier, icon = AppIcon.Refresh)
-                SectionAction.SignIn -> TvMenuRow("Sign in", { onPick(action) }, modifier, icon = AppIcon.You, opens = true)
-                SectionAction.Search -> TvMenuRow("Search", { onPick(action) }, modifier, icon = AppIcon.Search, opens = true)
-                SectionAction.Settings -> TvMenuRow("All settings", { onPick(action) }, modifier, icon = AppIcon.Settings, opens = true)
+                SectionAction.Refresh -> TvMenuRow("Refresh", { onPick(action) }, modifier, compact = true, icon = AppIcon.Refresh)
+                SectionAction.SignIn -> TvMenuRow("Sign in", { onPick(action) }, modifier, compact = true, icon = AppIcon.You, opens = true)
+                SectionAction.Search -> TvMenuRow("Search", { onPick(action) }, modifier, compact = true, icon = AppIcon.Search, opens = true)
+                SectionAction.Settings -> TvMenuRow("All settings", { onPick(action) }, modifier, compact = true, icon = AppIcon.Settings, opens = true)
                 else -> {
                     val on = key != null && values[key] == true
                     val (label, icon) = when (action) {
@@ -220,7 +220,7 @@ internal fun SectionMenu(
                         SectionAction.HideWatched -> "Hide watched" to AppIcon.Check
                         else -> "Better titles" to AppIcon.Sparkle
                     }
-                    TvMenuRow(label, { onPick(action) }, modifier, icon = icon) { TvSwitch(on) }
+                    TvMenuRow(label, { onPick(action) }, modifier, compact = true, icon = icon) { TvSwitch(on) }
                 }
             }
         }

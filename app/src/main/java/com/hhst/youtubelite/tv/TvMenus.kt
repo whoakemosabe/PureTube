@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.compositionLocalOf
@@ -57,6 +58,7 @@ internal object TvMenu {
     val CardShape = RoundedCornerShape(20.dp)
     val RowShape = RoundedCornerShape(14.dp)
     val RowHeight = 60.dp
+    val CompactRowHeight = 48.dp
 }
 
 /** A menu's title, with an optional small line above it (where it opened from). */
@@ -91,12 +93,17 @@ internal fun TvMenuRow(
     checkable: Boolean = false,
     opens: Boolean = false,
     enabled: Boolean = true,
+    /** Shorter rows for a small menu, such as the one under a sidebar section. */
+    compact: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    // The focused row's label goes bold, so dark text on the white focus reads from the sofa.
+    var focused by remember { mutableStateOf(false) }
     Surface(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.fillMaxWidth().heightIn(min = TvMenu.RowHeight),
+        modifier = modifier.fillMaxWidth().heightIn(min = if (compact) TvMenu.CompactRowHeight else TvMenu.RowHeight)
+            .onFocusChanged { focused = it.isFocused },
         shape = ClickableSurfaceDefaults.shape(TvMenu.RowShape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color.Transparent,
@@ -109,11 +116,13 @@ internal fun TvMenuRow(
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
     ) {
         val ink = LocalContentColor.current
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        val gap = if (compact) 12.dp else 16.dp
+        Row(Modifier.fillMaxWidth().padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 6.dp else 10.dp),
+            verticalAlignment = Alignment.CenterVertically) {
             when {
                 icon != null -> {
                     AppIcon(icon, Modifier.size(24.dp), color = ink)
-                    Spacer(Modifier.width(16.dp))
+                    Spacer(Modifier.width(gap))
                 }
                 checkable -> {
                     Box(Modifier.size(24.dp)) { if (checked) AppIcon(AppIcon.Check, Modifier.size(24.dp), color = ink) }
@@ -122,14 +131,14 @@ internal fun TvMenuRow(
             }
             Column(Modifier.weight(1f)) {
                 Text(label, style = MaterialTheme.typography.titleMedium,
-                    fontWeight = if (checked) FontWeight.Bold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    fontWeight = if (checked || focused) FontWeight.Bold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (!summary.isNullOrBlank()) {
                     Text(summary, style = MaterialTheme.typography.bodyMedium, color = ink.copy(alpha = 0.7f),
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
             if (trailing != null) {
-                Spacer(Modifier.width(16.dp))
+                Spacer(Modifier.width(gap))
                 trailing()
             } else if (!value.isNullOrBlank()) {
                 Spacer(Modifier.width(16.dp))

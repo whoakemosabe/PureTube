@@ -415,12 +415,12 @@ private fun Sidebar(
     modifier: Modifier = Modifier,
 ) {
     val width by animateDpAsState(if (open) SIDEBAR_OPEN else SIDEBAR_COLLAPSED, label = "sidebarWidth")
-    val glass = Brush.horizontalGradient(listOf(Color(0xF0161616), Color(0xC0161616)))
     Column(
         modifier = modifier
             .width(width)
             .fillMaxHeight()
-            .then(if (open) Modifier.background(glass) else Modifier)
+            // Solid when open, so nothing behind it (the Home hero, the search bar) shows through.
+            .then(if (open) Modifier.background(SIDEBAR_BACKGROUND) else Modifier)
             // Coming in from anywhere lands on the section on screen. This sits before the
             // scroll (which is the sidebar's focus group) so it applies to the sidebar as a
             // whole and not to the hold menu inside it.
@@ -1045,7 +1045,8 @@ private const val SUGGEST_DELAY_MS = 300L
 /** Search lives beside your picture, so the list starts at Home. */
 private val SIDEBAR_LIST = TvSection.entries.toSet() - TvSection.Search
 private val SIDEBAR_COLLAPSED = 72.dp
-private val SIDEBAR_OPEN = 260.dp
+private val SIDEBAR_OPEN = 300.dp
+private val SIDEBAR_BACKGROUND = Color(0xFF161616)
 private const val PREFETCH_ROWS = 2
 private const val COLUMNS = 4
 private const val TALL_COLUMNS = 6
