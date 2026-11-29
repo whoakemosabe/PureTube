@@ -50,6 +50,17 @@ class TvPlayerKeysTest {
         assertEquals(10_000L, seekStep(7))
         assertEquals(30_000L, seekStep(8))
         assertEquals(60_000L, seekStep(20))
+        assertEquals(120_000L, seekStep(35))
+    }
+
+    @Test fun heldSeekStepsGrowWithTheVideosLength() {
+        val threeHours = 3 * 3_600_000L
+        assertEquals(10_000L, seekStep(0, threeHours))
+        assertEquals(threeHours / 200, seekStep(8, threeHours))
+        assertEquals(threeHours / 100, seekStep(20, threeHours))
+        assertEquals(threeHours / 50, seekStep(35, threeHours))
+        // A short video keeps the plain steps.
+        assertEquals(30_000L, seekStep(8, 600_000L))
     }
 
     @Test fun aSeekStaysInsideTheVideo() {

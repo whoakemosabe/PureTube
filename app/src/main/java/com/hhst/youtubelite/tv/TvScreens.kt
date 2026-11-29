@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
@@ -384,8 +385,8 @@ private fun PlayerScreen(
                     Key.MediaPlayPause -> { if (pressed) engine.playOrPause(); true }
                     Key.MediaPlay -> { if (pressed) engine.play(); true }
                     Key.MediaPause -> { if (pressed) engine.pause(); true }
-                    Key.MediaFastForward -> { engine.seekRelative(SEEK_STEP_MS); true }
-                    Key.MediaRewind -> { engine.seekRelative(-SEEK_STEP_MS); true }
+                    Key.MediaFastForward -> { engine.seekRelative(seekStep(event.nativeKeyEvent.repeatCount, snapshot.durationMs)); true }
+                    Key.MediaRewind -> { engine.seekRelative(-seekStep(event.nativeKeyEvent.repeatCount, snapshot.durationMs)); true }
                     Key.MediaNext -> { if (pressed && canSkip) onSkip(true); true }
                     Key.MediaPrevious -> { if (pressed && canSkip) onSkip(false); true }
                     else -> {
@@ -396,7 +397,7 @@ private fun PlayerScreen(
                             // brings the controls up, so the presses that follow it quickly keep
                             // adding to the same jump here instead of starting another on the bar.
                             sideways && bare && (!controlsVisible || pendingSeek != 0L) -> {
-                                val step = seekStep(event.nativeKeyEvent.repeatCount)
+                                val step = seekStep(event.nativeKeyEvent.repeatCount, snapshot.durationMs)
                                 pendingSeek += if (event.key == Key.DirectionLeft) -step else step
                                 seekPresses++
                                 controlsVisible = true
@@ -830,7 +831,7 @@ private fun VideoInfo(
             FrostAvatar(page?.avatar, channel, onChannel, avatarModifier.size(26.dp))
             Spacer(Modifier.width(8.dp))
             Text(channel, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = TvColors.Text,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 220.dp))
             if (page?.channelId?.isNotBlank() == true) {
                 Spacer(Modifier.width(8.dp))
                 // One pill whose words change, so it keeps focus when Subscribe becomes Subscribed.
@@ -840,6 +841,7 @@ private fun VideoInfo(
             val likes = video.votes?.likes?.let(::compactCount) ?: page?.likes?.takeIf(String::isNotBlank)
             val dislikes = video.votes?.dislikes?.let(::compactCount)
             val meta = listOfNotNull(page?.views, page?.age).filter(String::isNotBlank).joinToString("  •  ")
+            // The numbers take the rest of the row, so the stream badges sit at its right edge.
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                 if (meta.isNotEmpty()) {
                     Spacer(Modifier.width(14.dp))
@@ -1049,7 +1051,7 @@ private fun Scrubber(
                 .onFocusChanged { focused = it.isFocused }
                 .onKeyEvent { event ->
                     if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
-                    val step = seekStep(event.nativeKeyEvent.repeatCount)
+                    val step = seekStep(event.nativeKeyEvent.repeatCount, snapshot.durationMs)
                     when (event.key) {
                         Key.DirectionLeft, Key.DirectionRight -> {
                             // From the spot already being picked, else where a seek just made is
@@ -1132,11 +1134,18 @@ private fun StoryboardFrameImage(frame: com.hhst.youtubelite.extractor.Storyboar
     }
 }
 
-/** 10 s a press; held down, the steps grow so a long video can be crossed quickly. */
-internal fun seekStep(repeatCount: Int): Long = when {
-    repeatCount >= 20 -> 60_000L
-    repeatCount >= 8 -> 30_000L
-    else -> SEEK_STEP_MS
+/**
+ * 10 s a press. Held down, the steps grow the longer the key is held, and on a long video they
+ * grow with its length too (a share of it), so a three-hour video crosses as quickly as a short one.
+ */
+internal fun seekStep(repeatCount: Int, durationMs: Long = 0L): Long {
+    val (floor, share) = when {
+        repeatCount >= 35 -> 120_000L to 50
+        repeatCount >= 20 -> 60_000L to 100
+        repeatCount >= 8 -> 30_000L to 200
+        else -> return SEEK_STEP_MS
+    }
+    return maxOf(floor, if (durationMs > 0) durationMs / share else 0L)
 }
 
 /** [fromMs] moved by [deltaMs], kept inside the video; a length that isn't known yet (0) doesn't limit it. */
