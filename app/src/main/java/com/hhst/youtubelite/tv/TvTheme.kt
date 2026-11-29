@@ -95,12 +95,40 @@ internal fun FrostButton(
     size: Dp = 56.dp,
     /** False inside a [FrostGroup], which already supplies the glass. */
     glass: Boolean = true,
-) = FrostShell(onClick, modifier, size, glass) {
-    Icon(
-        painter = painterResource(icon),
-        contentDescription = contentDescription,
-        modifier = Modifier.fillMaxSize().padding(size * 0.25f),
-    )
+    /** On (captions showing): the icon is tinted red, as the other buttons show an on state. */
+    active: Boolean = false,
+    /** Its name pops up over it while focused. */
+    focusLabel: Boolean = false,
+) {
+    var focused by remember { mutableStateOf(false) }
+    FrostShell(onClick, modifier.onFocusChanged { focused = it.isFocused }, size, glass,
+        label = contentDescription.takeIf { focused && focusLabel }) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = contentDescription,
+            modifier = Modifier.fillMaxSize().padding(size * 0.25f),
+            tint = if (active && !focused) TvColors.Red else LocalContentColor.current,
+        )
+    }
+}
+
+/** The same round button showing a word instead of an icon (the playing quality, "4K"). */
+@Composable
+internal fun FrostTextButton(
+    text: String,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = 56.dp,
+) {
+    var focused by remember { mutableStateOf(false) }
+    FrostShell(onClick, modifier.onFocusChanged { focused = it.isFocused }.semantics { this.contentDescription = contentDescription },
+        size, glass = true, label = contentDescription.takeIf { focused }) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(text, style = MaterialTheme.typography.labelMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                color = LocalContentColor.current, maxLines = 1)
+        }
+    }
 }
 
 /** The same button with one of the app's own icons; [active] (liked, subscribed, on) tints it red. */
@@ -146,6 +174,8 @@ private fun FrostShell(onClick: () -> Unit, modifier: Modifier, size: Dp, glass:
             focusedBorder = Border(BorderStroke(1.dp, litEdge)),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
+        // A soft white glow round the focused button, so it's plain from the sofa which one it is.
+        glow = ClickableSurfaceDefaults.glow(focusedGlow = androidx.tv.material3.Glow(Color.White.copy(alpha = 0.45f), 10.dp)),
     ) {
         content()
         if (label != null) FocusLabel(label)

@@ -73,4 +73,12 @@ class TvPlayerKeysTest {
         assertEquals(25_000L, seekTarget(15_000L, 10_000L, durationMs = 0L))
         assertEquals(0L, seekTarget(5_000L, -10_000L, durationMs = 0L))
     }
+
+    @Test fun theQualityButtonShowsWhatIsPlaying() {
+        assertEquals("4K", qualityBadge("2160p60"))
+        assertEquals("8K", qualityBadge("4320p"))
+        assertEquals("1080", qualityBadge("1080p"))
+        assertEquals(null, qualityBadge("Auto"))
+        assertEquals(null, qualityBadge(null))
+    }
 }

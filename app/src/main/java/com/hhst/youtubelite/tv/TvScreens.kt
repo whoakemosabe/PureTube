@@ -279,6 +279,9 @@ private fun PlayerScreen(
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val playFocus = remember { FocusRequester() }
     val returnFocus = remember { FocusRequester() }
+    /** The player button pressed last, which takes focus when the controls come back. */
+    val lastButton = remember { mutableStateOf<String?>(null) }
+    val lastFocus = remember { FocusRequester() }
     /** True while focus sits on the screen itself and not on a control, a panel row or a card. */
     var screenFocused by remember { mutableStateOf(false) }
     /** The key that brought the controls up; its release must not also press what got focus. */
@@ -299,6 +302,8 @@ private fun PlayerScreen(
     LaunchedEffect(showUpNext, showEnd) { if (showUpNext || showEnd) { controlsVisible = false; panel = null; panelOrigin = null } }
     // The Captions button is there only for videos that have captions.
     val returnTo = panelOrigin?.takeIf { it != TvPanel.Captions || snapshot.subtitleTracks.isNotEmpty() }
+    // Left and right with the controls hidden add up, and seek once the presses stop.
+    var pendingSeek by remember { mutableStateOf(0L) }
     LaunchedEffect(controlsVisible, panel) {
         // A panel focuses its own rows; Up next and the end card their own buttons.
         if (panel != null || showUpNext || showEnd) return@LaunchedEffect
@@ -306,10 +311,11 @@ private fun PlayerScreen(
             !controlsVisible -> requestFocusSoon(screenFocus)
             // Back from a panel: the button that opened it.
             returnTo != null && requestFocusSoon(returnFocus) -> panelOrigin = null
-            // The controls just came up: the bar, as on YouTube TV.
+            // The controls just came up: the button pressed last, else the bar as on YouTube TV.
+            // Left or right brought them up to seek: the bar, where that seek goes on.
             else -> {
                 panelOrigin = null
-                requestFocusSoon(playFocus)
+                if (pendingSeek != 0L || lastButton.value == null || !requestFocusSoon(lastFocus)) requestFocusSoon(playFocus)
             }
         }
     }
@@ -318,8 +324,6 @@ private fun PlayerScreen(
     LaunchedEffect(screenFocused) {
         if (screenFocused && controlsVisible && panel == null && !showUpNext && !showEnd) requestFocusSoon(playFocus)
     }
-    // Left and right with the controls hidden add up, and seek once the presses stop.
-    var pendingSeek by remember { mutableStateOf(0L) }
     var seekPresses by remember { mutableIntStateOf(0) }
     /** Where that seek lands, until the player reports it: presses on the bar build on it. */
     var landingMs by remember { mutableStateOf<Long?>(null) }
@@ -483,6 +487,8 @@ private fun PlayerScreen(
                     val id = video.videoId ?: snapshot.videoId
                     if (id != null) onDownload(id, page?.title ?: snapshot.title, page?.channel ?: snapshot.author, page?.artwork)
                 },
+                lastButton = lastButton,
+                lastFocus = lastFocus,
             )
         }
         // The last panel stays drawn while it fades out.
@@ -671,6 +677,9 @@ private fun PlayerControls(
     onPlayCard: (TvCard, List<TvCard>) -> Unit,
     hasChat: Boolean,
     onDownload: () -> Unit,
+    /** The button pressed last; focus comes back to it, through [lastFocus]. Kept while the controls hide. */
+    lastButton: androidx.compose.runtime.MutableState<String?>,
+    lastFocus: FocusRequester,
 ) {
     // Down from the buttons slides the recommended row up from below, as on YouTube TV.
     var relatedOpen by remember { mutableStateOf(false) }
@@ -705,61 +714,10 @@ private fun PlayerControls(
                 Scrubber(live, engine, Modifier.focusRequester(playFocus), seekBase = seekBase, onScrubbing = { scrubbing = it })
                 TimeRow(live)
                 Spacer(Modifier.height(6.dp))
-                // 3. The buttons, in three groups: playback, the player, this video. They spread
-                // across the bar's full width: every button gets the same share of it, and each
-                // group's share is its number of buttons, so all of them sit evenly apart.
-                val playbackCount = if (canSkip) 3 else 1
-                val playerCount = (if (snapshot.subtitleTracks.isNotEmpty()) 1 else 0) + 4
-                Row(
-                    // Down from the bar lands on Play/Pause, as on YouTube TV, not on whichever
-                    // button happens to sit under the middle of the bar. Up from Recommended
-                    // still goes to the button above the tile.
-                    Modifier
-                        .focusProperties { onEnter = { if (requestedFocusDirection == FocusDirection.Down) playButton.requestFocus() } }
-                        .fillMaxWidth()
-                        .focusGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(GROUP_GAP),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(Modifier.weight(playbackCount.toFloat()), verticalAlignment = Alignment.CenterVertically) {
-                        if (canSkip) Control("Previous") { FrostButton(R.drawable.ic_player_previous, "Previous", onPrevious, size = CONTROL_SIZE) }
-                        Control(if (snapshot.userWantsPlay) "Pause" else "Play") {
-                            FrostButton(if (snapshot.userWantsPlay) R.drawable.ic_player_pause else R.drawable.ic_player_play,
-                                if (snapshot.userWantsPlay) "Pause" else "Play", onPlayPause, Modifier.focusRequester(playButton), size = PLAY_SIZE)
-                        }
-                        if (canSkip) Control("Next") { FrostButton(R.drawable.ic_player_next, "Next", onNext, size = CONTROL_SIZE) }
-                    }
-                    Row(Modifier.weight(playerCount.toFloat()), verticalAlignment = Alignment.CenterVertically) {
-                        if (snapshot.subtitleTracks.isNotEmpty()) Control("Captions") {
-                            FrostButton(if (snapshot.subtitleEnabled) R.drawable.ic_subtitles_on else R.drawable.ic_subtitles_off,
-                                "Captions", { onPanel(TvPanel.Captions) }, Modifier.returnsFrom(TvPanel.Captions), size = CONTROL_SIZE)
-                        }
-                        Control("Quality") { FrostButton(AppIcon.Sparkle, "Quality", { onPanel(TvPanel.Quality) }, Modifier.returnsFrom(TvPanel.Quality), size = CONTROL_SIZE) }
-                        Control("Speed") { FrostButton(AppIcon.Clock, "Speed", { onPanel(TvPanel.Speed) }, Modifier.returnsFrom(TvPanel.Speed), size = CONTROL_SIZE) }
-                        Control("Loop") {
-                            FrostButton(AppIcon.Refresh, "Loop", { engine.setLoopMode(toggledLoop(snapshot.loopMode)) }, size = CONTROL_SIZE,
-                                active = snapshot.loopMode == com.hhst.youtubelite.player.engine.LoopMode.LOOP_ONE)
-                        }
-                        Control("Settings") { FrostButton(AppIcon.Settings, "Settings", { onPanel(TvPanel.Settings) }, Modifier.returnsFrom(TvPanel.Settings), size = CONTROL_SIZE) }
-                    }
-                    Row(Modifier.weight(VIDEO_BUTTONS.toFloat()).alpha(if (video.busy) 0.55f else 1f), verticalAlignment = Alignment.CenterVertically) {
-                        // Pressed thumbs fill in white, as on YouTube; dimmed while YouTube is still answering.
-                        Control("Like") {
-                            FrostButton(if (video.rating == VideoRating.Like) AppIcon.LikeFilled else AppIcon.Like, "Like", onLike, size = CONTROL_SIZE)
-                        }
-                        Control("Dislike") {
-                            FrostButton(if (video.rating == VideoRating.Dislike) AppIcon.DislikeFilled else AppIcon.Dislike, "Dislike", onDislike, size = CONTROL_SIZE)
-                        }
-                        Control("Save") { FrostButton(AppIcon.Bookmark, "Save", { onPanel(TvPanel.Save) }, Modifier.returnsFrom(TvPanel.Save), size = CONTROL_SIZE) }
-                        Control(if (hasChat) "Live chat" else "Comments") {
-                            FrostButton(AppIcon.Comment, if (hasChat) "Live chat" else "Comments",
-                                { onPanel(if (hasChat) TvPanel.Chat else TvPanel.Comments) },
-                                Modifier.returnsFrom(TvPanel.Chat, TvPanel.Comments), size = CONTROL_SIZE)
-                        }
-                        Control("Description") { FrostButton(AppIcon.Info, "Description", { onPanel(TvPanel.Description) }, Modifier.returnsFrom(TvPanel.Description), size = CONTROL_SIZE) }
-                        Control("Download") { FrostButton(AppIcon.Download, "Download", onDownload, size = CONTROL_SIZE) }
-                    }
-                }
+                // 3. The buttons.
+                PlayerButtons(snapshot, video, canSkip, hasChat, playButton, lastButton, lastFocus, returnTo, returnFocus,
+                    onPanel, onLike, onDislike, onPlayPause, onPrevious, onNext,
+                    onLoop = { engine.setLoopMode(toggledLoop(snapshot.loopMode)) }, onDownload = onDownload)
                 snapshot.error?.let {
                     Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(it, color = TvColors.Red, maxLines = 2, modifier = Modifier.weight(1f, fill = false))
@@ -797,12 +755,115 @@ private fun PlayerControls(
 }
 
 /**
- * One player button in a cell as wide as the others (an equal share of its group's width). Its name pops up only while it has
- * focus, so the row stays one button tall.
+ * The player's buttons in two tight groups: watching the video on the left (play, captions,
+ * quality, speed, loop, settings), things to do with this video on the right. Buttons show
+ * their state (filled thumbs and bookmark, lit captions and loop, the quality playing), the
+ * focused one grows with a glow while the rest dim, and focus comes back to the one pressed last.
  */
 @Composable
-private fun RowScope.Control(@Suppress("UNUSED_PARAMETER") label: String, button: @Composable () -> Unit) {
-    Box(Modifier.weight(1f).height(PLAY_SIZE), contentAlignment = Alignment.Center) { button() }
+internal fun PlayerButtons(
+    snapshot: PlaybackSnapshot,
+    video: TvVideoState,
+    canSkip: Boolean,
+    hasChat: Boolean,
+    playButton: FocusRequester,
+    lastButton: androidx.compose.runtime.MutableState<String?>,
+    lastFocus: FocusRequester,
+    returnTo: TvPanel?,
+    returnFocus: FocusRequester,
+    onPanel: (TvPanel) -> Unit,
+    onLike: () -> Unit,
+    onDislike: () -> Unit,
+    onPlayPause: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onLoop: () -> Unit,
+    onDownload: () -> Unit,
+) {
+    var focusedButton by remember { mutableStateOf<String?>(null) }
+    fun Modifier.returnsFrom(vararg panels: TvPanel): Modifier = if (returnTo in panels) focusRequester(returnFocus) else this
+    fun Modifier.button(key: String): Modifier = this
+        .then(if (key == lastButton.value) Modifier.focusRequester(lastFocus) else Modifier)
+        .onFocusChanged { if (it.isFocused) focusedButton = key else if (focusedButton == key) focusedButton = null }
+        // Pressing a button makes it the one focus comes back to.
+        .onPreviewKeyEvent { event ->
+            if (event.type == KeyEventType.KeyUp && event.key in OK_KEYS) lastButton.value = key
+            false
+        }
+    @Composable
+    fun Slot(key: String, button: @Composable (Modifier) -> Unit) {
+        val dim = focusedButton != null && focusedButton != key
+        Box(Modifier.height(PLAY_SIZE).graphicsLayer { alpha = if (dim) DIMMED else 1f }, contentAlignment = Alignment.Center) {
+            button(Modifier.button(key))
+        }
+    }
+    Row(
+        // Down from the bar lands on the button used last, else Play/Pause, as on
+        // YouTube TV. Up from Recommended still goes to the button above the tile.
+        Modifier
+            .focusProperties {
+                onEnter = {
+                    if (requestedFocusDirection == FocusDirection.Down &&
+                        !(lastButton.value != null && runCatching { lastFocus.requestFocus() }.getOrDefault(false))) {
+                        playButton.requestFocus()
+                    }
+                }
+            }
+            .fillMaxWidth()
+            .focusGroup(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP), verticalAlignment = Alignment.CenterVertically) {
+            if (canSkip) Slot("Previous") { FrostButton(R.drawable.ic_player_previous, "Previous", onPrevious, it, size = CONTROL_SIZE, focusLabel = true) }
+            Slot("Play") {
+                FrostButton(if (snapshot.userWantsPlay) R.drawable.ic_player_pause else R.drawable.ic_player_play,
+                    if (snapshot.userWantsPlay) "Pause" else "Play", onPlayPause, it.focusRequester(playButton), size = PLAY_SIZE, focusLabel = true)
+            }
+            if (canSkip) Slot("Next") { FrostButton(R.drawable.ic_player_next, "Next", onNext, it, size = CONTROL_SIZE, focusLabel = true) }
+            Spacer(Modifier.width(GROUP_GAP - BUTTON_GAP))
+            if (snapshot.subtitleTracks.isNotEmpty()) Slot("Captions") {
+                // Lit red while captions show.
+                FrostButton(if (snapshot.subtitleEnabled) R.drawable.ic_subtitles_on else R.drawable.ic_subtitles_off,
+                    if (snapshot.subtitleEnabled) "Captions on" else "Captions", { onPanel(TvPanel.Captions) },
+                    it.returnsFrom(TvPanel.Captions), size = CONTROL_SIZE, active = snapshot.subtitleEnabled, focusLabel = true)
+            }
+            Slot("Quality") {
+                // The quality playing now, "4K" or "1080", in place of an icon.
+                val playing = qualityBadge(snapshot.activeQuality ?: snapshot.qualityLabel)
+                if (playing != null) FrostTextButton(playing, "Quality", { onPanel(TvPanel.Quality) }, it.returnsFrom(TvPanel.Quality), size = CONTROL_SIZE)
+                else FrostButton(AppIcon.Sparkle, "Quality", { onPanel(TvPanel.Quality) }, it.returnsFrom(TvPanel.Quality), size = CONTROL_SIZE)
+            }
+            Slot("Speed") { FrostButton(AppIcon.Clock, "Speed", { onPanel(TvPanel.Speed) }, it.returnsFrom(TvPanel.Speed), size = CONTROL_SIZE) }
+            Slot("Loop") {
+                FrostButton(AppIcon.Refresh, "Loop", onLoop, it, size = CONTROL_SIZE,
+                    active = snapshot.loopMode == com.hhst.youtubelite.player.engine.LoopMode.LOOP_ONE)
+            }
+            Slot("Settings") { FrostButton(AppIcon.Settings, "Settings", { onPanel(TvPanel.Settings) }, it.returnsFrom(TvPanel.Settings), size = CONTROL_SIZE) }
+        }
+        Spacer(Modifier.weight(1f))
+        Row(Modifier.alpha(if (video.busy) 0.55f else 1f), horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP),
+            verticalAlignment = Alignment.CenterVertically) {
+            // Pressed thumbs and a saved video fill in, as on YouTube; dimmed while YouTube is still answering.
+            Slot("Like") {
+                FrostButton(if (video.rating == VideoRating.Like) AppIcon.LikeFilled else AppIcon.Like, "Like", onLike, it, size = CONTROL_SIZE)
+            }
+            Slot("Dislike") {
+                FrostButton(if (video.rating == VideoRating.Dislike) AppIcon.DislikeFilled else AppIcon.Dislike, "Dislike", onDislike, it, size = CONTROL_SIZE)
+            }
+            Slot("Save") {
+                val saved = video.saveChoices?.any { choice -> choice.contains } == true
+                FrostButton(if (saved) AppIcon.BookmarkFilled else AppIcon.Bookmark, if (saved) "Saved" else "Save",
+                    { onPanel(TvPanel.Save) }, it.returnsFrom(TvPanel.Save), size = CONTROL_SIZE)
+            }
+            Slot("Comments") {
+                FrostButton(AppIcon.Comment, if (hasChat) "Live chat" else "Comments",
+                    { onPanel(if (hasChat) TvPanel.Chat else TvPanel.Comments) },
+                    it.returnsFrom(TvPanel.Chat, TvPanel.Comments), size = CONTROL_SIZE)
+            }
+            Slot("Description") { FrostButton(AppIcon.Info, "Description", { onPanel(TvPanel.Description) }, it.returnsFrom(TvPanel.Description), size = CONTROL_SIZE) }
+            Slot("Download") { FrostButton(AppIcon.Download, "Download", onDownload, it, size = CONTROL_SIZE) }
+        }
+    }
 }
 
 /**
@@ -1001,10 +1062,23 @@ internal fun chapterAt(snapshot: PlaybackSnapshot, positionMs: Long): String? =
 
 private val CHAPTER_GAP = 4.dp
 /** Like, Dislike, Save, Comments, Description, Download. */
-private const val VIDEO_BUTTONS = 6
+/** How much the buttons without focus fade while one has it. */
+private const val DIMMED = 0.6f
+private val BUTTON_GAP = 8.dp
+private val OK_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
+
+/** "4K", "1440", "1080": the quality playing, short enough for a round button; null when unknown. */
+internal fun qualityBadge(label: String?): String? {
+    val lines = label?.trim()?.takeWhile { it.isDigit() }?.toIntOrNull() ?: return null
+    return when {
+        lines >= 4320 -> "8K"
+        lines >= 2160 -> "4K"
+        else -> lines.toString()
+    }
+}
 private val CONTROL_SIZE = 38.dp
 private val PLAY_SIZE = 44.dp
-private val GROUP_GAP = 24.dp
+private val GROUP_GAP = 20.dp
 /** A chapter under 5% of the bar, about 43 dp, is too narrow for its name. */
 private const val MIN_LABEL_SHARE = 0.05f
 private const val OVERLAY_DARK = 0.94f
