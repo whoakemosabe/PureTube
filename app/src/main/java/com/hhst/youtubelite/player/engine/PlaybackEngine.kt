@@ -273,7 +273,12 @@ class PlaybackEngine(
 ) : PlaybackApi {
 
     private val appContext = context.applicationContext
-    private val trackSelector = DefaultTrackSelector(context)
+    private val trackSelector = DefaultTrackSelector(context).apply {
+        parameters = parameters.buildUpon()
+            .setAudioOffloadPreferences(PlayerPowerSaving.audioOffload(
+                PlayerPowerSaving.offloadAllowed(prefs.isEnabled(PreferenceKeys.LOW_POWER_AUDIO))))
+            .build()
+    }
 
     private val player: ExoPlayer = ExoPlayer.Builder(context)
         .setRenderersFactory(PlaybackRenderersFactory(context).setEnableDecoderFallback(true))
@@ -291,6 +296,8 @@ class PlaybackEngine(
             .setWakeMode(C.WAKE_MODE_LOCAL)
         .setHandleAudioBecomingNoisy(true)
         .setUsePlatformDiagnostics(false)
+        // The playback loop wakes only when a renderer can make progress, not every 10 ms.
+        .experimentalSetDynamicSchedulingEnabled(true)
         .build()
 
     private val handler = Handler(Looper.getMainLooper())
@@ -480,6 +487,12 @@ class PlaybackEngine(
         storedShortsLoopMode()?.let { prefs.setEnabled(PreferenceKeys.SHORTS_AUTO_ADVANCE, ShortsAdvance.switchFor(it)) }
         prefs.addOnChangedListener { key ->
             if (key == PreferenceKeys.SHORTS_AUTO_ADVANCE || key == "*") handler.post { applyShortsAdvanceSwitch() }
+            if (key == PreferenceKeys.LOW_POWER_AUDIO || key == "*") handler.post {
+                trackSelector.parameters = trackSelector.parameters.buildUpon()
+                    .setAudioOffloadPreferences(PlayerPowerSaving.audioOffload(
+                        PlayerPowerSaving.offloadAllowed(prefs.isEnabled(PreferenceKeys.LOW_POWER_AUDIO))))
+                    .build()
+            }
         }
         val telemetry = PlaybackTelemetry()
         player.addAnalyticsListener(telemetry)
