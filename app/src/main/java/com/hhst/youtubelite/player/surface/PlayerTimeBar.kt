@@ -1,5 +1,6 @@
 package com.hhst.youtubelite.player.surface
 
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -62,6 +63,8 @@ fun PlayerTimeBar(
         modifier = modifier
             .fillMaxWidth()
             .height(PlayerUi.TIME_BAR_HIT_DP.dp)
+            // Drawn offscreen so the chapter gaps cut clean through the bar, showing the video behind.
+            .graphicsLayer(compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen)
             .semantics {
                 contentDescription = timeBarDescription
                 progressBarRangeInfo = ProgressBarRangeInfo(announcedFraction, 0f..1f)
@@ -145,7 +148,10 @@ fun PlayerTimeBar(
         }
         if (durationMs > 0) chapterStarts.distinct().filter { it > 0 && it < durationMs }.forEach { start ->
             val x = size.width * (start.toFloat() / durationMs)
-            drawRect(androidx.compose.ui.graphics.Color.Black, Offset(x - 1.dp.toPx(), y), Size(2.dp.toPx(), thickness))
+            // A clear cut between chapters, as on YouTube; black was lost against the dark track.
+            val gap = 3.dp.toPx()
+            drawRect(androidx.compose.ui.graphics.Color.Black, Offset(x - gap / 2, y), Size(gap, thickness),
+                blendMode = androidx.compose.ui.graphics.BlendMode.Clear)
         }
         val thumbR = if (dragging) 7.dp.toPx() else 5.dp.toPx()
         drawCircle(

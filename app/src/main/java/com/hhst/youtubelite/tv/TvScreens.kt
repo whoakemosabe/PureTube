@@ -1,5 +1,6 @@
 package com.hhst.youtubelite.tv
 
+import com.hhst.youtubelite.extractor.descriptionChapters
 import android.view.SurfaceView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility

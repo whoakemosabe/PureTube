@@ -151,9 +151,10 @@ class MscPlayback(
                 ?: loadWatch(videoId, requestContext, http = transport)
             if (!watched.ok) return ChapterList(storyboard = fromPlayer)
             val page = watched.value!!
-            return ChapterList(page.chapters.map {
-                Chapter(it.title.orEmpty(), (it.startMs / 1000).toInt(), it.thumbnail)
-            }, StoryboardSpec.from(page.storyboard) ?: fromPlayer)
+            val listed = page.chapters.map { Chapter(it.title.orEmpty(), (it.startMs / 1000).toInt(), it.thumbnail) }
+            // No chapter list on the page: read the timestamps in the description, as YouTube does.
+            val chapters = listed.ifEmpty { descriptionChapters(page.description.orEmpty()) }
+            return ChapterList(chapters, StoryboardSpec.from(page.storyboard) ?: fromPlayer)
         }
     }
 
