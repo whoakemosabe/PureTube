@@ -32,6 +32,10 @@ object PreferenceKeys {
     const val ENABLE_PIP = "enable_pip"
     const val ENABLE_IN_APP_MINI_PLAYER = "enable_in_app_mini_player"
     const val DATA_SAVER = "data_saver"
+    /** Media bytes over HTTP/3 (QUIC) on Android 14+, falling back to the usual connection. */
+    const val FAST_CONNECTION = "fast_connection"
+    /** Lets the audio chip play sound on its own while the picture is off. */
+    const val LOW_POWER_AUDIO = "low_power_audio"
 
     const val SKIP_SPONSORS = "skip_sponsors"
     const val SKIP_SELF_PROMO = "skip_self_promo"
@@ -114,6 +118,8 @@ object PreferenceKeys {
         ENABLE_PIP to true,
         ENABLE_IN_APP_MINI_PLAYER to true,
         DATA_SAVER to false,
+        FAST_CONNECTION to true,
+        LOW_POWER_AUDIO to true,
         REMEMBER_RESIZE_MODE to false,
         REMEMBER_PLAYBACK_SPEED to false,
         USE_ORIGINAL_TITLE to false,

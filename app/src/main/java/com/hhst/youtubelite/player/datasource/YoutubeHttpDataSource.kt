@@ -504,7 +504,11 @@ class YoutubeHttpDataSource private constructor(
                     .connectTimeout(connectTimeoutMs.toLong(), TimeUnit.MILLISECONDS)
                     .readTimeout(readTimeoutMs.toLong(), TimeUnit.MILLISECONDS)
                     .callTimeout(0L, TimeUnit.MILLISECONDS)
-                    .apply { mediaRequests?.let { followRedirects(false); followSslRedirects(false); addInterceptor(it.interceptor()) } }
+                    .apply { mediaRequests?.let {
+                        followRedirects(false); followSslRedirects(false); addInterceptor(it.interceptor())
+                        // Last, after the plan's own redirect and session checks: media bytes over HTTP/3.
+                        addInterceptor(QuicMedia.interceptor)
+                    } }
                     .build()
                     .also { timedCallFactory = it }
             }

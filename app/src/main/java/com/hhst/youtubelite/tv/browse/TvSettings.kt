@@ -91,6 +91,7 @@ internal val TV_SETTING_GROUPS = listOf(
         TvToggle(PreferenceKeys.REMEMBER_QUALITY, "Remember quality"),
         TvToggle(PreferenceKeys.REMEMBER_PLAYBACK_SPEED, "Remember playback speed"),
         TvToggle(PreferenceKeys.USE_ORIGINAL_TITLE, "Original titles", "Show titles in their original language"),
+        TvToggle(PreferenceKeys.FAST_CONNECTION, "Fast connection (HTTP/3)", "Android 14 and newer. Turn off if videos stop loading"),
     ), AppIcon.Play),
     TvToggleGroup("SponsorBlock", listOf(
         TvToggle(PreferenceKeys.SKIP_SPONSORS, "Skip sponsors"),

@@ -70,6 +70,10 @@ fun AdvancedScreen(
                     PreferenceKeys.REMEMBER_RESIZE_MODE, preferences, onToggle)
                 SettingsToggle(stringResource(R.string.use_original_title), "",
                     PreferenceKeys.USE_ORIGINAL_TITLE, preferences, onToggle)
+                SettingsToggle(stringResource(R.string.settings_fast_connection), stringResource(R.string.settings_fast_connection_summary),
+                    PreferenceKeys.FAST_CONNECTION, preferences, onToggle)
+                SettingsToggle(stringResource(R.string.settings_low_power_audio), stringResource(R.string.settings_low_power_audio_summary),
+                    PreferenceKeys.LOW_POWER_AUDIO, preferences, onToggle)
 
                 SettingsGroup(stringResource(R.string.gesture))
                 GestureSettings(preferences, onGestureChange)
