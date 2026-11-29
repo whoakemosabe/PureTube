@@ -76,7 +76,8 @@ class DiskCache(
     private companion object {
         const val METADATA_KEY = "extractor:metadata:"
         const val STREAM_KEY = "extractor:stream:"
-        // Legacy on-disk key; renaming silently drops every stored entry.
-        const val CHAPTERS_KEY = "extractor:segment:"
+        // Renaming drops every stored entry. v2 drops the empty lists saved while TV
+        // sign-ins read chapters from the TV client, which has none.
+        const val CHAPTERS_KEY = "extractor:segment:v2:"
     }
 }

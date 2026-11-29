@@ -43,7 +43,7 @@ class ExtractorTest {
         )
     }
 
-    private fun context(videoId: String): ExtractionContext {
+    private fun context(videoId: String, dropAuthorization: Boolean = false): ExtractionContext {
         val http = OkHttpClient.Builder()
             .connectTimeout(20, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
@@ -60,7 +60,8 @@ class ExtractorTest {
             }
             override fun post(context: ExtractionContext, url: String, headers: Map<String, List<String>>, body: ByteArray): PageResponse {
                 val builder = Request.Builder().url(url)
-                headers.forEach { (name, values) -> values.forEach { builder.addHeader(name, it) } }
+                headers.filterKeys { !dropAuthorization || !it.equals("Authorization", true) }
+                    .forEach { (name, values) -> values.forEach { builder.addHeader(name, it) } }
                 return http.newCall(builder.post(body.toRequestBody(null)).build()).execute().use {
                     PageResponse(it.code, it.headers.toMultimap(), it.body?.string().orEmpty(), it.request.url.toString())
                 }
@@ -94,6 +95,28 @@ class ExtractorTest {
         assertFalse("gJrjgg1KVL4 should have chapters", chapters.isEmpty())
         assertTrue(chapters.all { it.startSeconds >= 0 })
         assertTrue(chapters.any { it.title.isNotBlank() })
+    }
+
+    /** A TV sign-in reads /next through the TV client, which has no chapter markers. */
+    @Test
+    fun tvSignInStillGetsChapters_gJrjgg1KVL4() {
+        // The token never reaches YouTube (dropped by the transport), so the TV client
+        // answers anonymously: the same response a signed-in TV read gets, minus personal rows.
+        val signedIn = MscPlayback(
+            solver = object : SignatureSolver {
+                override fun signatureTimestamp(playerUrl: String, context: ExtractionContext): Int = 0
+                override fun solve(playerUrl: String, signatures: Set<String>, throttles: Set<String>, context: ExtractionContext) =
+                    throw IOException("solver unavailable on JVM")
+            },
+            tokens = object : PoTokenMinter {
+                override fun mint(request: PoTokenMinter.TokenRequest, context: ExtractionContext) = throw IOException("no minter on JVM")
+                override fun invalidate(scope: String) {}
+            },
+            identity = { com.liskovsoft.youtubeapi.videoinfo.V2.RequestContext(accessToken = "tv-sign-in") },
+        )
+        val chapters = signedIn.chapters("gJrjgg1KVL4", context("gJrjgg1KVL4", dropAuthorization = true))
+        assertTrue("TV sign-in should still get chapters, got ${chapters.size}", chapters.size >= 3)
+        assertEquals(0, chapters.first().startSeconds)
     }
 
     private fun isOnline(): Boolean = try {

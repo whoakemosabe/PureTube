@@ -151,12 +151,20 @@ class MscPlayback(
                 ?: loadWatch(videoId, requestContext, http = transport)
             if (!watched.ok) return ChapterList(storyboard = fromPlayer)
             val page = watched.value!!
-            val listed = page.chapters.map { Chapter(it.title.orEmpty(), (it.startMs / 1000).toInt(), it.thumbnail) }
-            // No chapter list on the page: read the timestamps in the description, as YouTube does.
-            val chapters = listed.ifEmpty { descriptionChapters(page.description.orEmpty()) }
-            return ChapterList(chapters, StoryboardSpec.from(page.storyboard) ?: fromPlayer)
+            // A TV sign-in reads /next through the TV client, which sends no chapter markers and
+            // often no description. Chapters are public, so read them from an anonymous WEB page.
+            val web = if (page.chapters.isEmpty() && requestContext.accessToken != null)
+                runCatching { loadWatch(videoId, requestContext.anonymous(), http = transport) }.getOrNull()?.takeIf { it.ok }?.value
+            else null
+            val chapters = chaptersOf(page).ifEmpty { web?.let(::chaptersOf).orEmpty() }
+            return ChapterList(chapters, StoryboardSpec.from(page.storyboard) ?: StoryboardSpec.from(web?.storyboard) ?: fromPlayer)
         }
     }
+
+    /** The page's chapter list, else the timestamps in its description, as YouTube does. */
+    private fun chaptersOf(page: com.liskovsoft.youtubeapi.videoinfo.V2.WatchPage): List<Chapter> =
+        page.chapters.map { Chapter(it.title.orEmpty(), (it.startMs / 1000).toInt(), it.thumbnail) }
+            .ifEmpty { descriptionChapters(page.description.orEmpty()) }
 
     private inline fun <T> withTask(task: Task, block: () -> T): T {
         val previous = active.get()
