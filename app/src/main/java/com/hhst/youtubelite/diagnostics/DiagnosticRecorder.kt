@@ -37,7 +37,7 @@ internal class DiagnosticRecorder(
         expire(now)
         if (event == "shared_operation_joined" && context != null) {
             val worker = fields["worker_trace_id"] as? String
-            if (worker != null && worker.matches(Regex("[A-Za-z0-9_-]{1,100}"))) {
+            if (worker != null && worker.matches(TRACE_ID)) {
                 joinedTraces.getOrPut(context.traceId) { linkedSetOf() }.apply { if (size < 8) add(worker) }
                 joinedTraces.getOrPut(worker) { linkedSetOf() }.apply { if (size < 8) add(context.traceId) }
                 while (joinedTraces.size > 128) joinedTraces.remove(joinedTraces.keys.first())
@@ -45,17 +45,23 @@ internal class DiagnosticRecorder(
         }
         var record = DiagnosticEvent(time = wallClock(), elapsedMs = now, sequence = ++sequence,
             process = process, pid = pid, session = session, category = category, level = level,
-            event = event.take(100).replace(Regex("[^A-Za-z0-9_.-]"), "_"), context = context,
+            event = event.take(100).replace(EVENT_UNSAFE, "_"), context = context,
             fields = DiagnosticRedaction.fields(fields), error = failure?.let(DiagnosticRedaction::structuredFailure), recordKind = kind)
         record.error?.let { error ->
             if (!errors.add(error.errorId)) record = record.copy(error = error.copy(
                 causes = error.causes.map { it.copy(frames = emptyList()) }, stackReference = true))
             while (errors.size > 256) errors.remove(errors.first())
         }
-        if (DiagnosticJson.encode(record).toByteArray(Charsets.UTF_8).size > MAX_RECORD_BYTES) {
+        // Encoded once and measured again only if the record changes below: every log line
+        // pays for this, and most come from busy paths such as thumbnails and network reads.
+        var sized = record
+        var sizedBytes = encodedBytes(record)
+        if (sizedBytes > MAX_RECORD_BYTES) {
             truncated++
             record = record.copy(fields = mapOf("truncated" to true), error = record.error?.copy(
                 causes = record.error.causes.take(2).map { it.copy(frames = it.frames.take(12)) }))
+            sized = record
+            sizedBytes = encodedBytes(record)
         }
         val key = "$category:${record.event}:${context?.operationId}:${record.fields["reason"] ?: record.fields["detail"] ?: ""}"
         if (incident || level >= DiagnosticLevel.ERROR) {
@@ -78,7 +84,7 @@ internal class DiagnosticRecorder(
                 while (lastIncidents.size > 128) lastIncidents.remove(lastIncidents.keys.first())
             }
         }
-        val bytes = DiagnosticJson.encode(record).toByteArray(Charsets.UTF_8).size
+        val bytes = if (record === sized) sizedBytes else encodedBytes(record)
         ring.addLast(Buffered(record, bytes)); ringBytes += bytes
         trim(now)
         if (kind == "snapshot") {
@@ -162,7 +168,11 @@ internal class DiagnosticRecorder(
     private fun related(a: DiagnosticContext?, b: DiagnosticContext?): Boolean =
         if (b == null) true else a?.traceId == b.traceId || joinedTraces[b.traceId]?.contains(a?.traceId) == true
 
+    private fun encodedBytes(record: DiagnosticEvent): Int = DiagnosticJson.encode(record).toByteArray(Charsets.UTF_8).size
+
     companion object {
+        private val TRACE_ID = Regex("[A-Za-z0-9_-]{1,100}")
+        private val EVENT_UNSAFE = Regex("[^A-Za-z0-9_.-]")
         const val HISTORY_MS = 30_000L
         const val FOLLOW_UP_MS = 15_000L
         const val INCIDENT_COOLDOWN_MS = 30_000L

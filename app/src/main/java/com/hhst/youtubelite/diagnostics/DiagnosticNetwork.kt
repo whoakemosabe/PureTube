@@ -23,6 +23,10 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /** OkHttp phases plus actual consumer reads, without headers, URLs or response payloads. */
 object DiagnosticNetwork {
+    // Built once: these check headers on every network request.
+    private val RANGE_HEADER = Regex("bytes=\\d+-\\d*")
+    private val MIME_TYPE = Regex("[A-Za-z0-9.+-]+/[A-Za-z0-9.+-]+")
+    private val CONTENT_RANGE = Regex("bytes (\\d+-\\d+/[\\d*]+|\\*/\\d+)")
     data class Policy(val acceptedStatuses: Set<Int> = emptySet())
     private val active = ConcurrentHashMap<Call, Trace>()
     fun install(builder: OkHttpClient.Builder): OkHttpClient.Builder = builder
@@ -147,7 +151,7 @@ object DiagnosticNetwork {
                 if (active.size > 256) active.entries.firstOrNull { it.key != call }?.let { active.remove(it.key) }
                 phase("start", mapOf("method" to call.request().method,
                     "call_timeout_ms" to java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(call.timeout().timeoutNanos()),
-                    "range" to call.request().header("Range")?.takeIf { it.matches(Regex("bytes=\\d+-\\d*")) }))
+                    "range" to call.request().header("Range")?.takeIf { it.matches(RANGE_HEADER) }))
             }
             override fun dnsStart(call: Call, domainName: String) { dnsAt = SystemClock.elapsedRealtime(); phase("dns_start") }
             override fun dnsEnd(call: Call, domainName: String, inetAddressList: List<InetAddress>) = phase("dns_end",
@@ -174,8 +178,8 @@ object DiagnosticNetwork {
                 status = response.code
                 headersAt = SystemClock.elapsedRealtime()
                 expected = response.body?.contentLength()?.takeIf { it >= 0 }
-                responseFields = mapOf("content_type" to response.header("Content-Type")?.substringBefore(';')?.takeIf { it.matches(Regex("[A-Za-z0-9.+-]+/[A-Za-z0-9.+-]+")) },
-                    "content_range" to response.header("Content-Range")?.takeIf { it.matches(Regex("bytes (\\d+-\\d+/[\\d*]+|\\*/\\d+)")) })
+                responseFields = mapOf("content_type" to response.header("Content-Type")?.substringBefore(';')?.takeIf { it.matches(MIME_TYPE) },
+                    "content_range" to response.header("Content-Range")?.takeIf { it.matches(CONTENT_RANGE) })
                 val wait = requestSentAt?.let { SystemClock.elapsedRealtime() - it }
                 phase("headers", mapOf("headers_wait_ms" to wait))
                 if (wait != null && wait >= 3_000)

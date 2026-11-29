@@ -163,6 +163,12 @@ object DiagnosticRedaction {
         }
         Unit
     }
+    // Built once: redaction runs for every log line and every network request.
+    private val identityToken = Regex("\\[identity:[a-f0-9]{16}\\]")
+    private val itagPath = Regex("/itag/(\\d+)")
+    private val sqPath = Regex("/sq/(\\d+)")
+    private val codedMessage = Regex("(?:MEDIA|JS|EXTRACTION|SESSION|PAGE|TOKEN|RECOVERY|DIAGNOSTIC|DOWNLOAD)_[A-Z0-9_]{1,100}")
+    private val transportMessage = Regex("(?i)(timeout|socket closed|canceled|cancelled|unexpected end of stream|connection reset|broken pipe|no space left on device|permission denied|ENOSPC|EACCES|stream was reset: (CANCEL|REFUSED_STREAM|INTERNAL_ERROR))")
     private val bearer = Regex("(?i)Bearer\\s+[A-Za-z0-9._~+/=-]+")
     private val headers = Regex("(?im)(authorization|cookie|set-cookie)\\s*[:=]\\s*[^\\r\\n]+")
     private val credentials = Regex("(?i)(cookie|authorization|password|token|visitor_data|signature|sig|key)\\s*[:=]\\s*[^\\s,;]+")
@@ -195,7 +201,7 @@ object DiagnosticRedaction {
             is Iterable<*> -> raw.take(32).map { value(key, it, depth + 1) }
             is Array<*> -> raw.take(32).map { value(key, it, depth + 1) }
             is String -> if (identities.matches(key)) {
-                if (raw.matches(Regex("\\[identity:[a-f0-9]{16}\\]"))) raw else "[identity:${identity(raw)}]"
+                if (raw.matches(identityToken)) raw else "[identity:${identity(raw)}]"
             } else text(raw).take(1024)
             is Enum<*> -> raw.name
             else -> "[unsupported value]"
@@ -216,12 +222,12 @@ object DiagnosticRedaction {
         }
         mapOf("resource_id" to identity(raw), "resource_kind" to kind,
             "host_family" to when { host.endsWith("googlevideo.com") -> "googlevideo"; host.endsWith("youtube.com") -> "youtube"; host.endsWith("ytimg.com") -> "ytimg"; else -> "other" },
-            "itag" to (query["itag"]?.toIntOrNull() ?: Regex("/itag/(\\d+)").find(path)?.groupValues?.get(1)?.toIntOrNull()),
-            "sq" to (query["sq"]?.toLongOrNull() ?: Regex("/sq/(\\d+)").find(path)?.groupValues?.get(1)?.toLongOrNull()))
+            "itag" to (query["itag"]?.toIntOrNull() ?: itagPath.find(path)?.groupValues?.get(1)?.toIntOrNull()),
+            "sq" to (query["sq"]?.toLongOrNull() ?: sqPath.find(path)?.groupValues?.get(1)?.toLongOrNull()))
     }.getOrElse { mapOf("resource_id" to identity(raw), "resource_kind" to "unknown") }
     internal fun safeMessage(raw: String?): String? = raw?.takeIf {
-        it.matches(Regex("(?:MEDIA|JS|EXTRACTION|SESSION|PAGE|TOKEN|RECOVERY|DIAGNOSTIC|DOWNLOAD)_[A-Z0-9_]{1,100}")) ||
-            it.matches(Regex("(?i)(timeout|socket closed|canceled|cancelled|unexpected end of stream|connection reset|broken pipe|no space left on device|permission denied|ENOSPC|EACCES|stream was reset: (CANCEL|REFUSED_STREAM|INTERNAL_ERROR))"))
+        it.matches(codedMessage) ||
+            it.matches(transportMessage)
     }
     fun structuredFailure(error: Throwable): DiagnosticFailure {
         val seen = mutableSetOf<Throwable>(); val causes = mutableListOf<DiagnosticCause>(); var current: Throwable? = error
