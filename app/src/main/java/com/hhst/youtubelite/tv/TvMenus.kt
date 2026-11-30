@@ -56,7 +56,8 @@ internal object TvMenu {
     val Scrim = Color(0x8C000000)
     val PanelShape = RoundedCornerShape(28.dp)
     val CardShape = RoundedCornerShape(20.dp)
-    val RowShape = RoundedCornerShape(14.dp)
+    /** Every focus highlight: rows, sidebar items, text buttons. Soft corners, never a pill. */
+    val RowShape = RoundedCornerShape(8.dp)
     val RowHeight = 60.dp
     val CompactRowHeight = 48.dp
 }
@@ -102,8 +103,7 @@ internal fun TvMenuRow(
     Surface(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.fillMaxWidth().heightIn(min = if (compact) TvMenu.CompactRowHeight else TvMenu.RowHeight)
-            .onFocusChanged { focused = it.isFocused },
+        modifier = modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused },
         shape = ClickableSurfaceDefaults.shape(TvMenu.RowShape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color.Transparent,
@@ -117,7 +117,9 @@ internal fun TvMenuRow(
     ) {
         val ink = LocalContentColor.current
         val gap = if (compact) 12.dp else 16.dp
-        Row(Modifier.fillMaxWidth().padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 6.dp else 10.dp),
+        // The row itself holds the minimum height, so its contents centre in it. Set on the
+        // Surface instead, the extra height all went below the text.
+        Row(Modifier.fillMaxWidth().heightIn(min = if (compact) TvMenu.CompactRowHeight else TvMenu.RowHeight).padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 6.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically) {
             when {
                 icon != null -> {

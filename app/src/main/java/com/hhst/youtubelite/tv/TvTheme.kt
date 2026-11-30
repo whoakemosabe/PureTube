@@ -64,6 +64,7 @@ internal object TvColors {
 @Composable
 internal fun TvTheme(content: @Composable () -> Unit) {
     MaterialTheme(
+        typography = CenteredTypography,
         colorScheme = darkColorScheme(
             primary = TvColors.Red,
             background = TvColors.Background,
@@ -97,6 +98,64 @@ private class QuickBringIntoView(private val base: androidx.compose.foundation.g
 }
 
 private const val SCROLL_GLIDE_MS = 140
+
+/**
+ * Menus and side panels: the list jumps to the focused row at once, with no glide, and keeps
+ * [MENU_LOOK_AHEAD] of the next row in view so a held D-pad never waits on the scroll.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+internal fun TvMenuScroll(content: @Composable () -> Unit) {
+    val lead = with(androidx.compose.ui.platform.LocalDensity.current) { MENU_LOOK_AHEAD.toPx() }
+    val instant = remember(lead) { InstantBringIntoView(lead) }
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides instant,
+        content = content,
+    )
+}
+
+/** Scrolls so the focused item sits at least [lead] px from either edge, without animating. */
+@Suppress("DEPRECATION")
+internal class InstantBringIntoView(private val lead: Float) : androidx.compose.foundation.gestures.BringIntoViewSpec {
+    override val scrollAnimationSpec: androidx.compose.animation.core.AnimationSpec<Float> =
+        androidx.compose.animation.core.snap()
+
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        val margin = lead.coerceAtMost(((containerSize - size) / 2f).coerceAtLeast(0f))
+        return when {
+            offset < margin -> offset - margin
+            offset + size > containerSize - margin -> offset + size - (containerSize - margin)
+            else -> 0f
+        }
+    }
+}
+
+private val MENU_LOOK_AHEAD = 56.dp
+
+/**
+ * Text sits in the middle of its line: the extra line height is split evenly above and below
+ * and the font's own padding is left out, so labels centre in rows, pills and buttons.
+ */
+private val CenteredLine = androidx.compose.ui.text.TextStyle(
+    platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+    lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+        androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
+        androidx.compose.ui.text.style.LineHeightStyle.Trim.None,
+    ),
+)
+
+private val CenteredTypography = androidx.tv.material3.Typography().let { t ->
+    androidx.tv.material3.Typography(
+        displayLarge = t.displayLarge.merge(CenteredLine), displayMedium = t.displayMedium.merge(CenteredLine),
+        displaySmall = t.displaySmall.merge(CenteredLine), headlineLarge = t.headlineLarge.merge(CenteredLine),
+        headlineMedium = t.headlineMedium.merge(CenteredLine), headlineSmall = t.headlineSmall.merge(CenteredLine),
+        titleLarge = t.titleLarge.merge(CenteredLine), titleMedium = t.titleMedium.merge(CenteredLine),
+        titleSmall = t.titleSmall.merge(CenteredLine), bodyLarge = t.bodyLarge.merge(CenteredLine),
+        bodyMedium = t.bodyMedium.merge(CenteredLine), bodySmall = t.bodySmall.merge(CenteredLine),
+        labelLarge = t.labelLarge.merge(CenteredLine), labelMedium = t.labelMedium.merge(CenteredLine),
+        labelSmall = t.labelSmall.merge(CenteredLine),
+    )
+}
 
 /** Light catching the top edge of the glass, fading out by the middle. */
 private val litEdge = Brush.verticalGradient(0f to TvColors.FrostEdge, 0.5f to Color.Transparent)
@@ -202,7 +261,7 @@ private fun FrostShell(onClick: () -> Unit, modifier: Modifier, size: Dp, glass:
 }
 
 /**
- * A text pill in the same glass, for Subscribe and Description. Unfocused it is always glass
+ * A text button in the same glass (soft corners, not a pill), for Subscribe and Description. Unfocused it is always glass
  * (dimmed text when [active], e.g. already subscribed), so only the focused pill is ever white.
  */
 @Composable
@@ -217,7 +276,7 @@ internal fun FrostPill(
     Surface(
         onClick = onClick,
         modifier = modifier.height(48.dp),
-        shape = ClickableSurfaceDefaults.shape(CircleShape),
+        shape = ClickableSurfaceDefaults.shape(TvMenu.RowShape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (selected) TvColors.FrostSelected else TvColors.Frost,
             contentColor = if (active) TvColors.Muted else TvColors.Text,

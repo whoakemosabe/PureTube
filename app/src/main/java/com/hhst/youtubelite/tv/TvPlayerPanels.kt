@@ -209,7 +209,7 @@ internal fun TvSidePanel(
                 .padding(horizontal = 16.dp, vertical = 24.dp),
         ) {
             TvMenuHeader(title, eyebrow)
-            Box(Modifier.padding(horizontal = 4.dp)) { content() }
+            Box(Modifier.padding(horizontal = 4.dp)) { TvMenuScroll(content) }
         }
     }
 }

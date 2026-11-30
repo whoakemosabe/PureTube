@@ -180,7 +180,7 @@ private fun SearchBar(onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         modifier = Modifier.width(420.dp).height(SEARCH_BAR_HEIGHT),
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(23.dp)),
+        shape = ClickableSurfaceDefaults.shape(com.hhst.youtubelite.tv.TvMenu.RowShape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color.Black.copy(alpha = 0.45f),
             contentColor = TvColors.Muted,
@@ -188,7 +188,7 @@ private fun SearchBar(onClick: () -> Unit) {
             focusedContentColor = TvColors.OnFocused,
         ),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, TvColors.Frost), shape = RoundedCornerShape(23.dp)),
+            border = Border(BorderStroke(1.dp, TvColors.Frost), shape = com.hhst.youtubelite.tv.TvMenu.RowShape),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
     ) {

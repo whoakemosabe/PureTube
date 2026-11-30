@@ -134,6 +134,7 @@ internal fun SettingsSection(
     // Settings opens on its top row, not wherever the D-pad happens to land.
     val top = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
     androidx.compose.runtime.LaunchedEffect(Unit) { com.hhst.youtubelite.tv.requestFocusSoon(top) }
+    com.hhst.youtubelite.tv.TvMenuScroll {
     LazyColumn(
         modifier = Modifier.fillMaxSize().focusRestorer(top),
         contentPadding = PaddingValues(start = 40.dp, top = 28.dp, end = 48.dp, bottom = 48.dp),
@@ -184,6 +185,7 @@ internal fun SettingsSection(
                 )
             }
         }
+    }
     }
 }
 

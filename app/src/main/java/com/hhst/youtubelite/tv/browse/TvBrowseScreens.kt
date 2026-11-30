@@ -459,7 +459,7 @@ private fun Sidebar(
                     // Holding OK on a section opens its menu under it; a section with nothing
                     // to refresh has no menu, and a hold there is a plain press.
                     .okPress(section, onHold = if (section in REFRESHABLE) ({ onHold(section) }) else null),
-                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(24.dp)),
+                shape = ClickableSurfaceDefaults.shape(com.hhst.youtubelite.tv.TvMenu.RowShape),
                 colors = ClickableSurfaceDefaults.colors(
                     containerColor = if (isSelected && open) TvColors.Frost else Color.Transparent,
                     contentColor = TvColors.Text,
@@ -791,9 +791,9 @@ private fun SearchSection(browse: TvBrowseModels, onPlay: (TvCard, List<TvCard>)
         Surface(
             onClick = { runCatching { field.requestFocus() } },
             modifier = Modifier.widthIn(max = 720.dp).weight(1f, fill = false).focusRequester(bar),
-            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(28.dp)),
+            shape = ClickableSurfaceDefaults.shape(com.hhst.youtubelite.tv.TvMenu.RowShape),
             colors = ClickableSurfaceDefaults.colors(containerColor = TvColors.Frost, focusedContainerColor = TvColors.Frost),
-            border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, TvColors.Focused), shape = RoundedCornerShape(28.dp))),
+            border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, TvColors.Focused), shape = com.hhst.youtubelite.tv.TvMenu.RowShape)),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1.01f),
         ) {
             OutlinedTextField(
