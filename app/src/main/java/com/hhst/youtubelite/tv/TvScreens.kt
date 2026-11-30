@@ -1,5 +1,10 @@
 package com.hhst.youtubelite.tv
 
+import androidx.compose.foundation.layout.heightIn
+import com.hhst.youtubelite.tv.browse.okPress
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onGloballyPositioned
 import com.hhst.youtubelite.extractor.descriptionChapters
 import android.view.SurfaceView
 import androidx.activity.compose.BackHandler
@@ -717,7 +722,8 @@ private fun PlayerControls(
                 // 3. The buttons.
                 PlayerButtons(snapshot, video, canSkip, hasChat, playButton, lastButton, lastFocus, returnTo, returnFocus,
                     onPanel, onLike, onDislike, onPlayPause, onPrevious, onNext,
-                    onLoop = { engine.setLoopMode(toggledLoop(snapshot.loopMode)) }, onDownload = onDownload)
+                    onLoop = { engine.setLoopMode(toggledLoop(snapshot.loopMode)) }, onDownload = onDownload,
+                    onQuickPick = { panel, key -> applyPick(panel, key, engine) {} })
                 snapshot.error?.let {
                     Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(it, color = TvColors.Red, maxLines = 2, modifier = Modifier.weight(1f, fill = false))
@@ -779,8 +785,27 @@ internal fun PlayerButtons(
     onNext: () -> Unit,
     onLoop: () -> Unit,
     onDownload: () -> Unit,
+    /** A choice made in a button's hold menu: the same as picking it in that button's panel. */
+    onQuickPick: (TvPanel, String) -> Unit = { _, _ -> },
 ) {
     var focusedButton by remember { mutableStateOf<String?>(null) }
+    // Holding OK on Captions, Quality or Speed opens its choices in a small menu just above
+    // the button; a plain press still opens the full panel.
+    var quick by remember { mutableStateOf<String?>(null) }
+    val slotX = remember { androidx.compose.runtime.mutableStateMapOf<String, Int>() }
+    val quickRows: (String) -> Pair<TvPanel, List<TvPanelRow>>? = { key ->
+        when (key) {
+            "Captions" -> TvPanel.Captions to captionRows(snapshot)
+            "Quality" -> TvPanel.Quality to qualityRows(snapshot)
+            "Speed" -> TvPanel.Speed to speedRows(snapshot)
+            else -> null
+        }
+    }
+    val closeQuick: () -> Unit = {
+        quick?.let { lastButton.value = it }
+        quick = null
+    }
+    LaunchedEffect(quick) { if (quick == null && lastButton.value != null) requestFocusSoon(lastFocus) }
     fun Modifier.returnsFrom(vararg panels: TvPanel): Modifier = if (returnTo in panels) focusRequester(returnFocus) else this
     fun Modifier.button(key: String): Modifier = this
         .then(if (key == lastButton.value) Modifier.focusRequester(lastFocus) else Modifier)
@@ -793,10 +818,15 @@ internal fun PlayerButtons(
     @Composable
     fun Slot(key: String, button: @Composable (Modifier) -> Unit) {
         val dim = focusedButton != null && focusedButton != key
-        Box(Modifier.height(PLAY_SIZE).graphicsLayer { alpha = if (dim) DIMMED else 1f }, contentAlignment = Alignment.Center) {
-            button(Modifier.button(key))
+        val holds = quickRows(key)?.second?.isNotEmpty() == true
+        Box(Modifier.height(PLAY_SIZE).graphicsLayer { alpha = if (dim) DIMMED else 1f }
+            .onGloballyPositioned { slotX[key] = it.positionInParent().x.toInt() + it.parentLayoutCoordinates.let { p -> p?.positionInParent()?.x?.toInt() ?: 0 } },
+            contentAlignment = Alignment.Center) {
+            button(Modifier.button(key).then(
+                if (holds) Modifier.okPress("quick-$key", onHold = { quick = key }) else Modifier))
         }
     }
+    Box(Modifier.fillMaxWidth()) {
     Row(
         // Down from the bar lands on the button used last, else Play/Pause, as on
         // YouTube TV. Up from Recommended still goes to the button above the tile.
@@ -864,7 +894,47 @@ internal fun PlayerButtons(
             Slot("Download") { FrostButton(AppIcon.Download, "Download", onDownload, it, size = CONTROL_SIZE) }
         }
     }
+    val open = quick?.let { key -> quickRows(key)?.let { key to it } }
+    if (open != null) {
+        val (key, menu) = open
+        val (panel, rows) = menu
+        val x = slotX[key] ?: 0
+        androidx.activity.compose.BackHandler(onBack = closeQuick)
+        QuickMenu(
+            rows,
+            onPick = { row ->
+                onQuickPick(panel, row.key)
+                closeQuick()
+            },
+            // Above the button, its left edge at the button's, drawn over the info above.
+            modifier = Modifier.layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                layout(0, 0) { placeable.place(x, -placeable.height - QUICK_GAP.roundToPx()) }
+            },
+        )
+    }
+    }
 }
+
+/** A button's choices in a small card above it; OK picks, Back closes. */
+@Composable
+private fun QuickMenu(rows: List<TvPanelRow>, onPick: (TvPanelRow) -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .width(QUICK_WIDTH)
+            .heightIn(max = QUICK_MAX_HEIGHT)
+            .background(TvMenu.Card, TvMenu.CardShape)
+            .padding(6.dp)
+            // The OK still held from opening the menu is let go here: it must not pick a row.
+            .okPress("quick-menu"),
+    ) {
+        TvMenuScroll { TvPanelList(rows, compact = true, onPick = onPick) }
+    }
+}
+
+private val QUICK_WIDTH = 240.dp
+private val QUICK_MAX_HEIGHT = 300.dp
+private val QUICK_GAP = 8.dp
 
 /**
  * Channel picture, name and Subscribe; the title; then views, date, likes and dislikes, with

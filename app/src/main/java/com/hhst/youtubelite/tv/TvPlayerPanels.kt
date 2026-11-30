@@ -215,7 +215,7 @@ internal fun TvSidePanel(
 }
 
 @Composable
-internal fun TvPanelList(rows: List<TvPanelRow>, focusKey: String? = null, onPick: (TvPanelRow) -> Unit) {
+internal fun TvPanelList(rows: List<TvPanelRow>, focusKey: String? = null, compact: Boolean = false, onPick: (TvPanelRow) -> Unit) {
     val first = remember { FocusRequester() }
     LaunchedEffect(rows.size) { requestFocusSoon(first) }
     // Focus opens on the row the user came back from, else the current pick, else the top.
@@ -238,6 +238,7 @@ internal fun TvPanelList(rows: List<TvPanelRow>, focusKey: String? = null, onPic
                 checked = row.checked,
                 checkable = checkable && row.icon == null,
                 opens = row.opens,
+                compact = compact,
             )
         }
     }
