@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -113,7 +114,7 @@ internal fun ChannelSearchTab(page: ChannelPage, width: Float, height: Float, li
                         AppText(stringResource(R.string.ui_loading), color = DesignTokens.Secondary)
                     com.hhst.youtubelite.home.domain.AppendState.Failed ->
                         AppText(stringResource(R.string.ui_couldn_t_load_more_results_tap_to_retry),
-                            Modifier.clip(RoundedCornerShape(8.dp)).clickable { onAction(ChannelAction.LoadSearchNext) }.padding(8.dp),
+                            Modifier.clip(CircleShape).clickable { onAction(ChannelAction.LoadSearchNext) }.padding(8.dp),
                             color = DesignTokens.Secondary)
                     else -> Unit
                 }

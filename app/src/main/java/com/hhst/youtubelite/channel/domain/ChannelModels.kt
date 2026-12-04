@@ -398,7 +398,6 @@ object ChannelLayout {
     const val ShortsMaxColumns = 6
     const val ShortsCardRadius = 8f
     const val FilterChipHeight = 32f
-    const val FilterChipRadius = 8f
 
     fun shortsColumns(width: Float): Int = (width / ShortsMinWidth).toInt().coerceIn(2, ShortsMaxColumns)
 

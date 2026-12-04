@@ -202,7 +202,7 @@ fun HistoryUndoBanner(removed: RemovedHistoryEntry, modifier: Modifier = Modifie
 private fun ShelfHeader(label: String, onSeeAll: () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         AppText(label, Modifier.weight(1f), size = 16, line = 22, weight = FontWeight.Medium)
-        Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onSeeAll).padding(horizontal = 12.dp, vertical = 6.dp)) {
+        Box(Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onSeeAll).padding(horizontal = 12.dp, vertical = 6.dp)) {
             AppText(stringResource(R.string.ui_view_all), size = 14, line = 20, weight = FontWeight.Medium)
         }
     }
@@ -365,7 +365,7 @@ internal fun LibraryAppendRow(append: com.hhst.youtubelite.home.domain.AppendSta
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testTag("library-append-failed"),
             verticalAlignment = Alignment.CenterVertically) {
             AppText(stringResource(R.string.ui_couldn_t_load_more_entries), Modifier.weight(1f), size = 14, line = 20, color = DesignTokens.Secondary)
-            AppText(stringResource(R.string.retry), Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onRetry)
+            AppText(stringResource(R.string.retry), Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onRetry)
                 .padding(horizontal = 12.dp, vertical = 6.dp), size = 14, line = 20, weight = FontWeight.Medium)
         }
         com.hhst.youtubelite.home.domain.AppendState.Idle -> Spacer(Modifier.height(1.dp))

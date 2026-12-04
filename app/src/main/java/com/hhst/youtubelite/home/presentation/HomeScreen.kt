@@ -382,14 +382,14 @@ private fun ChipStrip(selected: String, chips: List<String>, catalog: Boolean, o
         horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
         item {
             Box(Modifier.padding(end = 12.dp).size(width = 48.dp, height = 32.dp + extraHeight)
-                .clip(RoundedCornerShape(2.dp)).background(DesignTokens.Surface)
+                .clip(CircleShape).background(DesignTokens.Surface)
                 .clickable(role = Role.Button) { onAction(HomeAction.Navigate(HomeNavigationRequest.Explore)) }
                 .appDescription(R.string.a11y_explore), contentAlignment = Alignment.Center) {
                 AppIcon(AppIcon.Explore)
             }
         }
         items(chips) { chip ->
-            Box(Modifier.widthIn(min = 48.dp).clip(RoundedCornerShape(8.dp)).background(if (chip == selected) DesignTokens.Ink else DesignTokens.Surface)
+            Box(Modifier.widthIn(min = 48.dp).clip(CircleShape).background(if (chip == selected) DesignTokens.Ink else DesignTokens.Surface)
                 .selectable(chip == selected, role = Role.Tab) { onAction(HomeAction.SelectChip(chip)) }.padding(horizontal = 12.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center) {
                 val label = if (!catalog) chip else when (HomeCatalog.forFilter(chip)) {

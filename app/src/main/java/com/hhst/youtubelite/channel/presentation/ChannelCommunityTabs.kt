@@ -111,7 +111,7 @@ fun ChannelShortsTab(
                         AppText(stringResource(R.string.ui_loading), color = DesignTokens.Secondary)
                     com.hhst.youtubelite.home.domain.AppendState.Failed ->
                         AppText(stringResource(R.string.ui_couldn_t_load_more_shorts_tap_to_retry),
-                            Modifier.clip(RoundedCornerShape(8.dp)).clickable { onAction(ChannelAction.LoadShortsNext) }.padding(8.dp),
+                            Modifier.clip(CircleShape).clickable { onAction(ChannelAction.LoadShortsNext) }.padding(8.dp),
                             color = DesignTokens.Secondary)
                     else -> Unit
                 }
@@ -220,7 +220,7 @@ fun ChannelLiveTab(
                         AppText(stringResource(R.string.ui_loading), color = DesignTokens.Secondary)
                     com.hhst.youtubelite.home.domain.AppendState.Failed ->
                         AppText(stringResource(R.string.ui_couldn_t_load_more_streams_tap_to_retry),
-                            Modifier.clip(RoundedCornerShape(8.dp)).clickable { onAction(ChannelAction.LoadLiveNext) }.padding(8.dp),
+                            Modifier.clip(CircleShape).clickable { onAction(ChannelAction.LoadLiveNext) }.padding(8.dp),
                             color = DesignTokens.Secondary)
                     else -> Unit
                 }
@@ -338,7 +338,7 @@ fun ChannelPostsTab(
                         AppText(stringResource(R.string.ui_loading), color = DesignTokens.Secondary)
                     com.hhst.youtubelite.home.domain.AppendState.Failed ->
                         AppText(stringResource(R.string.ui_couldn_t_load_more_posts_tap_to_retry),
-                            Modifier.clip(RoundedCornerShape(8.dp)).clickable { onAction(ChannelAction.LoadPostsNext) }.padding(8.dp),
+                            Modifier.clip(CircleShape).clickable { onAction(ChannelAction.LoadPostsNext) }.padding(8.dp),
                             color = DesignTokens.Secondary)
                     else -> Unit
                 }
@@ -501,7 +501,7 @@ private fun ChannelSortChips(
             ChannelSortOption.entries.forEach { option ->
                 Box(
                     Modifier.defaultMinSize(minHeight = ChannelLayout.FilterChipHeight.dp)
-                        .clip(RoundedCornerShape(ChannelLayout.FilterChipRadius.dp))
+                        .clip(CircleShape)
                         .background(if (option == selected) DesignTokens.Ink else DesignTokens.Surface)
                         .clickable(role = Role.RadioButton) { onSelect(option) }
                         .padding(horizontal = 12.dp)

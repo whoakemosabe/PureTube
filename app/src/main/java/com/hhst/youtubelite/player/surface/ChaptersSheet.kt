@@ -71,7 +71,7 @@ fun ChapterEntryChip(
     Row(
         modifier = modifier
             .semantics { contentDescription = "$chaptersLabel: $text" }
-            .clip(RoundedCornerShape(10.dp))
+            .clip(CircleShape)
             .background(PlayerUi.HintBg)
             .clickable(role = Role.Button, onClick = onOpen)
             .padding(horizontal = 6.dp)

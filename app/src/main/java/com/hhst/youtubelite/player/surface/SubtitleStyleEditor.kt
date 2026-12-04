@@ -484,7 +484,7 @@ private fun <T> StyleOptionRow(
                             fontWeight = FontWeight.Normal,
                         )
                     },
-                    shape = RoundedCornerShape(8.dp),
+                    shape = CircleShape,
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = MaterialTheme.colorScheme.onSurface,
                         selectedLabelColor = MaterialTheme.colorScheme.surface,

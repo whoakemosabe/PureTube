@@ -283,7 +283,7 @@ private fun ChannelPlaylistsTab(page: ChannelPage, width: Float, height: Float, 
                         AppText(stringResource(R.string.ui_loading), color = DesignTokens.Secondary)
                     com.hhst.youtubelite.home.domain.AppendState.Failed ->
                         AppText(stringResource(R.string.ui_couldn_t_load_more_playlists_tap_to_retry),
-                            Modifier.clip(RoundedCornerShape(8.dp)).clickable { onAction(ChannelAction.LoadPlaylistsNext) }.padding(8.dp),
+                            Modifier.clip(CircleShape).clickable { onAction(ChannelAction.LoadPlaylistsNext) }.padding(8.dp),
                             color = DesignTokens.Secondary)
                     else -> Unit
                 }
@@ -527,7 +527,7 @@ private fun ChannelVideosTab(
                             AppText(stringResource(R.string.ui_loading), color = DesignTokens.Secondary)
                         com.hhst.youtubelite.home.domain.AppendState.Failed ->
                             AppText(stringResource(R.string.ui_couldn_t_load_more_videos_tap_to_retry),
-                                Modifier.clip(RoundedCornerShape(8.dp)).clickable { onAction(ChannelAction.LoadVideosNext) }.padding(8.dp),
+                                Modifier.clip(CircleShape).clickable { onAction(ChannelAction.LoadVideosNext) }.padding(8.dp),
                                 color = DesignTokens.Secondary)
                         else -> Unit
                     }

@@ -355,8 +355,8 @@ private fun SheetIdentity(title: String, author: String) {
 @Composable
 private fun MediaToggle(audioOnly: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        DownloadFilterChip(!audioOnly, stringResource(R.string.download_video), capsule = true) { onChange(false) }
-        DownloadFilterChip(audioOnly, stringResource(R.string.download_audio), capsule = true) { onChange(true) }
+        DownloadFilterChip(!audioOnly, stringResource(R.string.download_video)) { onChange(false) }
+        DownloadFilterChip(audioOnly, stringResource(R.string.download_audio)) { onChange(true) }
     }
 }
 

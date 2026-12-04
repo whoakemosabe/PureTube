@@ -113,7 +113,6 @@ fun DownloadFilterChip(
     selected: Boolean,
     label: String,
     compact: Boolean = false,
-    capsule: Boolean = false,
     onClick: () -> Unit,
 ) {
     val haptics: HapticsController = koinInject()
@@ -124,7 +123,7 @@ fun DownloadFilterChip(
     ) {
         Box(Modifier.heightIn(min = if (compact) 32.dp else 36.dp)
             .background(if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surfaceVariant,
-                if (capsule) CircleShape else RoundedCornerShape(8.dp))
+                CircleShape)
             .padding(horizontal = 12.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
             Text(label, fontSize = 14.sp, lineHeight = 20.sp,
                 color = if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface,
