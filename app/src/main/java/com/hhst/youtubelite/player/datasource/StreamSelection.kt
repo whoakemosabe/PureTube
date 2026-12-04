@@ -36,10 +36,31 @@ object StreamSelection {
     fun selectAudio(formats: List<Format>, preferredKey: String? = null): Format? =
         audioCandidates(formats, preferredKey).maxByOrNull { it.bitrate }
 
+    /**
+     * Set where the screen shows HDR (a TV with an HDR picture): HDR streams then win
+     * over SDR at every height. Elsewhere HDR streams are left out, because an SDR screen
+     * shows them washed out, unless a video has nothing else.
+     */
+    @Volatile var preferHdr: Boolean = false
+
+    /**
+     * YouTube labels HDR streams "2160p60 HDR"; their codecs are VP9 profile 2
+     * ("vp09.02...") or 10-bit AV1 ("av01.0.13M.10...").
+     */
+    fun isHdr(format: Format): Boolean {
+        if (format.audioOnly) return false
+        if (format.qualityLabel?.contains("HDR", ignoreCase = true) == true) return true
+        val codec = format.codec?.lowercase() ?: return false
+        if (codec.startsWith("vp09.02")) return true
+        if (codec.startsWith("av01")) return codec.split('.').getOrNull(3)?.toIntOrNull()?.let { it >= 10 } == true
+        return false
+    }
+
     fun filterBest(formats: List<Format>): List<Format> {
         if (formats.isEmpty()) return emptyList()
+        val pool = if (preferHdr) formats else formats.filterNot(::isHdr).ifEmpty { formats }
         val best = LinkedHashMap<String, Format>()
-        for (f in formats) {
+        for (f in pool) {
             val key = "${f.height}#${f.fps}"
             val prev = best[key]
             if (prev == null || isBetter(f, prev)) best[key] = f
@@ -54,6 +75,10 @@ object StreamSelection {
             val potA = hasPoToken(a)
             val potB = hasPoToken(b)
             if (potA != potB) return potA
+        }
+        if (preferHdr) {
+            val hdrA = isHdr(a)
+            if (hdrA != isHdr(b)) return hdrA
         }
         val pa = codecPriority(a.codec)
         val pb = codecPriority(b.codec)

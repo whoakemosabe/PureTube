@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.sp
 import com.hhst.youtubelite.player.SleepChoice
 import com.hhst.youtubelite.watch.chat.LiveChatContent
 import com.hhst.youtubelite.watch.chat.LiveChatUiState
+import com.hhst.youtubelite.player.datasource.StreamSelection
 import com.hhst.youtubelite.player.engine.LoopMode
 import com.hhst.youtubelite.player.engine.PlaybackApi
 import com.hhst.youtubelite.player.engine.PlaybackSnapshot
@@ -96,8 +97,7 @@ internal fun panelAfterBack(panel: TvPanel, origin: TvPanel?): TvPanel? = when {
 internal fun panelAfterPick(origin: TvPanel?): TvPanel? = TvPanel.Settings.takeIf { origin == TvPanel.Settings }
 
 internal fun settingsRows(snapshot: PlaybackSnapshot, sleep: SleepChoice): List<TvPanelRow> = listOfNotNull(
-    TvPanelRow(TvPanel.Quality.name, "Quality", snapshot.qualityLabel ?: snapshot.activeQuality?.let { "Auto ($it)" } ?: "Auto",
-        icon = AppIcon.Sparkle, opens = true),
+    TvPanelRow(TvPanel.Quality.name, "Quality", qualityValue(snapshot), icon = AppIcon.Sparkle, opens = true),
     TvPanelRow(TvPanel.Speed.name, "Playback speed", speedLabel(snapshot.speed), icon = AppIcon.Clock, opens = true),
     TvPanelRow(TvPanel.Captions.name, "Captions", captionLabel(snapshot), icon = AppIcon.Feedback, opens = true),
     TvPanelRow(TvPanel.Audio.name, "Audio track", snapshot.audioTracks.firstOrNull { it.key == snapshot.audioTrackKey }?.label ?: "Default",
@@ -106,6 +106,12 @@ internal fun settingsRows(snapshot: PlaybackSnapshot, sleep: SleepChoice): List<
     TvPanelRow(TvPanel.Sleep.name, "Sleep timer", sleepLabel(sleep), icon = AppIcon.Moon, opens = true),
     TvPanelRow(LOOP, "Loop video", if (snapshot.loopMode == LoopMode.LOOP_ONE) "On" else "Off", icon = AppIcon.Refresh),
 )
+
+/** "Auto (2160p60)" or a picked "1080p", with "HDR" after it while an HDR stream plays. */
+internal fun qualityValue(snapshot: PlaybackSnapshot): String {
+    val quality = snapshot.qualityLabel ?: snapshot.activeQuality?.let { "Auto ($it)" } ?: "Auto"
+    return if (snapshot.videoFormat?.let(StreamSelection::isHdr) == true) "$quality HDR" else quality
+}
 
 /** Loop on plays this video again and again; off goes back to playing what's next. */
 internal fun toggledLoop(mode: LoopMode): LoopMode = if (mode == LoopMode.LOOP_ONE) LoopMode.QUEUE_NEXT else LoopMode.LOOP_ONE

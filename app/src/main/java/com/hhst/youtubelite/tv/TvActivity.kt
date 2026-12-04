@@ -17,6 +17,8 @@ import com.hhst.youtubelite.data.media.MediaSession
 import com.hhst.youtubelite.data.media.PreferencesAuthStore
 import com.hhst.youtubelite.account.data.MediaSignInService
 import okhttp3.OkHttpClient
+import com.hhst.youtubelite.player.datasource.HdrScreen
+import com.hhst.youtubelite.player.datasource.StreamSelection
 import com.hhst.youtubelite.player.engine.PlaybackApi
 import com.hhst.youtubelite.tv.browse.RepositoryTvBrowseSource
 import com.hhst.youtubelite.tv.browse.TvBrowseModels
@@ -74,6 +76,7 @@ class TvActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         (application as App).startMediaRuntime()
         com.hhst.youtubelite.player.datasource.CodecCapabilities.preferHardware = true
+        StreamSelection.preferHdr = HdrScreen.of(this)
         receiver = TvReceiver(this, engine, AndroidTvLinkStore(this, "tv"))
         player = TvPlayerSession(lifecycleScope, engine, RepositoryTvVideoOps(get<ContentRepositories>()) {
             val prefs = get<ExtensionManager>()
@@ -128,6 +131,8 @@ class TvActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        // The TV's picture settings can change while Puretube is in the background.
+        StreamSelection.preferHdr = HdrScreen.of(this)
         receiver.start()
         player.start()
         // The TV has no Home screen of the phone's, so it asks about updates here.
