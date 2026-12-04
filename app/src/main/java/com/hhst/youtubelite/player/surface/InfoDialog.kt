@@ -96,9 +96,10 @@ internal fun <T> OptionDialog(
 internal fun InfoDialog(state: PlayerUiState, onDismiss: () -> Unit, onCopyHint: (String) -> Unit) {
     val context = LocalContext.current
     val copiedLabel = stringResource(R.string.copied)
+    val clipLabel = stringResource(R.string.info)
     fun copy(text: String) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.info), text))
+        clipboard.setPrimaryClip(ClipData.newPlainText(clipLabel, text))
         onCopyHint(copiedLabel)
     }
     val autoLabel = stringResource(R.string.player_quality_auto)

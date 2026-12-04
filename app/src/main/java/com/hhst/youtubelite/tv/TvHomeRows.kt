@@ -1,5 +1,6 @@
 package com.hhst.youtubelite.tv
 
+import android.annotation.SuppressLint
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
@@ -47,6 +48,9 @@ internal object TvHomeRows {
         Unit
     }
 
+    // The builders' setters are public API; lint flags them only because they are declared on
+    // tvprovider's hidden base class (still so in 1.1.0).
+    @SuppressLint("RestrictedApi")
     private fun publishChannel(context: Context, cards: List<TvCard>) {
         if (cards.isEmpty()) return
         val helper = PreviewChannelHelper(context)
@@ -82,6 +86,9 @@ internal object TvHomeRows {
         }
     }
 
+    // The builders' setters are public API; lint flags them only because they are declared on
+    // tvprovider's hidden base class (still so in 1.1.0).
+    @SuppressLint("RestrictedApi")
     private fun publishWatchNext(context: Context, cards: List<TvCard>) {
         val resolver = context.contentResolver
         // Only this app's own rows can be read or removed here.

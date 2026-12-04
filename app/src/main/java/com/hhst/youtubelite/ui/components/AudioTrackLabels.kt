@@ -10,7 +10,8 @@ import java.util.Locale
 
 @Composable
 fun audioTrackLabel(choice: AudioTrackChoice): String {
-    val locale = ConfigurationCompat.getLocales(LocalConfiguration.current)[0] ?: Locale.getDefault()
+    // The configuration always lists a locale; ROOT only covers an empty list.
+    val locale = ConfigurationCompat.getLocales(LocalConfiguration.current)[0] ?: Locale.ROOT
     val language = choice.languageTag?.takeIf { it.isNotBlank() }?.let {
         Locale.forLanguageTag(it.replace('_', '-')).getDisplayName(locale).ifBlank { it }
     } ?: choice.trackName?.takeIf { it.isNotBlank() }

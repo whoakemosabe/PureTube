@@ -27,6 +27,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
 
 /** What the TV's ready screen shows. */
 data class TvLinkUiState(
@@ -100,6 +102,8 @@ internal class TvLinkServer(
      * The fixed port, so the phone needs only the address. A port the last run just let go
      * can still be held for a moment, so it tries again briefly before taking any free port.
      */
+    // TvLinkController is marked unstable because it drives media3; its port constant is plain.
+    @OptIn(UnstableApi::class)
     private fun bind(): ServerSocket? {
         repeat(BIND_TRIES) { attempt ->
             val socket = runCatching {
@@ -120,6 +124,7 @@ internal class TvLinkServer(
     }
 
     /** Works out this TV's address again (Wi-Fi that came up late, or a new address). */
+    @OptIn(UnstableApi::class)
     private fun refreshAddress() {
         val socket = server ?: return
         val host = localAddress()

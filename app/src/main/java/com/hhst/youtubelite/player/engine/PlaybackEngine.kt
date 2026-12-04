@@ -29,6 +29,8 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.text.CueGroup
+import androidx.annotation.OptIn
+import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
@@ -296,9 +298,12 @@ class PlaybackEngine(
             .setWakeMode(C.WAKE_MODE_LOCAL)
         .setHandleAudioBecomingNoisy(true)
         .setUsePlatformDiagnostics(false)
-        // The playback loop wakes only when a renderer can make progress, not every 10 ms.
-        .experimentalSetDynamicSchedulingEnabled(true)
+        .withDynamicScheduling()
         .build()
+
+    /** The playback loop wakes only when a renderer can make progress, not every 10 ms. */
+    @OptIn(ExperimentalApi::class)
+    private fun ExoPlayer.Builder.withDynamicScheduling(): ExoPlayer.Builder = experimentalSetDynamicSchedulingEnabled(true)
 
     private val handler = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
