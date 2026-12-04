@@ -398,6 +398,17 @@ private fun PlayerScreen(
                     Key.MediaRewind -> { engine.seekRelative(-seekStep(event.nativeKeyEvent.repeatCount, snapshot.durationMs)); true }
                     Key.MediaNext -> { if (pressed && canSkip) onSkip(true); true }
                     Key.MediaPrevious -> { if (pressed && canSkip) onSkip(false); true }
+                    Key.MediaStop -> { if (pressed) onStop(); true }
+                    // The remote's Captions button opens the captions choices, as on YouTube TV.
+                    Key.Captions -> {
+                        if (pressed && snapshot.subtitleTracks.isNotEmpty()) openPanel(TvPanel.Captions)
+                        true
+                    }
+                    // Info shows the title and details, or hides them again.
+                    Key.Info -> {
+                        if (pressed && panel == null) controlsVisible = !controlsVisible
+                        true
+                    }
                     else -> {
                         val sideways = event.key == Key.DirectionLeft || event.key == Key.DirectionRight
                         val bare = panel == null && !showUpNext && !showEnd
@@ -1377,7 +1388,7 @@ internal fun statsLines(snapshot: PlaybackSnapshot): List<String> {
 private const val WARM_NEXT_MS = 20_000L
 private const val CAPTION_STYLE = "caption-style"
 private val MEDIA_KEYS = setOf(Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause, Key.MediaFastForward, Key.MediaRewind,
-    Key.MediaNext, Key.MediaPrevious)
+    Key.MediaNext, Key.MediaPrevious, Key.MediaStop, Key.Captions, Key.Info)
 /** The keys that bring the hidden controls up without doing anything else. */
 private val SHOW_CONTROLS_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.DirectionUp, Key.DirectionDown)
 private const val NOTICE_MS = 3_000L

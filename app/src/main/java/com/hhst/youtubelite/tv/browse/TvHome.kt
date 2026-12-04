@@ -38,6 +38,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -89,8 +90,6 @@ internal fun HomeSection(
     hideShorts: Boolean = false,
     /** Data saver: the big picture reuses the tile's thumbnail instead of a 1280 px one. */
     dataSaver: Boolean = false,
-    /** Goes up each time Home is picked in the sidebar: focus goes into Recommended, not the search bar. */
-    enter: Int = 0,
 ) {
     val shelves = remember(browse.signedIn, hideShorts) { homeShelves(browse.signedIn, hideShorts) }
     val recommended = browse.list(TvSection.Home)
@@ -115,12 +114,19 @@ internal fun HomeSection(
     val scope = rememberCoroutineScope()
     val firstTile = remember { FocusRequester() }
     val recommendedRow = remember { FocusRequester() }
-    LaunchedEffect(enter) {
-        if (enter == 0) return@LaunchedEffect
+    // Picked in the sidebar: focus goes into Recommended, not the search bar, once it is on screen.
+    // The row brings back the tile last focused in it, else its first.
+    val entry = LocalTvEntry.current
+    SideEffect {
+        entry?.loading = first.loading && first.cards.isEmpty()
+        entry?.tiles = first.cards.isNotEmpty()
+    }
+    DisposableEffect(entry) { onDispose { entry?.loading = false; entry?.tiles = false } }
+    LaunchedEffect(entry?.pending, first.cards.isNotEmpty()) {
+        if (entry?.pending != true || first.cards.isEmpty()) return@LaunchedEffect
         column.scrollToItem(0)
         withFrameNanos { }
-        // The row brings back the tile last focused in it, else its first.
-        requestFocusSoon(recommendedRow)
+        if (runCatching { recommendedRow.requestFocus() }.getOrDefault(false)) entry.pending = false
     }
     // Home starts on the first video, as YouTube TV does, not on the search bar.
     LaunchedEffect(first.cards.isNotEmpty()) {
@@ -151,7 +157,7 @@ internal fun HomeSection(
                 first.failed && first.cards.isEmpty() -> RetryMessage("Couldn't load Home.", recommended::reload)
                 else -> LazyColumn(
                     state = column,
-                    modifier = Modifier.fillMaxSize().focusRestorer(),
+                    modifier = Modifier.fillMaxSize().focusRestorer().pageKeys(),
                     contentPadding = PaddingValues(bottom = 48.dp),
                     verticalArrangement = Arrangement.spacedBy(18.dp),
                 ) {

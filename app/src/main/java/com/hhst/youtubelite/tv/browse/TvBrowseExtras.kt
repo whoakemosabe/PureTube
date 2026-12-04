@@ -71,11 +71,12 @@ internal val LocalTileMenu = staticCompositionLocalOf<((TvCard, FocusRequester) 
  * tile, wherever the sidebar row happened to sit. The grid on screen keeps it up to date.
  */
 internal class TvEntry {
-    val firstTile = FocusRequester()
-    /** The first tile is on screen and can take focus. */
-    var tiles = false
+    /** A section was picked or a page opened: its screen takes focus as soon as it can. */
+    var pending by androidx.compose.runtime.mutableStateOf(false)
+    /** The screen shows tiles, and puts focus on them itself. */
+    var tiles by androidx.compose.runtime.mutableStateOf(false)
     /** The tiles are still being read: entering waits for them instead of landing on a filter. */
-    var loading = false
+    var loading by androidx.compose.runtime.mutableStateOf(false)
 }
 
 internal val LocalTvEntry = staticCompositionLocalOf<TvEntry?> { null }
@@ -336,6 +337,26 @@ internal fun Modifier.okPress(key: Any? = null, onHold: (() -> Unit)? = null): M
         }
     }
 }
+
+/**
+ * Page up and down, and Channel up and down on remotes that have them, jump a screen's worth
+ * of rows, as in other TV apps.
+ */
+@Composable
+internal fun Modifier.pageKeys(rows: Int = PAGE_ROWS): Modifier {
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    return onPreviewKeyEvent { event ->
+        val direction = when (event.key) {
+            Key.PageDown, Key.ChannelDown -> androidx.compose.ui.focus.FocusDirection.Down
+            Key.PageUp, Key.ChannelUp -> androidx.compose.ui.focus.FocusDirection.Up
+            else -> return@onPreviewKeyEvent false
+        }
+        if (event.type == KeyEventType.KeyDown) repeat(rows) { focusManager.moveFocus(direction) }
+        true
+    }
+}
+
+private const val PAGE_ROWS = 2
 
 private fun isOk(key: Key) = key == Key.DirectionCenter || key == Key.Enter || key == Key.NumPadEnter
 
