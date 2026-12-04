@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.focus.onFocusChanged
@@ -56,8 +57,8 @@ internal object TvMenu {
     val Scrim = Color(0x8C000000)
     val PanelShape = RoundedCornerShape(28.dp)
     val CardShape = RoundedCornerShape(20.dp)
-    /** Every focus highlight: rows, sidebar items, text buttons. Soft corners, never a pill. */
-    val RowShape = RoundedCornerShape(8.dp)
+    /** Every focus highlight: rows, sidebar items, text buttons, search bars. Always a pill. */
+    val RowShape = CircleShape
     val RowHeight = 60.dp
     val CompactRowHeight = 48.dp
 }
