@@ -138,7 +138,10 @@ class SignInActivity : com.hhst.youtubelite.ui.NativeActivity() {
         Column(Modifier.fillMaxWidth().testTag("signin-ready")) {
             AppText(stringResource(R.string.ui_sign_in_with_your_google_account), size = 20, line = 26, weight = FontWeight.Medium)
             Spacer(Modifier.height(24.dp))
-            StepRow(1, stringResource(R.string.ui_open_1_s_on_your_phone_or_computer , state.verificationUrl.toUri().host ?: state.verificationUrl))
+            // The button covers this phone; the address is for signing in from another device.
+            val address = state.verificationUrl.toUri().let { uri ->
+                uri.host?.removePrefix("www.")?.plus(uri.path.orEmpty()) } ?: state.verificationUrl
+            StepRow(1, stringResource(R.string.ui_sign_in_step_open, address))
             Spacer(Modifier.height(8.dp))
             Button(onClick = {
                     // The code is on the clipboard before the browser opens, ready to paste.

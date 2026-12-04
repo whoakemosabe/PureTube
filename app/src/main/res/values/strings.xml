@@ -544,6 +544,7 @@
     <string name="ui_try_again">Try again</string>
     <string name="ui_sign_in_with_your_google_account">Sign in with your Google account</string>
     <string name="ui_open_sign_in_page">Open Google sign-in</string>
+    <string name="ui_sign_in_step_open">Tap the button below, or open %1$s on another device</string>
     <string name="ui_waiting_for_you_to_confirm">Waiting for you to confirm</string>
     <string name="ui_copy_code">Copy code</string>
     <string name="sign_in_code_copied">Code copied. Paste it on the page that opens.</string>
@@ -713,7 +714,6 @@
     <string name="ui_no_comments_yet_2">No comments yet</string>
     <string name="ui_comments_are_turned_off_2">Comments are turned off</string>
     <string name="ui_couldn_t_load_comments_tap_to_view">Couldn\'t load comments. Tap to view.</string>
-    <string name="ui_open_1_s_on_your_phone_or_computer">Open %1$s on your phone or computer</string>
     <string name="ui_comment_by_1_s">comment by %1$s</string>
     <string name="ui_reply_by_1_s">reply by %1$s</string>
     <string name="ui_like_1_s">Like %1$s</string>
