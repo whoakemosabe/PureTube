@@ -543,7 +543,8 @@
     <string name="ui_sign_in">Sign in</string>
     <string name="ui_try_again">Try again</string>
     <string name="ui_sign_in_with_your_google_account">Sign in with your Google account</string>
-    <string name="ui_open_in_browser">Open in browser</string>
+    <string name="ui_open_sign_in_page">Open Google sign-in</string>
+    <string name="ui_waiting_for_you_to_confirm">Waiting for you to confirm</string>
     <string name="ui_copy_code">Copy code</string>
     <string name="sign_in_code_copied">Code copied. Paste it on the page that opens.</string>
     <string name="sign_in_expired_title">Signed out</string>

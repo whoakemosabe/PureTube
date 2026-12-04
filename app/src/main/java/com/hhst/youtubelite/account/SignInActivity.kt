@@ -50,6 +50,7 @@ import com.hhst.youtubelite.data.media.ContentRepositories
 import com.hhst.youtubelite.data.media.PreferencesAuthStore
 import com.hhst.youtubelite.ui.components.AppTextButton
 import com.hhst.youtubelite.ui.components.AppTopAppBar
+import com.hhst.youtubelite.ui.design.AppIcon
 import com.hhst.youtubelite.ui.design.AppText
 import com.hhst.youtubelite.ui.design.DesignTokens
 import com.hhst.youtubelite.ui.theme.AppStyle
@@ -147,10 +148,16 @@ class SignInActivity : com.hhst.youtubelite.ui.NativeActivity() {
                         R.string.sign_in_code_copied, android.widget.Toast.LENGTH_SHORT).show()
                     openBrowser(state.verificationUrl)
                 },
-                shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = AppStyle.Action),
-                modifier = Modifier.testTag("signin-open")) {
-                AppText(stringResource(R.string.ui_open_in_browser), size = 14, line = 20, weight = FontWeight.Medium,
-                    color = androidx.compose.ui.graphics.Color.White)
+                // Action is the theme's ink (white on the dark themes), so the label takes OnAction:
+                // a fixed white label vanished into a white pill.
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(containerColor = AppStyle.Action, contentColor = AppStyle.OnAction),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp),
+                modifier = Modifier.fillMaxWidth().height(52.dp).testTag("signin-open")) {
+                AppIcon(AppIcon.Globe, Modifier.size(20.dp), color = AppStyle.OnAction)
+                Spacer(Modifier.width(10.dp))
+                AppText(stringResource(R.string.ui_open_sign_in_page), size = 15, line = 20, weight = FontWeight.Medium,
+                    color = AppStyle.OnAction)
             }
             Spacer(Modifier.height(24.dp))
             StepRow(2, stringResource(R.string.ui_enter_this_code))
@@ -165,10 +172,13 @@ class SignInActivity : com.hhst.youtubelite.ui.NativeActivity() {
                 }
             }
             Spacer(Modifier.height(24.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(18.dp), color = AppStyle.Action, strokeWidth = 2.dp)
-                Spacer(Modifier.width(12.dp))
-                StepRow(3, stringResource(R.string.ui_this_page_continues_on_its_own_once_you_confirm))
+            StepRow(3, stringResource(R.string.ui_this_page_continues_on_its_own_once_you_confirm))
+            Spacer(Modifier.height(16.dp))
+            // The spinner sits under the steps, so the numbers stay in one column.
+            Row(Modifier.padding(start = 36.dp), verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(16.dp), color = DesignTokens.Secondary, strokeWidth = 2.dp)
+                Spacer(Modifier.width(10.dp))
+                AppText(stringResource(R.string.ui_waiting_for_you_to_confirm), size = 13, line = 18, color = DesignTokens.Secondary)
             }
         }
     }
