@@ -42,6 +42,12 @@ class FeedPreview(
     private var player: ExoPlayer? = null
     private var job: Job? = null
     private var requested: String? = null
+        set(value) { field = value; _target.value = value }
+
+    private val _target = MutableStateFlow<String?>(null)
+    /** The video being loaded or played. Its card holds the picture's view from the start:
+     *  the player draws no first frame without somewhere to draw it. */
+    val target: StateFlow<String?> = _target.asStateFlow()
 
     private val _playing = MutableStateFlow<String?>(null)
     /** The video whose preview is showing a picture; null while loading or stopped. */
@@ -75,6 +81,7 @@ class FeedPreview(
                 val source = withContext(Dispatchers.IO) { resolver.resolve(stream, metadata, preferredQuality = "360p") }
                 if (requested != videoId) return@launch
                 val p = player ?: create().also { player = it }
+                view?.let(p::setVideoTextureView)
                 p.volume = if (_muted.value) 0f else 1f
                 p.setMediaSource(source.mediaSource)
                 p.prepare()
@@ -112,9 +119,18 @@ class FeedPreview(
     }
 
     /** Where the preview draws; the card showing it passes its own view. */
-    fun attach(view: TextureView) { player?.setVideoTextureView(view) }
+    private var view: TextureView? = null
 
-    fun detach(view: TextureView) { player?.clearVideoTextureView(view) }
+    /** The card's view usually arrives before the player exists; the player picks it up when made. */
+    fun attach(view: TextureView) {
+        this.view = view
+        player?.setVideoTextureView(view)
+    }
+
+    fun detach(view: TextureView) {
+        if (this.view === view) this.view = null
+        player?.clearVideoTextureView(view)
+    }
 
     /** Where a tap on the playing card should start the full video, in ms. */
     fun position(videoId: String): Long? =

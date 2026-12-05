@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -52,8 +53,10 @@ class PreviewSlots internal constructor(val preview: FeedPreview, private val sc
 
     fun remove(videoId: String) {
         bounds.remove(videoId)
-        if (preview.playing.value == videoId || focusDriven) preview.stop()
-        else restart()
+        // Only the card that plays stops it: on a TV, rows drop tiles that scroll off while
+        // the focused one keeps playing.
+        if (preview.target.value == videoId) preview.stop()
+        else if (!focusDriven) restart()
     }
 
     /** A TV tile took focus: play it after a short pause, like the Google TV home screen. */
@@ -138,16 +141,19 @@ fun FeedPreviewHost(focusDriven: Boolean = false, content: @Composable () -> Uni
 @Composable
 fun BoxScope.PreviewLayer(videoId: String?, slots: PreviewSlots?, showSound: Boolean = true) {
     if (slots == null || videoId == null) return
+    val target by slots.preview.target.collectAsState()
     val playing by slots.preview.playing.collectAsState()
     DisposableEffect(videoId) { onDispose { slots.remove(videoId) } }
-    if (playing != videoId) return
+    if (target != videoId) return
     val muted by slots.preview.muted.collectAsState()
+    // The view is there while the preview loads, hidden, so the player has a surface to draw
+    // its first frame on; the thumbnail shows until then.
     AndroidView(
         factory = { context -> TextureView(context).also(slots.preview::attach) },
         onRelease = slots.preview::detach,
-        modifier = Modifier.matchParentSize(),
+        modifier = Modifier.matchParentSize().graphicsLayer { alpha = if (playing == videoId) 1f else 0f },
     )
-    if (showSound) {
+    if (showSound && playing == videoId) {
         Box(
             Modifier.align(Alignment.TopEnd).padding(8.dp).size(32.dp)
                 .background(Color.Black.copy(alpha = 0.6f), CircleShape)
