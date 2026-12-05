@@ -53,6 +53,7 @@ class DownloadEngine(
     private val publisher: DownloadPublisher,
     private val directories: DownloadDirectories,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val tagger: com.hhst.youtubelite.downloader.core.DownloadTagger? = null,
 ) {
     suspend fun run(taskId: String) = run(taskId, EngineStage.ALL)
 
@@ -303,7 +304,11 @@ class DownloadEngine(
                 "merge_exception", failure); throw failure
         }
         return when (muxed) {
-            is MuxResult.Ok -> { merging.finish(DiagnosticOutcome.SUCCESS, "verified", fields = mapOf("output_bytes" to output.length())); output }
+            is MuxResult.Ok -> {
+                merging.finish(DiagnosticOutcome.SUCCESS, "verified", fields = mapOf("output_bytes" to output.length()))
+                tagger?.let { tag -> repository.transact { snapshot(taskId) }?.task?.let { tag.tag(output, it, audioOnly) } }
+                output
+            }
             MuxResult.Interrupted -> { merging.finish(DiagnosticOutcome.CANCELLED, "interrupted"); null }
             is MuxResult.Gated -> {
                 merging.finish(DiagnosticOutcome.DEFERRED, muxed.reason)

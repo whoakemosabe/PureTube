@@ -327,6 +327,7 @@ val appModule = module {
             finalizer = get(),
             publisher = get(),
             directories = get(),
+            tagger = com.hhst.youtubelite.downloader.io.DownloadTaggerImpl(get<OkHttpClient>()),
         )
     }
     single {

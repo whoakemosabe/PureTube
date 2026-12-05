@@ -84,6 +84,11 @@ sealed class MuxResult {
  * Production is WorkManager (API 26–33) / UIDT (API 34+) plus a network-free FinalizeWorker;
  * JVM tests may keep an in-process scheduler.
  */
+/** Writes title, channel and cover art into a finished file. Best effort: never throws. */
+fun interface DownloadTagger {
+    fun tag(file: java.io.File, task: DownloadTask, audioOnly: Boolean)
+}
+
 interface DownloadScheduler {
     suspend fun schedule(taskId: String)
     suspend fun cancel(taskId: String)
