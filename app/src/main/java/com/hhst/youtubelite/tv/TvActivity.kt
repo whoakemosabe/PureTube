@@ -94,6 +94,9 @@ class TvActivity : ComponentActivity() {
             receiver.snapshot.collect { snapshot ->
                 if (snapshot.isPlaying) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                val fps = snapshot.videoFormat?.fps?.takeIf { it > 0 && snapshot.videoId != null && snapshot.prepared }
+                FrameRateMatch.apply(this@TvActivity, fps?.toFloat()?.takeIf {
+                    prefs.isEnabled(com.hhst.youtubelite.extension.PreferenceKeys.MATCH_FRAME_RATE) })
             }
         }
         lifecycleScope.launch {
@@ -179,6 +182,7 @@ class TvActivity : ComponentActivity() {
     override fun onStop() {
         // Leaving the app on a TV means someone else wants the screen: pause, and stop listening.
         engine.pause()
+        FrameRateMatch.apply(this, null)
         receiver.stop()
         player.stop()
         super.onStop()

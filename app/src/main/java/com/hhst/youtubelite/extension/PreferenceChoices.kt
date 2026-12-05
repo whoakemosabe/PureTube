@@ -49,12 +49,8 @@ object PreferenceChoices {
         ChoiceSetting(CAPTION_LANGUAGE, listOf(ChoiceOption("", "Device language")) + languages),
         ChoiceSetting(AUDIO_LANGUAGE, listOf(ChoiceOption("", "Original")) + languages),
         ChoiceSetting(SEEK_STEP, listOf("10", "5", "15", "30").map { ChoiceOption(it, "$it seconds") }),
-        ChoiceSetting(AUDIO_DELAY_MS, (listOf(0) + (50..500 step 50) + (-200..-50 step 50)).map {
-            ChoiceOption(it.toString(), when {
-                it == 0 -> "None"
-                it > 0 -> "Sound $it ms late"
-                else -> "Sound ${-it} ms early"
-            })
+        ChoiceSetting(AUDIO_DELAY_MS, (listOf(0) + (50..500 step 50)).map {
+            ChoiceOption(it.toString(), if (it == 0) "None" else "$it ms")
         }),
     )
 

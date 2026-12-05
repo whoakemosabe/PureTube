@@ -30,6 +30,17 @@ internal open class PlaybackRenderersFactory(context: Context) : DefaultRenderer
     }
 }
 
+/**
+ * Settings > Audio delay (TV): how far the sound lags the picture, for Bluetooth speakers and
+ * headphones. The audio clock reports that much less, so each frame waits for its sound.
+ * Only a late sound is corrected: a clock running ahead would make every frame look late and drop it.
+ */
+internal object AudioDelay {
+    @Volatile var us: Long = 0L
+        set(value) { field = value.coerceIn(0L, MAX_US) }
+    private const val MAX_US = 1_000_000L
+}
+
 private class SeekAudioRenderer(
     context: Context, adapterFactory: MediaCodecAdapter.Factory, selector: MediaCodecSelector,
     fallback: Boolean, handler: Handler, listener: AudioRendererEventListener, sink: AudioSink,
@@ -37,6 +48,12 @@ private class SeekAudioRenderer(
     private var opus = false
     private var prerollUs = MIN_PREROLL_US
     private var trimPending = false
+
+    override fun getPositionUs(): Long {
+        val position = super.getPositionUs()
+        val delay = AudioDelay.us
+        return if (delay > 0) position - delay else position
+    }
 
     override fun onPositionReset(positionUs: Long, joining: Boolean, sampleStreamIsResetToKeyFrame: Boolean) {
         super.onPositionReset(positionUs, joining, sampleStreamIsResetToKeyFrame)

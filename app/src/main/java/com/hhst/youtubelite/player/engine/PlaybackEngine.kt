@@ -494,6 +494,7 @@ class PlaybackEngine(
         prefs.addOnChangedListener { key ->
             if (key == PreferenceKeys.SHORTS_AUTO_ADVANCE || key == "*") handler.post { applyShortsAdvanceSwitch() }
             if (key == PreferenceKeys.SKIP_SILENCE || key == "*") handler.post { applySkipSilence() }
+            if (key == com.hhst.youtubelite.extension.PreferenceChoices.AUDIO_DELAY_MS || key == "*") applyAudioDelay()
             if (key == PreferenceKeys.VOLUME_LEVELLING || key == "*") handler.post { applyVolumeLevelling() }
             if (key == PreferenceKeys.LOW_POWER_AUDIO || key == "*") handler.post {
                 trackSelector.parameters = trackSelector.parameters.buildUpon()
@@ -503,6 +504,7 @@ class PlaybackEngine(
             }
         }
         applySkipSilence()
+        applyAudioDelay()
         val telemetry = PlaybackTelemetry()
         player.addAnalyticsListener(telemetry)
         player.addAnalyticsListener(object : AnalyticsListener {
@@ -2390,6 +2392,10 @@ class PlaybackEngine(
     private fun applyVolumeLevelling(format: Format? = lastAudioFormat) {
         val volume = PlaybackDefaults.levelledVolume(format?.loudnessDb, PlaybackDefaults.levelling(prefs))
         if (player.volume != volume) player.volume = volume
+    }
+
+    private fun applyAudioDelay() {
+        AudioDelay.us = (prefs.choice(com.hhst.youtubelite.extension.PreferenceChoices.AUDIO_DELAY_MS).toLongOrNull() ?: 0L) * 1_000L
     }
 
     private fun applySkipSilence() {
