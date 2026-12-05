@@ -52,108 +52,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-sealed interface GestureUi {
-    data class DoubleTapSeek(val forward: Boolean, val accumMs: Long) : GestureUi
-    data object SpeedHold : GestureUi
-    /** [frame]: the seek-bar preview picture at [targetMs], when YouTube sent previews. */
-    data class Scrub(val targetMs: Long, val deltaMs: Long,
-        val frame: com.hhst.youtubelite.extractor.StoryboardFrame? = null) : GestureUi
-    data class EdgeSlider(val volume: Boolean, val percent: Int) : GestureUi
-}
-
-enum class MediaKind { NONE, WATCH, SHORTS }
-
-data class PlayerUiState(
-    val diagnostics: PlaybackDiagnostics = PlaybackDiagnostics(),
-    val visible: Boolean = false,
-    val fullscreen: Boolean = false,
-    val fullscreenKeepsOrientation: Boolean = false,
-    val fullscreenRestoresEntryOrientation: Boolean = false,
-    val controlsVisible: Boolean = true,
-    val loading: Boolean = false,
-    val isPlaying: Boolean = false,
-    val userWantsPlay: Boolean = false,
-    val shortPausedByUser: Boolean = false,
-    val durationMs: Long = 0L,
-    val speed: Float = 1f,
-    val title: String = "",
-    val author: String? = null,
-    val isLive: Boolean = false,
-    val videoId: String? = null,
-    /** Media is attached; the first video frame may still be pending. */
-    val prepared: Boolean = false,
-    val firstFrameRendered: Boolean = false,
-    /** This load has rendered video, even if a replacement surface is still waiting for its frame. */
-    val hasRenderedVideoFrame: Boolean = false,
-    val url: String? = null,
-    val loopMode: LoopMode = LoopMode.QUEUE_NEXT,
-    val qualityLabel: String? = null,
-    val qualities: List<String> = emptyList(),
-    val subtitleKey: String? = null,
-    val subtitleTracks: List<SubtitleTrack> = emptyList(),
-    val audioTracks: List<AudioTrackChoice> = emptyList(),
-    val audioTrackKey: String? = null,
-    val error: String? = null,
-    val notice: com.hhst.youtubelite.player.engine.PlaybackNotice? = null,
-    val failureReport: com.hhst.youtubelite.diagnostics.PlaybackFailureReport? = null,
-    val failureDialogVisible: Boolean = false,
-    /** True while the time bar is being dragged; keeps chrome from auto-hiding. */
-    val scrubbing: Boolean = false,
-    val hasNext: Boolean = false,
-    val hasPrevious: Boolean = false,
-    val locked: Boolean = false,
-    val queueItems: List<QueueItem> = emptyList(),
-    /** The playlist being played through (from a playlist page), shown in place of the queue. */
-    val playlistItems: List<QueueItem> = emptyList(),
-    val sleepTimer: SleepChoice = SleepChoice.Off,
-    val queueEnabled: Boolean = false,
-    /** Owner of the published queue; gesture commits carry it back for validation. */
-    val queueOwner: QueueOwner = QueueOwner.DEVICE,
-    val sponsorSegments: List<SponsorBlockManager.Segment> = emptyList(),
-    val resizeMode: ResizeMode = ResizeMode.Fit,
-    val pipAvailable: Boolean = false,
-    val ended: Boolean = false,
-    val mini: Boolean = false,
-    val pageHeightDp: Int? = null,
-    val pageTopDp: Int? = null,
-    val pageLeftDp: Int = 0,
-    val pageWidthDp: Int? = null,
-    val pageViewportWidthDp: Int? = null,
-    val videoWidth: Int = 0,
-    val videoHeight: Int = 0,
-    val chapters: List<Chapter> = emptyList(),
-    val storyboard: com.hhst.youtubelite.extractor.StoryboardSpec? = null,
-    /** Quality actually rendering; badge shows "Auto · 720p" when unpinned. */
-    val activeQuality: String? = null,
-    val subtitleEnabled: Boolean = false,
-    val videoItag: Int? = null,
-    val audioBitrate: Int = 0,
-    val audioSampleRate: Int = 0,
-    val audioChannels: Int = 0,
-    val sponsorCountdownSec: Int? = null,
-    /** Manual skip chip while inside a suppressed segment. */
-    val sponsorChip: Boolean = false,
-    /** True when [sponsorChip] targets a highlight point (chip jumps TO it). */
-    val sponsorChipHighlight: Boolean = false,
-    /** Seek counter from the engine; watch reporting re-anchors its interval on change. */
-    val discontinuityEpoch: Long = 0,
-    val casting: Boolean = false,
-    val castingDeviceName: String? = null,
-    val castLinkUrl: String? = null,
-    val castLinkConnected: Boolean = false,
-    val castAvailable: Boolean = false,
-    val castDevices: List<CastDevice> = emptyList(),
-    val castFailure: com.hhst.youtubelite.cast.CastFailureReport? = null,
-    /** Pairing with a Puretube TV: the cast dialog asks for the code the TV shows. */
-    val tvPairing: com.hhst.youtubelite.tvlink.TvPairingPrompt? = null,
-    /** Connected to a Puretube TV: the cast dialog offers to sign it in. */
-    val tvSession: Boolean = false,
-    val tvSignedIn: Boolean? = null,
-    val tvAccountName: String? = null,
-    val phoneSignedIn: Boolean = false,
-    val subtitleStyle: SubtitleStyle = SubtitleStyle(),
-)
-
 /**
  * Thin reducer between the surface and [PlaybackApi]: the engine is the single
  * source of truth for playback; UI-only state lives here, intents forward down.
@@ -162,23 +60,23 @@ data class PlayerUiState(
  * keys and queue auto-advance must outlive the activity, so [onCleared] never runs.
  */
 class PlayerViewModel(
-    private val engine: PlaybackApi,
-    private val queue: QueueRepository,
-    private val prefs: ExtensionManager,
+    internal val engine: PlaybackApi,
+    internal val queue: QueueRepository,
+    internal val prefs: ExtensionManager,
     private val cache: JsonCache,
-    private val cast: CastController,
+    internal val cast: CastController,
     /** DLNA route; null in unit tests, where all DLNA branches no-op. */
-    private val dlna: DlnaController? = null,
-    private val appContext: Context? = null,
+    internal val dlna: DlnaController? = null,
+    internal val appContext: Context? = null,
     private val haptics: HapticsController? = null,
-    private val nextVideo: (suspend (String) -> String?)? = null,
+    internal val nextVideo: (suspend (String) -> String?)? = null,
     private val reporting: com.hhst.youtubelite.data.media.PlaybackWatchReporting? = null,
     private val identityChanges: Flow<Long> = com.hhst.youtubelite.data.media.MediaSession.changes.map { it.generation },
     /** Puretube TV route; null in unit tests, where all TV branches no-op. */
-    private val tv: com.hhst.youtubelite.tvlink.TvLinkController? = null,
+    internal val tv: com.hhst.youtubelite.tvlink.TvLinkController? = null,
 ) : ViewModel(), PlayerPlaybackActions {
 
-    private val _uiState = MutableStateFlow(PlayerUiState())
+    internal val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
 
     /** The request whose end the sleep timer took; its later "ended" must not autoplay. */
@@ -192,7 +90,7 @@ class PlayerViewModel(
 
     // Position lives outside [PlayerUiState] so the ~4 Hz snapshot tick
     // recomposes only the time readouts, not the whole surface tree.
-    private val _positionState = mutableLongStateOf(0L)
+    internal val _positionState = mutableLongStateOf(0L)
     private val _bufferedPositionState = mutableLongStateOf(0L)
 
     // Transient overlays live outside [PlayerUiState] for the same reason:
@@ -210,9 +108,8 @@ class PlayerViewModel(
 
     val subtitleCuesState: State<List<String>> get() = _subtitleCuesState
 
-
     /** Resolved lazily; context may be null in tests. */
-    private val hintCastFailed: String by lazy {
+    internal val hintCastFailed: String by lazy {
         appContext?.getString(R.string.cast_failed) ?: "Cast failed"
     }
 
@@ -235,12 +132,12 @@ class PlayerViewModel(
     private var scrubAnchorMs: Long? = null
 
     /** Supersedes in-flight cast-handoff waiters when a newer play/close wins. */
-    private var playbackRequestSeq = 0
-    private var dlnaTransfer: kotlinx.coroutines.Job? = null
-    private var tvTransfer: kotlinx.coroutines.Job? = null
-    private var castReloadJob: kotlinx.coroutines.Job? = null
+    internal var playbackRequestSeq = 0
+    internal var dlnaTransfer: kotlinx.coroutines.Job? = null
+    internal var tvTransfer: kotlinx.coroutines.Job? = null
+    internal var castReloadJob: kotlinx.coroutines.Job? = null
     private var handledEndSeq: Int? = null
-    private val autoplayRequestId = AtomicLong()
+    internal val autoplayRequestId = AtomicLong()
 
     /** Last notification nav push; snapshots tick 4x/s, refresh is not free. */
     private var lastNavNext: Boolean? = null
@@ -251,7 +148,7 @@ class PlayerViewModel(
      * late session-end echo must never resume local playback behind the user's
      * back; a fresh session clears it in [onCastSessionStarted].
      */
-    private var userCastStop = false
+    internal var userCastStop = false
 
     /** Installed once in the init block; the process-scoped router is never re-pointed. */
     private val commandHandler = object : PlaybackCommandRouter.Handler {
@@ -266,23 +163,23 @@ class PlayerViewModel(
     fun gestureEnabled(zone: GestureZone): Boolean =
         prefs.isEnabled(gesturePrefKey(zone, _uiState.value.fullscreen))
 
-    private var playlistItems: List<QueueItem> = emptyList()
+    internal var playlistItems: List<QueueItem> = emptyList()
         set(value) {
             field = value
             _uiState.update { it.copy(playlistItems = value) }
         }
-    private var playlistActive = false
+    internal var playlistActive = false
     /** The first notification establishes the startup identity, rather than switching it. */
     private var identityGeneration: Long? = null
     @Volatile private var inShorts = false
     private var shortsHoldWasPlaying = false
     private var shortsHeldItemId: String? = null
     private var shortsResumeOnOpen = false
-    @Volatile private var mediaKind = MediaKind.NONE
+    @Volatile internal var mediaKind = MediaKind.NONE
     val currentMediaKind: MediaKind get() = mediaKind
-    private val sessionTrail = ArrayDeque<String>()
-    private var relatedNext: Pair<String, String?>? = null
-    private var relatedJob: kotlinx.coroutines.Job? = null
+    internal val sessionTrail = ArrayDeque<String>()
+    internal var relatedNext: Pair<String, String?>? = null
+    internal var relatedJob: kotlinx.coroutines.Job? = null
 
     init {
         val rememberedResize = if (prefs.isEnabled(PreferenceKeys.REMEMBER_RESIZE_MODE)) {
@@ -443,7 +340,7 @@ class PlayerViewModel(
         }
     }
 
-    private fun pushNavIfChanged(next: Boolean, prev: Boolean) {
+    internal fun pushNavIfChanged(next: Boolean, prev: Boolean) {
         if (next == lastNavNext && prev == lastNavPrev) return
         lastNavNext = next
         lastNavPrev = prev
@@ -714,7 +611,7 @@ class PlayerViewModel(
     }
 
     /** Queue navigation keeps the current surface. */
-    private fun startPlayback(url: String, keepMini: Boolean, kind: MediaKind? = null, recordHistory: Boolean = true) {
+    internal fun startPlayback(url: String, keepMini: Boolean, kind: MediaKind? = null, recordHistory: Boolean = true) {
         if (dlnaTransfer?.isActive == true) onCastStop()
         autoplayRequestId.incrementAndGet()
         playbackRequestSeq++
@@ -937,55 +834,11 @@ class PlayerViewModel(
         (playlistItems.firstOrNull { it.videoId == startId } ?: playlistItems.firstOrNull())?.let { openVideo(it.videoId) }
     }
 
-    private fun playlistNeighbor(direction: Int): QueueItem? {
-        val index = playlistItems.indexOfFirst { it.videoId == playbackQueueId() }
-        return if (index < 0) null else playlistItems.getOrNull(index + direction)
-    }
-
-    /**
-     * Forward inside the playlist, honoring Shuffle the way the queue does. Shuffle used to
-     * be ignored here, and at the end of a video it stopped playback altogether.
-     */
-    private fun playlistForward(): QueueItem? =
-        if (_uiState.value.loopMode == LoopMode.QUEUE_RANDOM) shufflePick(playlistItems, playbackQueueId())
-        else playlistNeighbor(1)
-
     /**
      * Shuffle without repeats: videos already played in this round are skipped until every
      * other video has had its turn. A plain random pick could go A, B, A, B and never reach C.
      */
-    private val shufflePlayed = LinkedHashSet<String>()
-
-    private fun shufflePick(items: List<QueueItem>, current: String?): QueueItem? {
-        val others = items.filter { it.videoId != current }
-        if (others.isEmpty()) return null
-        val fresh = others.filter { it.videoId !in shufflePlayed }
-        return fresh.ifEmpty { others }.random()
-    }
-
-    /** A shuffle pick is starting: count [current] as played and start a new round when all are. */
-    private fun recordShufflePick(items: List<QueueItem>, current: String?, target: QueueItem) {
-        if (_uiState.value.loopMode != LoopMode.QUEUE_RANDOM) return
-        val ids = items.mapTo(HashSet()) { it.videoId }
-        shufflePlayed.retainAll(ids)
-        current?.let { shufflePlayed += it }
-        if (ids.all { it in shufflePlayed || it == target.videoId }) shufflePlayed.clear()
-    }
-
-    /** The queue or playlist that Shuffle is moving through, or null outside one. */
-    private fun shuffleContext(id: String?): List<QueueItem>? = when {
-        id == null || _uiState.value.loopMode != LoopMode.QUEUE_RANDOM -> null
-        queueActive() && currentInQueue() -> queue.state.value.items
-        playlistActive && playlistItems.any { it.videoId == id } -> playlistItems
-        else -> null
-    }
-
-    /** Previous in Shuffle goes back to the video played before this one, not the one above it. */
-    private fun shuffleBack(id: String?): String? {
-        val items = shuffleContext(id) ?: return null
-        val last = sessionTrail.lastOrNull() ?: return null
-        return last.takeIf { trail -> items.any { it.videoId == trail } }
-    }
+    internal val shufflePlayed = LinkedHashSet<String>()
 
     /**
      * "Add to queue" while watching a video that is not itself queued: the video the user
@@ -993,84 +846,7 @@ class PlayerViewModel(
      * related autoplay (or nothing, with autoplay off), as if the add never happened. Only
      * an add made during this video counts, so an old queue never hijacks plain watching.
      */
-    private var queueHandoff: Pair<String, String>? = null
-
-    private fun armQueueHandoff(videoId: String, replace: Boolean) {
-        val current = playbackQueueId() ?: return
-        if (mediaKind != MediaKind.WATCH || current == videoId || currentInQueue()) return
-        if (!replace && queueHandoff?.first == current) return
-        queueHandoff = current to videoId
-    }
-
-    private fun handoffTarget(id: String?): QueueItem? {
-        val (from, target) = queueHandoff ?: return null
-        if (from != id || !queueActive()) return null
-        return queue.state.value.items.firstOrNull { it.videoId == target }
-    }
-
-    private fun queueActive(): Boolean {
-        val q = queue.state.value
-        return !playlistActive && q.enabled && q.items.isNotEmpty()
-    }
-
-    private fun playbackQueueId(): String? =
-        engine.snapshot.value.videoId ?: _uiState.value.videoId
-
-    private fun currentInQueue(): Boolean {
-        val id = playbackQueueId() ?: return false
-        return queue.state.value.items.any { it.videoId == id }
-    }
-
-    /**
-     * The single navigation decision shared by surface buttons, the media
-     * notification, PiP actions and headset keys. Queue and playlist navigate
-     * only inside their own context (no stale-queue hijack); Shorts expose
-     * no watch navigation.
-     */
-    private fun nextTarget(id: String?): QueueItem? {
-        if (id == null) return null
-        return when {
-            queueActive() && currentInQueue() -> when (_uiState.value.loopMode) {
-                LoopMode.QUEUE_RANDOM -> shufflePick(queue.state.value.items, id)
-                else -> queue.nextStrict(id)
-            }
-            playlistActive && playlistItems.any { it.videoId == id } -> playlistForward()
-            else -> handoffTarget(id)
-        }
-    }
-
-    private fun previousTarget(id: String?): QueueItem? {
-        if (id == null) return null
-        shuffleBack(id)?.let { back -> return shuffleContext(id)?.firstOrNull { it.videoId == back } }
-        return when {
-            queueActive() && currentInQueue() -> queue.previous(id)
-            playlistActive && playlistItems.any { it.videoId == id } -> playlistNeighbor(-1)
-            else -> null
-        }
-    }
-
-    private fun relatedAvailable(id: String?): Boolean {
-        if (id == null || nextVideo == null) return false
-        if (queueActive() && currentInQueue()) return false
-        if (handoffTarget(id) != null) return false
-        if (playlistActive && playlistItems.any { it.videoId == id }) return false
-        val resolved = relatedNext
-        return resolved?.first != id || resolved.second != null
-    }
-
-    private fun autoplayLoop(): Boolean =
-        _uiState.value.loopMode == LoopMode.QUEUE_NEXT || _uiState.value.loopMode == LoopMode.QUEUE_RANDOM
-
-    private fun restartAvailable(): Boolean =
-        engine.snapshot.value.positionMs > PREVIOUS_RESTART_MS
-
-    private fun queueNavAvailability(): QueueNav {
-        val id = playbackQueueId()
-        if (mediaKind == MediaKind.SHORTS || id == null) return QueueNav(false, false)
-        val next = nextTarget(id) != null || relatedAvailable(id)
-        val previous = restartAvailable() || previousTarget(id) != null || sessionTrail.isNotEmpty()
-        return QueueNav(next, previous)
-    }
+    internal var queueHandoff: Pair<String, String>? = null
 
     internal data class QueueNav(val next: Boolean, val previous: Boolean)
 
@@ -1099,67 +875,6 @@ class PlayerViewModel(
         previousTarget(id)?.let { startPlayback(it.url, keepMini = true); return }
         // Plain watch without queue/playlist: walk back this session's trail.
         sessionTrail.removeLastOrNull()?.let { startPlayback(VideoId.watchUrl(it), keepMini = true, recordHistory = false) }
-    }
-
-    /**
-     * Manual next resolves the related target even when autoplay is off;
-     * a resolved miss keeps the current playback untouched and refreshes
-     * the button to its now-known disabled state.
-     */
-    private fun startRelatedNext(id: String, requireEnded: Boolean = false, honorAutoplay: Boolean = false) {
-        val provider = nextVideo ?: return
-        if (honorAutoplay && (!prefs.isEnabled(PreferenceKeys.ENABLE_AUTOPLAY) || !autoplayLoop())) return
-        val resolved = relatedNext
-        if (resolved?.first == id) {
-            if (requireEnded && (!engine.snapshot.value.ended || !_uiState.value.visible)) return
-            val next = resolved.second
-            if (next != null && next != id) startPlayback(VideoId.watchUrl(next), keepMini = true)
-            return
-        }
-        val token = playbackRequestSeq
-        val request = autoplayRequestId.incrementAndGet()
-        // The prefetch belongs to the identity it was requested under; an
-        // identity switch discards it so Next never uses another identity's data.
-        val owner = queue.currentOwner()
-        viewModelScope.launch {
-            val next = try { provider(id) }
-            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-            catch (_: Exception) { null }
-            if (request != autoplayRequestId.get() || token != playbackRequestSeq) return@launch
-            if (queue.currentOwner() != owner) return@launch
-            if (honorAutoplay && (!prefs.isEnabled(PreferenceKeys.ENABLE_AUTOPLAY) ||
-                !autoplayLoop() || mediaKind != MediaKind.WATCH)) return@launch
-            if (relatedNext?.first != id) relatedNext = id to next
-            if (requireEnded && (!engine.snapshot.value.ended || !_uiState.value.visible)) return@launch
-            if (next != null && next != id) startPlayback(VideoId.watchUrl(next), keepMini = true)
-            else refreshNavAvailability()
-        }
-    }
-
-    private fun refreshNavAvailability() {
-        val nav = queueNavAvailability()
-        pushNavIfChanged(nav.next, nav.previous)
-        _uiState.update { it.copy(hasNext = nav.next, hasPrevious = nav.previous) }
-    }
-
-    /** Resolves the related next once per video so the Next button is honest. */
-    private fun maybePrefetchRelated(s: PlaybackSnapshot) {
-        val id = s.videoId ?: return
-        if (mediaKind != MediaKind.WATCH || !s.prepared) return
-        if (queueActive() || playlistActive || nextVideo == null) return
-        if (relatedNext?.first == id || relatedJob?.isActive == true) return
-        val provider = nextVideo!!
-        val token = playbackRequestSeq
-        val owner = queue.currentOwner()
-        relatedJob = viewModelScope.launch {
-            val next = try { provider(id) }
-            catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-            catch (_: Exception) { null }
-            if (token != playbackRequestSeq) return@launch
-            if (queue.currentOwner() != owner) return@launch
-            if (relatedNext?.first != id) relatedNext = id to next
-            refreshNavAvailability()
-        }
     }
 
     override fun onNext() = skipToNext()
@@ -1447,297 +1162,13 @@ class PlayerViewModel(
 
     fun currentCastLink(): String? = cast.state.value.linkUrl
 
-    private fun teardownCast() {
-        cast.stopCasting()
-        cast.endSession()
-        onHint(hintCastFailed)
-    }
-
-    private fun dlnaActive(): Boolean = dlna?.state?.value?.session == true
-
-    private fun isCasting(): Boolean = cast.state.value.chromecastSession || dlnaActive() || tvActive()
-
-    private fun tvActive(): Boolean = tv?.state?.value?.session == true
-
-    /**
-     * Ends whichever route is active after a receiver error. The engine has
-     * already detached (and resumed local unless a recast was in flight).
-     */
-    private fun teardownCasting() {
-        castReloadJob?.cancel()
-        castReloadJob = null
-        if (dlnaActive()) {
-            dlna?.stopCasting()
-            dlna?.endSession()
-            cast.stopLink()
-            onHint(hintCastFailed)
-        } else {
-            teardownCast()
-        }
-    }
-
-    /**
-     * Loads the current video on whichever route is active. DLNA needs the
-     * muxed pick and a range-served URL from the shared proxy; chromecast
-     * keeps the adaptive DASH path. Null = load failed, caller tears down.
-     */
-    private suspend fun recastToActiveRoute(positionMs: Long): CastSource? {
-        val token = playbackRequestSeq
-        if (tvActive()) {
-            val source = tvSource() ?: return null
-            return source.takeIf { tv?.startCasting(it.videoId, it.title, it.author, positionMs) == true && token == playbackRequestSeq }
-        }
-        if (dlnaActive()) {
-            val dlna = dlna ?: return null
-            val source = engine.prepareMuxedCastSource() ?: return null
-            if (token != playbackRequestSeq || !dlnaActive()) return null
-            val streamUrl = cast.dlnaStreamUrl(source, dlna.selectedHost()) ?: return null
-            return source.takeIf { dlna.startCasting(source, positionMs, streamUrl) && token == playbackRequestSeq }
-        }
-        if (!cast.state.value.chromecastSession) return null
-        val source = engine.prepareCastSource() ?: return null
-        return source.takeIf { cast.startCasting(source, positionMs) }
-    }
-
-    /** What a Puretube TV needs to play the current video: it fetches the streams itself. */
-    private fun tvSource(): CastSource? {
-        val snapshot = engine.snapshot.value
-        val videoId = _uiState.value.videoId ?: snapshot.videoId ?: return null
-        val sameVideo = snapshot.videoId == videoId
-        return CastSource(
-            videoId = videoId,
-            title = (if (sameVideo) snapshot.title else _uiState.value.title).ifBlank { _uiState.value.title },
-            durationSec = if (sameVideo) snapshot.durationMs / 1000 else 0,
-            video = null,
-            audio = null,
-            author = if (sameVideo) snapshot.author else _uiState.value.author,
-        )
-    }
-
-    /**
-     * Puretube TV route: connect (or pair with the code the user typed), then hand over the
-     * video id and position. One active route, so Chromecast and DLNA yield first.
-     */
-    private fun startTvCast(deviceId: String, code: String?) {
-        val tv = tv ?: return
-        tvTransfer?.cancel()
-        val token = playbackRequestSeq
-        tvTransfer = viewModelScope.launch {
-            try {
-                val result = tv.connect(deviceId, code)
-                if (result != com.hhst.youtubelite.tvlink.TvLinkController.ConnectResult.Connected) {
-                    if (result is com.hhst.youtubelite.tvlink.TvLinkController.ConnectResult.Failed) {
-                        showTvFailure(deviceId, "connect", IllegalStateException(result.reason))
-                        onHint(hintCastFailed)
-                    }
-                    return@launch
-                }
-                if (token != playbackRequestSeq) { tv.endSession(); return@launch }
-                if (cast.state.value.chromecastSession) {
-                    userCastStop = true
-                    detachCastAndResumeLocal(cast.stopCasting(), resume = false)
-                    cast.endSession()
-                }
-                if (dlnaActive()) {
-                    userCastStop = true
-                    detachCastAndResumeLocal(dlna?.stopCasting() ?: 0L, resume = false)
-                    dlna?.endSession()
-                }
-                cast.stopLink()
-                val source = tvSource()
-                if (source == null) {
-                    // Nothing is open on the phone yet: the TV waits connected for the first video.
-                    return@launch
-                }
-                engine.pause()
-                if (tv.startCasting(source.videoId, source.title, source.author, _positionState.longValue)) {
-                    userCastStop = false
-                    engine.attachCastPlayer(tv.remotePlayer())
-                    engine.markReceiverSource(source)
-                } else {
-                    tv.endSession()
-                    engine.play()
-                }
-            } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                showTvFailure(deviceId, "start", error)
-                tv.endSession()
-            }
-        }
-    }
-
-    private fun showTvFailure(deviceId: String, stage: String, error: Throwable) {
-        val device = _uiState.value.castDevices.firstOrNull { it.id == deviceId }
-        val report = com.hhst.youtubelite.cast.CastFailureReport.create("PURETUBE_TV", device, _uiState.value.videoId, stage, error)
-        _uiState.update { it.copy(castFailure = report) }
-    }
-
-    /**
-     * DLNA route selection: no session handshake exists, so the load happens
-     * immediately. One active route — a chromecast session and any live link
-     * proxy yield before the muxed URL is published.
-     */
-    private fun startDlnaCast(deviceId: String) {
-        val dlna = dlna ?: return
-        if (dlna.state.value.session || dlnaTransfer?.isActive == true) onCastStop()
-        dlna.selectDevice(deviceId)
-        val token = playbackRequestSeq
-        val resumeOnFailure = engine.snapshot.value.userWantsPlay
-        dlnaTransfer = viewModelScope.launch {
-            var stage = "media"
-            try {
-                if (cast.state.value.chromecastSession) {
-                    userCastStop = true
-                    detachCastAndResumeLocal(cast.stopCasting(), resume = false)
-                    cast.endSession()
-                }
-                cast.stopLink()
-                val source = engine.prepareMuxedCastSource()
-                if (token != playbackRequestSeq) return@launch
-                if (source == null) {
-                    showCastFailure(deviceId, "media", IllegalStateException("No compatible combined audio and video stream is available"))
-                    dlna.endSession()
-                    onHint(hintCastFailed)
-                    return@launch
-                }
-                stage = "proxy"
-                val streamUrl = cast.dlnaStreamUrl(source, dlna.selectedHost())
-                if (streamUrl == null) {
-                    showCastFailure(deviceId, "proxy", IllegalStateException("Could not publish media on the local network"))
-                    dlna.endSession()
-                    onHint(hintCastFailed)
-                    return@launch
-                }
-                engine.pause()
-                stage = "start"
-                if (dlna.startCasting(source, _positionState.longValue, streamUrl)) {
-                    if (token != playbackRequestSeq) {
-                        dlna.stopCasting()
-                        dlna.endSession()
-                        cast.stopLink()
-                        return@launch
-                    }
-                    // Re-arm the remote-stop echo for the new DLNA session: the
-                    // stale userCastStop from a previous user stop (or from the
-                    // chromecast yield above) would suppress TV-side teardown.
-                    userCastStop = false
-                    engine.attachCastPlayer(dlna.remotePlayer())
-                    engine.markReceiverSource(source)
-                } else {
-                    val report = dlna.state.value.failure
-                    if (report != null) _uiState.update { it.copy(castFailure = report) }
-                    else showCastFailure(deviceId, "start", IllegalStateException("The selected renderer is no longer available"))
-                    dlna.stopCasting()
-                    dlna.endSession()
-                    cast.stopLink()
-                    onHint(hintCastFailed)
-                    if (resumeOnFailure) engine.play()
-                }
-            } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                if (token != playbackRequestSeq) return@launch
-                showCastFailure(deviceId, stage, error)
-                dlna.stopCasting()
-                dlna.endSession()
-                cast.stopLink()
-                if (resumeOnFailure) engine.play()
-            }
-        }
-    }
-
-    private fun showCastFailure(deviceId: String, stage: String, error: Throwable) {
-        val device = _uiState.value.castDevices.firstOrNull { it.id == deviceId }
-        val report = com.hhst.youtubelite.cast.CastFailureReport.create("DLNA", device, _uiState.value.videoId, stage, error)
-        _uiState.update { it.copy(castFailure = report) }
-    }
-
-    private fun detachCastAndResumeLocal(positionMs: Long, resume: Boolean) {
-        val keepLocal = engine.attachCastPlayer(null)
-        if (!keepLocal && resume) {
-            if (positionMs > 0L) engine.seekTo(positionMs)
-            engine.play()
-        }
-    }
-
     fun refreshPipAvailability() {
         _uiState.update { it.copy(pipAvailable = pipEnabled()) }
     }
 
-    private fun pipEnabled(): Boolean = appContext?.let(PipSupport::isSupported) == true &&
-        prefs.isEnabled(PreferenceKeys.ENABLE_PIP)
-
     fun refreshCastState() {
         cast.publishRoutes()
         cast.refreshLinkBanner()
-    }
-
-    /**
-     * Session established: push the current video onto the receiver. Control
-     * delegation attaches only on a successful load — a failed load resumes
-     * local playback instead of delegating to a dead receiver.
-     */
-    private fun onCastSessionStarted() {
-        // A fresh session re-arms the session-end echo: the user is casting
-        // again, so a later TV-side disconnect must hand playback back.
-        userCastStop = false
-        val token = playbackRequestSeq
-        viewModelScope.launch {
-            // One active route: a DLNA session yields the proxy to the receiver.
-            if (dlnaActive()) {
-                dlna?.stopCasting()
-                dlna?.endSession()
-            }
-            val source = engine.prepareCastSource()
-            if (token != playbackRequestSeq || !cast.state.value.chromecastSession) return@launch
-            if (source == null) { teardownCast(); return@launch }
-            engine.pause()
-            if (cast.startCasting(source, _positionState.longValue)) {
-                engine.attachCastPlayer(cast.remotePlayer())
-                engine.markReceiverSource(source)
-            } else {
-                teardownCast()
-                engine.play()
-            }
-        }
-    }
-
-    /**
-     * Quality/audio change while casting: publish a new proxy generation and
-     * reload the active receiver at the current position — the adaptive
-     * receiver-capable pick for chromecast, the best muxed file for DLNA.
-     */
-    private fun recastPublishedSource() {
-        castReloadJob?.cancel()
-        castReloadJob = null
-        // A Puretube TV picks its own formats: a local quality change has nothing to resend.
-        if (tvActive()) return
-        if (dlnaActive()) {
-            val dlna = dlna ?: return
-            val token = playbackRequestSeq
-            val remote = dlna.remotePlayer() ?: return
-            val position = remote.currentPosition
-            val autoplay = remote.playWhenReady
-            castReloadJob = viewModelScope.launch {
-                val source = engine.currentMuxedCastSource() ?: return@launch
-                val streamUrl = cast.dlnaStreamUrl(source, dlna.selectedHost()) ?: return@launch
-                if (dlna.startCasting(source, position, streamUrl, autoplay)) {
-                    if (token == playbackRequestSeq) engine.markReceiverSource(source)
-                } else if (token == playbackRequestSeq) {
-                    teardownCasting()
-                }
-            }
-            return
-        }
-        if (!cast.state.value.chromecastSession) return
-        val remote = cast.remotePlayer() ?: return
-        val source = engine.currentCastSource() ?: return
-        if (cast.startCasting(source, remote.currentPosition, remote.playWhenReady)) {
-            engine.markReceiverSource(source)
-        } else {
-            teardownCast()
-        }
     }
 
     private fun onPlaybackEnded() {
@@ -1885,7 +1316,7 @@ class PlayerViewModel(
         private const val PREPARED_WAIT_TIMEOUT_MS = 30_000L
 
         /** Previous tap past this position restarts the current video. */
-        private const val PREVIOUS_RESTART_MS = 3_000L
+        internal const val PREVIOUS_RESTART_MS = 3_000L
 
         /** Bound on the plain-watch Previous trail. */
         private const val MAX_SESSION_TRAIL = 50
