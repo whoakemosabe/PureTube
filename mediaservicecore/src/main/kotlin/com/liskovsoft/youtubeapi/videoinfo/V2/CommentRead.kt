@@ -57,10 +57,15 @@ fun loadComments(videoId: String, context: RequestContext, continuation: String?
     val response = requestObject(youtubeQuery(YOUTUBE_API + "next", payload("continuation" to key), context).withCompactResponse(), http)
     if (!response.ok) return ReadResult(error = response.error)
     var page = commentPage(response.value!!)
-    if (opening != null) page = page.copy(
-        createKey = page.createKey ?: opening.commentCreateKey,
-        sortOptions = page.sortOptions.ifEmpty { opening.commentSortOptions },
-        total = opening.commentCount)
+    if (opening != null) {
+        // A closed discussion takes no new comments, whatever key the watch page carried.
+        val turnedOff = page.turnedOff || opening.commentsTurnedOff
+        page = page.copy(
+            createKey = (page.createKey ?: opening.commentCreateKey)?.takeIf { it.isNotBlank() && !turnedOff },
+            sortOptions = page.sortOptions.ifEmpty { opening.commentSortOptions },
+            total = page.total ?: opening.commentCount,
+            turnedOff = turnedOff)
+    }
     return ReadResult(page)
 }
 fun loadCommentReplies(replyKey: String, context: RequestContext = RequestContext(), http: HttpClient = JvmHttpClient()): ReadResult<CommentPage> {
