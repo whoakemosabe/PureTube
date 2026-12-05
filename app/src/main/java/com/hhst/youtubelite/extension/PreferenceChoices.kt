@@ -23,6 +23,8 @@ object PreferenceChoices {
     const val SEEK_STEP = "seek_step"
     /** TV: milliseconds the picture waits for late sound (Bluetooth speakers and headphones). */
     const val AUDIO_DELAY_MS = "audio_delay_ms"
+    /** Video previews in feeds: "wifi" (default), "always" or "off". */
+    const val FEED_PREVIEWS = "feed_previews"
 
     private val qualities = listOf(
         ChoiceOption("", "Auto"),
@@ -52,6 +54,8 @@ object PreferenceChoices {
         ChoiceSetting(AUDIO_DELAY_MS, (listOf(0) + (50..500 step 50)).map {
             ChoiceOption(it.toString(), if (it == 0) "None" else "$it ms")
         }),
+        ChoiceSetting(FEED_PREVIEWS, listOf(ChoiceOption("wifi", "On Wi-Fi only"), ChoiceOption("always", "Always"),
+            ChoiceOption("off", "Off"))),
     )
 
     private val byKey = ALL.associateBy { it.key }

@@ -237,6 +237,7 @@ val appModule = module {
     }
     single { SponsorBlockManager(get(), get()) }
     single { com.hhst.youtubelite.player.sponsor.SponsorLabels(get(), get()) }
+    single { com.hhst.youtubelite.preview.FeedPreview(androidContext(), get(), get(), get()) }
     single { com.hhst.youtubelite.dearrow.DeArrowService(get(), get()) }
     single {
         QueueRepository(get()) {

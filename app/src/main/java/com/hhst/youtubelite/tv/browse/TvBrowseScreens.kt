@@ -77,6 +77,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import androidx.compose.foundation.shape.CircleShape
 import com.hhst.youtubelite.dearrow.rememberDeArrowArtwork
+import com.hhst.youtubelite.preview.PreviewLayer
 import com.hhst.youtubelite.dearrow.rememberDeArrowTitle
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -668,9 +669,13 @@ internal fun VideoTile(card: TvCard, onClick: () -> Unit, onFocused: () -> Unit 
     // DeArrow's crowd-sourced title and thumbnail, when those settings are on.
     val title = rememberDeArrowTitle(card.videoId, card.title)
     val artwork = rememberDeArrowArtwork(card.videoId, card.artwork)
+    val previews = com.hhst.youtubelite.preview.LocalPreviewSlots.current
     Column(modifier) {
         Surface(
-            onClick = onClick,
+            onClick = {
+                previews?.focus(null)
+                onClick()
+            },
             modifier = Modifier.fillMaxWidth().aspectRatio(if (tall) 9f / 16f else 16f / 9f).focusRequester(self)
                 // Holding OK opens the tile's menu (Play next, Watch later, Go to channel, Not
                 // interested); the menu gets this tile's focus handle to give focus back.
@@ -685,6 +690,9 @@ internal fun VideoTile(card: TvCard, onClick: () -> Unit, onFocused: () -> Unit 
                 if (it.isFocused) {
                     onFocused()
                     com.hhst.youtubelite.tv.TvWarmup.rest(card.videoId)
+                    previews?.focus(card.videoId)
+                } else {
+                    previews?.blur(card.videoId)
                 }
             },
             shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
@@ -698,6 +706,7 @@ internal fun VideoTile(card: TvCard, onClick: () -> Unit, onFocused: () -> Unit 
             Box(Modifier.fillMaxSize()) {
                 // A TV tile is about 500 px wide; a fixed size skips measuring each one first.
                 Artwork(artwork, Modifier.fillMaxSize(), decodePx = TV_TILE_DECODE_PX)
+                PreviewLayer(card.videoId, previews, showSound = false)
                 val badge = if (card.live) "LIVE" else card.duration.takeIf(String::isNotBlank)
                     ?: if (card.playlistId != null && card.videoId == null) "Playlist" else null
                 badge?.let {

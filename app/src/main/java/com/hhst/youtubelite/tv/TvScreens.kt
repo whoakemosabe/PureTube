@@ -200,11 +200,14 @@ internal fun TvApp(receiver: TvReceiver, engine: PlaybackApi, browse: TvBrowseMo
         } else if (signingIn) {
             TvSignInScreen(openSignIn, onClose = { signingIn = false })
         } else {
-            TvBrowse(browse, link, account, accountPhoto, settings, version, onPlay = play,
-                onPlayNext = { card -> playNext = playNext + card },
-                onForgetPhones = receiver.server::forgetPhones,
-                onSignOut = onSignOut, onSignIn = { signingIn = true }, onOpenDownloads = onOpenDownloads,
-                onDownload = onDownload, onExit = onExit)
+            // The focused tile plays a silent preview after a moment, like Google TV's home screen.
+            com.hhst.youtubelite.preview.FeedPreviewHost(focusDriven = true) {
+                TvBrowse(browse, link, account, accountPhoto, settings, version, onPlay = play,
+                    onPlayNext = { card -> playNext = playNext + card },
+                    onForgetPhones = receiver.server::forgetPhones,
+                    onSignOut = onSignOut, onSignIn = { signingIn = true }, onOpenDownloads = onOpenDownloads,
+                    onDownload = onDownload, onExit = onExit)
+            }
             if (tvUpdateWaiting()) TvUpdatePanel()
         }
     }

@@ -132,12 +132,14 @@ class SearchResultsActivity : com.hhst.youtubelite.ui.ContentActivity() {
             }
             BackHandler(onBack = back)
             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
-                SearchResultsScreen(
-                    state, searchViewModel::onAction, onBack = back,
-                    modifier = Modifier.fillMaxSize().background(com.hhst.youtubelite.ui.design.DesignTokens.Background)
-                        .windowInsetsPadding(WindowInsets.safeDrawing).imePadding(),
-                    searchRows = com.hhst.youtubelite.ui.components.rememberSearchRows(if (fixtures || !state.searchOpen) null else sources.suggestions, state.draftQuery.trim()),
-                )
+                com.hhst.youtubelite.preview.MaybeFeedPreviews(!fixtures) {
+                    SearchResultsScreen(
+                        state, searchViewModel::onAction, onBack = back,
+                        modifier = Modifier.fillMaxSize().background(com.hhst.youtubelite.ui.design.DesignTokens.Background)
+                            .windowInsetsPadding(WindowInsets.safeDrawing).imePadding(),
+                        searchRows = com.hhst.youtubelite.ui.components.rememberSearchRows(if (fixtures || !state.searchOpen) null else sources.suggestions, state.draftQuery.trim()),
+                    )
+                }
                 searchViewModel.saveSheet?.let { sheet ->
                     val sheetState by sheet.state.collectAsStateWithLifecycle()
                     sheetState?.let { current ->

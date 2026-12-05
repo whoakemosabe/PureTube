@@ -130,6 +130,7 @@ internal val TV_SETTING_GROUPS = listOf(
         TvToggle(PreferenceKeys.ENABLE_HIDE_SHORTS, "Hide Shorts", "Leave Shorts out of Home, Subscriptions and Explore"),
         TvToggle(PreferenceKeys.ENABLE_HIDE_WATCHED, "Hide watched videos", "Leave out videos you've already watched"),
         TvToggle(PreferenceKeys.ENABLE_HIDE_RELATED, "Hide recommended videos", "No recommended row under the player"),
+        TvChoice(com.hhst.youtubelite.extension.PreferenceChoices.FEED_PREVIEWS, "Video previews"),
     ), AppIcon.Home),
     TvToggleGroup("Playback", listOf(
         TvToggle(PreferenceKeys.ENABLE_AUTOPLAY, "Autoplay", "Next video when one ends"),

@@ -155,9 +155,11 @@ class SubscriptionsActivity : com.hhst.youtubelite.ui.ContentActivity() {
                 }
             }
             BackHandler(onBack = back)
-            SubscriptionsScreen(state, subscriptionsViewModel::onAction,
-                modifier = Modifier.fillMaxSize().background(com.hhst.youtubelite.ui.design.DesignTokens.Background)
-                    .windowInsetsPadding(WindowInsets.safeDrawing).imePadding())
+            com.hhst.youtubelite.preview.MaybeFeedPreviews(!com.hhst.youtubelite.data.media.ContentRepositories.fixtures(intent)) {
+                SubscriptionsScreen(state, subscriptionsViewModel::onAction,
+                    modifier = Modifier.fillMaxSize().background(com.hhst.youtubelite.ui.design.DesignTokens.Background)
+                        .windowInsetsPadding(WindowInsets.safeDrawing).imePadding())
+            }
             subscriptionsViewModel.saveSheet?.let { sheet ->
                 val sheetState by sheet.state.collectAsStateWithLifecycle()
                 sheetState?.let { current ->

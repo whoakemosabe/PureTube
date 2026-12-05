@@ -821,4 +821,6 @@
     <string name="shortcut_search">Search</string>
     <string name="shortcut_subscriptions">Subscriptions</string>
     <string name="shortcut_downloads">Downloads</string>
+    <string name="settings_feed_previews">Video previews</string>
+    <string name="settings_feed_previews_summary">The video you stop on in a feed plays without sound</string>
 </resources>

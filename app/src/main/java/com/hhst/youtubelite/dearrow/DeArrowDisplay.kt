@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import org.koin.java.KoinJavaComponent.get
+import com.hhst.youtubelite.preview.PreviewLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInWindow
 
@@ -59,11 +60,15 @@ fun VideoArtwork(videoId: String?, original: String, modifier: androidx.compose.
         }
     }
     val label = com.hhst.youtubelite.player.sponsor.rememberSponsorLabel(videoId)
+    val slots = com.hhst.youtubelite.preview.LocalPreviewSlots.current
     androidx.compose.foundation.layout.Box(modifier) {
         com.hhst.youtubelite.ui.design.Artwork(displayed,
             androidx.compose.ui.Modifier.matchParentSize().onGloballyPositioned { coordinates ->
                 bounds = coordinates.boundsInWindow()
+                // In a feed, where the card sits decides whether its preview plays.
+                if (videoId != null) slots?.report(videoId, coordinates.boundsInWindow())
             }, fallback = original)
+        PreviewLayer(videoId, slots)
         // SponsorBlock: the whole video is an ad, self promotion or members-only.
         label?.let {
             com.hhst.youtubelite.player.sponsor.SponsorLabelBadge(it,

@@ -77,6 +77,9 @@ enum class AppIcon(vararg val paths: String, val sourceUnit: Float = 24f, val so
     Check("M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"),
     Send("M3 3L22 12L3 21L6 12Z M6 12H22", mirrorsInRtl = true, strokeWidth = 2f),
     Pause("M6 5H10V19H6Z M14 5H18V19H14Z", strokeWidth = 2f),
+    // Feed previews: sound on and muted.
+    VolumeOn("M4 9H8L13 5V19L8 15H4Z M16.5 9Q18.5 12 16.5 15 M19 6.5Q23 12 19 17.5", strokeWidth = 2f),
+    VolumeOff("M4 9H8L13 5V19L8 15H4Z M16 9L22 15 M22 9L16 15", strokeWidth = 2f),
     Delete("M5 6H19 M9 3H15L16 6 M7 6V20H17V6 M10 10V16 M14 10V16", strokeWidth = 2f),
     // Material smartphone; the "On this device" identity row in the account switcher.
     Device("M7 2H17Q19 2 19 4V20Q19 22 17 22H7Q5 22 5 20V4Q5 2 7 2Z M5 5H19 M5 19H19", strokeWidth = 2f),

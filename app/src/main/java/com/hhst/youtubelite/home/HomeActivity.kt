@@ -182,13 +182,15 @@ class HomeActivity : com.hhst.youtubelite.ui.ContentActivity() {
                 if (state.overlay != HomeOverlay.None) homeViewModel.onAction(HomeAction.CloseOverlay)
                 else moveTaskToBack(true)
             }
-            HomeScreen(state, homeViewModel::onAction, Modifier.fillMaxSize().background(com.hhst.youtubelite.ui.design.DesignTokens.Background)
-                .windowInsetsPadding(WindowInsets.safeDrawing).imePadding(),
-                searchRows = com.hhst.youtubelite.ui.components.rememberSearchRows(
-                    if (fixtures || state.overlay != com.hhst.youtubelite.home.domain.HomeOverlay.Search) null else sources.suggestions,
-                    state.query.trim()),
-                onWarmCandidate = if (fixtures) null else ::prewarmVideo,
-                postInteractions = if (fixtures) null else postCards.interactions())
+            com.hhst.youtubelite.preview.MaybeFeedPreviews(!fixtures) {
+                HomeScreen(state, homeViewModel::onAction, Modifier.fillMaxSize().background(com.hhst.youtubelite.ui.design.DesignTokens.Background)
+                    .windowInsetsPadding(WindowInsets.safeDrawing).imePadding(),
+                    searchRows = com.hhst.youtubelite.ui.components.rememberSearchRows(
+                        if (fixtures || state.overlay != com.hhst.youtubelite.home.domain.HomeOverlay.Search) null else sources.suggestions,
+                        state.query.trim()),
+                    onWarmCandidate = if (fixtures) null else ::prewarmVideo,
+                    postInteractions = if (fixtures) null else postCards.interactions())
+            }
         }
         if (savedInstanceState == null) receiveLink(intent)
         homeReady.complete(homeViewModel)
