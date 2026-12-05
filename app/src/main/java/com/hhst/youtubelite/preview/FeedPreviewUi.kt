@@ -33,6 +33,7 @@ import com.hhst.youtubelite.ui.design.AppIcon
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import org.koin.java.KoinJavaComponent.get
 
@@ -150,6 +151,12 @@ fun FeedPreviewHost(focusDriven: Boolean = false, content: @Composable () -> Uni
         onDispose {
             lifecycle.removeObserver(observer)
             slots.pause()
+        }
+    }
+    // The real player stopped (mini player closed, video ended): the resting card plays again.
+    androidx.compose.runtime.LaunchedEffect(preview) {
+        preview.freed.drop(1).collect {
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) slots.resume()
         }
     }
     CompositionLocalProvider(LocalPreviewSlots provides slots, content = content)

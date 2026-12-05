@@ -3,7 +3,9 @@
 package com.hhst.youtubelite.preview
 
 import android.content.Context
+import android.media.AudioManager
 import android.net.ConnectivityManager
+import android.os.SystemClock
 import android.graphics.Matrix
 import android.view.TextureView
 import android.view.View
@@ -45,6 +47,13 @@ class FeedPreview(
     private val prefs: ExtensionManager,
     /** True while the real player plays (a video, the mini player, background audio): previews wait. */
     private val mainPlaying: Flow<Boolean> = emptyFlow(),
+    /**
+     * The real player's request for a video. A preview asks for exactly that, so it joins the
+     * Home warm-up already in flight and a tap on the card opens on the same answer.
+     */
+    private val demandFor: (String) -> PlaybackDemand? = { null },
+    /** Starts what opening a video starts (browser identity, media cache), once, before the first read. */
+    private val startRuntime: () -> Unit = {},
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var player: ExoPlayer? = null
@@ -67,12 +76,17 @@ class FeedPreview(
                 enabled = readEnabled()
                 if (!enabled) scope.launch { stop() }
             }
+            if (key == "*" || key == PreferenceKeys.FEED_PREVIEW_SOUND) scope.launch {
+                setMuted(!prefs.isEnabled(PreferenceKeys.FEED_PREVIEW_SOUND))
+            }
         }
         scope.launch {
             mainPlaying.collect { busy ->
+                val was = mainBusy
                 mainBusy = busy
                 // One video at a time: the real player takes the decoder and the speakers.
                 if (busy) stop()
+                else if (was) _freed.value++
             }
         }
     }
@@ -88,8 +102,13 @@ class FeedPreview(
     /** The video whose preview is showing a picture; null while loading or stopped. */
     val playing: StateFlow<String?> = _playing.asStateFlow()
 
-    private val _muted = MutableStateFlow(true)
+    private val _muted = MutableStateFlow(!prefs.isEnabled(PreferenceKeys.FEED_PREVIEW_SOUND))
+    /** Settings > Preview sound, unless other audio (music, a podcast) was already playing. */
     val muted: StateFlow<Boolean> = _muted.asStateFlow()
+
+    private val _freed = MutableStateFlow(0)
+    /** Counts the times the real player stopped, so feeds can pick a card again. */
+    val freed: StateFlow<Int> = _freed.asStateFlow()
 
     /** Off, on Wi-Fi only (the default) or always; never with Data saver on. */
     fun allowed(): Boolean {
@@ -108,36 +127,59 @@ class FeedPreview(
         stop()
         this.owner = owner
         requested = videoId
+        requestedAt = SystemClock.elapsedRealtime()
         job = scope.launch {
-            try {
-                val extraction = extractor.extract(videoId, demand = DEMAND)
-                val stream = withContext(Dispatchers.IO) { extraction.stream.await() }
-                val metadata = withContext(Dispatchers.IO) { extraction.metadata.await() }
-                if (requested != videoId || metadata.isLive) return@launch
-                val source = withContext(Dispatchers.IO) { resolver.resolve(stream, metadata, preferredQuality = "360p") }
-                if (requested != videoId) return@launch
-                val p = player ?: create().also { player = it }
-                view?.let(p::setVideoTextureView)
-                p.volume = if (_muted.value) 0f else 1f
-                p.setMediaSource(source.mediaSource)
-                p.prepare()
-                p.playWhenReady = true
-                // A preview is a taste, not the video: after a minute the thumbnail comes back.
-                delay(MAX_PLAY_MS)
-                if (requested == videoId) {
-                    _playing.value = null
-                    p.stop()
-                    p.clearMediaItems()
+            // Two tries: a cold start can lose its first read to a session that is still settling.
+            for (attempt in 1..2) {
+                try {
+                    play(videoId)
+                    return@launch
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    // A preview is a nicety: the thumbnail just stays.
+                    AppLog.event(AppLog.Category.PLAYER, "feed_preview_failed", mapOf("kind" to failure.javaClass.simpleName,
+                        "attempt" to attempt, "ms" to SystemClock.elapsedRealtime() - requestedAt))
+                    if (requested != videoId) return@launch
+                    if (attempt == 2) { requested = null; return@launch }
+                    delay(RETRY_MS)
                 }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Exception) {
-                // A preview is a nicety: the thumbnail just stays.
-                AppLog.event(AppLog.Category.PLAYER, "feed_preview_failed", mapOf("kind" to failure.javaClass.simpleName))
-                if (requested == videoId) requested = null
             }
         }
     }
+
+    private var requestedAt = 0L
+
+    private suspend fun play(videoId: String) {
+        // On the main thread, as opening a video does: it registers app-wide listeners. Once per process.
+        startRuntime()
+        val extraction = extractor.extract(videoId, demand = demandFor(videoId) ?: DEMAND)
+        val stream = withContext(Dispatchers.IO) { extraction.stream.await() }
+        val metadata = withContext(Dispatchers.IO) { extraction.metadata.await() }
+        if (requested != videoId || metadata.isLive) return
+        val source = withContext(Dispatchers.IO) { resolver.resolve(stream, metadata, preferredQuality = "360p") }
+        if (requested != videoId) return
+        AppLog.event(AppLog.Category.PLAYER, "feed_preview_loaded", mapOf("ms" to SystemClock.elapsedRealtime() - requestedAt))
+        val p = player ?: create().also { player = it }
+        view?.let(p::setVideoTextureView)
+        // Music already playing keeps the speakers; this preview stays silent.
+        setMuted(!prefs.isEnabled(PreferenceKeys.FEED_PREVIEW_SOUND) || otherAudioPlaying())
+        run {
+            p.setMediaSource(source.mediaSource)
+            p.prepare()
+            p.playWhenReady = true
+        }
+        // A preview is a taste, not the video: after a minute the thumbnail comes back.
+        delay(MAX_PLAY_MS)
+        if (requested == videoId) {
+            _playing.value = null
+            p.stop()
+            p.clearMediaItems()
+        }
+    }
+
+    private fun otherAudioPlaying(): Boolean =
+        (context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager)?.isMusicActive == true && player?.isPlaying != true
 
     /** Stops [owner]'s preview; one started by another screen since then is left alone. */
     fun stop(owner: Any?) {
@@ -164,9 +206,20 @@ class FeedPreview(
         player = null
     }
 
+    /** The card's sound button: flips Settings > Preview sound, so the next preview keeps the choice. */
     fun toggleSound() {
-        _muted.value = !_muted.value
-        player?.volume = if (_muted.value) 0f else 1f
+        val sound = _muted.value
+        setMuted(!sound)
+        if (prefs.isEnabled(PreferenceKeys.FEED_PREVIEW_SOUND) != sound) prefs.setEnabled(PreferenceKeys.FEED_PREVIEW_SOUND, sound)
+    }
+
+    private fun setMuted(muted: Boolean) {
+        _muted.value = muted
+        player?.let { p ->
+            p.volume = if (muted) 0f else 1f
+            // Sound takes audio focus like any player; a silent preview never does.
+            p.setAudioAttributes(androidx.media3.common.AudioAttributes.DEFAULT, !muted)
+        }
     }
 
     /** Where the preview draws; the card showing it passes its own view. */
@@ -213,7 +266,10 @@ class FeedPreview(
                 setAudioAttributes(androidx.media3.common.AudioAttributes.DEFAULT, false)
                 repeatMode = Player.REPEAT_MODE_OFF
                 addListener(object : Player.Listener {
-                    override fun onRenderedFirstFrame() { _playing.value = requested }
+                    override fun onRenderedFirstFrame() {
+                        _playing.value = requested
+                        AppLog.event(AppLog.Category.PLAYER, "feed_preview_shown", mapOf("ms" to SystemClock.elapsedRealtime() - requestedAt))
+                    }
                     override fun onVideoSizeChanged(size: VideoSize) { this@FeedPreview.videoSize = size; shape() }
                     override fun onPlaybackStateChanged(state: Int) {
                         if (state == Player.STATE_ENDED) _playing.value = null
@@ -228,6 +284,7 @@ class FeedPreview(
     companion object {
         private val DEMAND = PlaybackDemand(360, null, false, setOf("avc", "vp9", "vp09"))
         private const val MAX_PLAY_MS = 60_000L
+        private const val RETRY_MS = 1_500L
 
         /**
          * How much of a [viewWidth] x [viewHeight] view the video covers on each axis so it keeps

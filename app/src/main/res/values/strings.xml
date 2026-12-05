@@ -822,5 +822,7 @@
     <string name="shortcut_subscriptions">Subscriptions</string>
     <string name="shortcut_downloads">Downloads</string>
     <string name="settings_feed_previews">Video previews</string>
-    <string name="settings_feed_previews_summary">The video you stop on in a feed plays without sound</string>
+    <string name="settings_feed_previews_summary">The video you stop on in a feed plays a preview</string>
+    <string name="settings_feed_preview_sound">Preview sound</string>
+    <string name="settings_feed_preview_sound_summary">Previews play with sound, unless music is playing. The speaker button on a preview flips this.</string>
 </resources>

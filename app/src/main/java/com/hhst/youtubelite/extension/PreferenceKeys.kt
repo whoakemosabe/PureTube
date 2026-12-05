@@ -63,6 +63,8 @@ object PreferenceKeys {
     const val MATCH_FRAME_RATE = "match_frame_rate"
     /** SponsorBlock's whole-video labels (sponsored, self-promotion, exclusive access) on thumbnails. */
     const val SPONSOR_LABELS = "sponsor_labels"
+    /** Feed previews play with sound (unless other audio is playing); the card's sound button flips it. */
+    const val FEED_PREVIEW_SOUND = "feed_preview_sound"
     /** Searches aren't added to the search history while this is on. */
     const val SEARCH_HISTORY_PAUSED = "search_history_paused"
 
@@ -129,6 +131,7 @@ object PreferenceKeys {
         MATCH_FRAME_RATE to false,
         SPONSOR_LABELS to true,
         SEARCH_HISTORY_PAUSED to false,
+        FEED_PREVIEW_SOUND to true,
         REMEMBER_LAST_POSITION to true,
         REMEMBER_QUALITY to true,
         ENABLE_BACKGROUND_PLAY to true,

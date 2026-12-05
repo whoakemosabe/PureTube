@@ -64,6 +64,8 @@ fun AdvancedScreen(
                     PreferenceKeys.ENABLE_SHOW_LIKES, preferences, onToggle)
                 SettingsChoice(stringResource(R.string.settings_feed_previews), PreferenceChoices.FEED_PREVIEWS, choices, onChoose,
                     stringResource(R.string.settings_feed_previews_summary))
+                SettingsToggle(stringResource(R.string.settings_feed_preview_sound), stringResource(R.string.settings_feed_preview_sound_summary),
+                    PreferenceKeys.FEED_PREVIEW_SOUND, preferences, onToggle)
 
                 SettingsGroup(stringResource(R.string.player))
                 val qualityNote = stringResource(R.string.settings_default_quality_summary)

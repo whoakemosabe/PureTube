@@ -241,7 +241,9 @@ val appModule = module {
     single { com.hhst.youtubelite.player.sponsor.SponsorLabels(get(), get()) }
     single {
         com.hhst.youtubelite.preview.FeedPreview(androidContext(), get(), get(), get(),
-            mainPlaying = get<PlaybackApi>().snapshot.map { it.videoId != null && !it.ended && (it.isPlaying || it.userWantsPlay) }.distinctUntilChanged())
+            mainPlaying = get<PlaybackApi>().snapshot.map { it.videoId != null && !it.ended && (it.isPlaying || it.userWantsPlay) }.distinctUntilChanged(),
+            demandFor = { id -> get<PlaybackApi>().prefetchDemand(id) },
+            startRuntime = { (androidContext() as? com.hhst.youtubelite.App)?.startMediaRuntime() })
     }
     single { com.hhst.youtubelite.dearrow.DeArrowService(get(), get()) }
     single {
