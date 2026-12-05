@@ -115,6 +115,7 @@ class AboutActivity : ComponentActivity() {
                         // touched: SimpleCache may be in use and the rest is user data.
                         com.hhst.youtubelite.core.YoutubeThumbnail.clearMemory()
                         get<com.hhst.youtubelite.dearrow.DeArrowService>(com.hhst.youtubelite.dearrow.DeArrowService::class.java).clear()
+                        get<com.hhst.youtubelite.player.sponsor.SponsorLabels>(com.hhst.youtubelite.player.sponsor.SponsorLabels::class.java).clear()
                         repositories.avatars.clear()
                         repositories.watch.clearMemory()
                         repositories.snapshots?.clear()

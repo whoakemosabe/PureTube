@@ -236,6 +236,7 @@ val appModule = module {
             startupVideoSupport = PlaybackStartup.videoSupport(androidContext()))
     }
     single { SponsorBlockManager(get(), get()) }
+    single { com.hhst.youtubelite.player.sponsor.SponsorLabels(get(), get()) }
     single { com.hhst.youtubelite.dearrow.DeArrowService(get(), get()) }
     single {
         QueueRepository(get()) {

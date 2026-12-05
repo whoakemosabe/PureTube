@@ -58,10 +58,18 @@ fun VideoArtwork(videoId: String?, original: String, modifier: androidx.compose.
                 rect)
         }
     }
-    com.hhst.youtubelite.ui.design.Artwork(displayed,
-        modifier.then(androidx.compose.ui.Modifier.onGloballyPositioned { coordinates ->
-            bounds = coordinates.boundsInWindow()
-        }), fallback = original)
+    val label = com.hhst.youtubelite.player.sponsor.rememberSponsorLabel(videoId)
+    androidx.compose.foundation.layout.Box(modifier) {
+        com.hhst.youtubelite.ui.design.Artwork(displayed,
+            androidx.compose.ui.Modifier.matchParentSize().onGloballyPositioned { coordinates ->
+                bounds = coordinates.boundsInWindow()
+            }, fallback = original)
+        // SponsorBlock: the whole video is an ad, self promotion or members-only.
+        label?.let {
+            com.hhst.youtubelite.player.sponsor.SponsorLabelBadge(it,
+                androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopStart))
+        }
+    }
 }
 
 fun deArrowThumbnailUrl(videoId: String, thumbTime: Double?): String? {

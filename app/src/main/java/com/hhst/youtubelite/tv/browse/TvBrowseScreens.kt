@@ -713,6 +713,9 @@ internal fun VideoTile(card: TvCard, onClick: () -> Unit, onFocused: () -> Unit 
                             .padding(horizontal = 5.dp, vertical = 1.dp),
                     )
                 }
+                com.hhst.youtubelite.player.sponsor.rememberSponsorLabel(card.videoId)?.let {
+                    com.hhst.youtubelite.player.sponsor.SponsorLabelBadge(it, Modifier.align(Alignment.TopStart), tv = true)
+                }
                 // How far you got on this device wins: YouTube reports it for only some videos.
                 val local = com.hhst.youtubelite.ui.design.LocalWatchProgress.current
                 (card.videoId?.let(local::get) ?: card.progress)?.takeIf { it > 0f }?.let { progress ->
