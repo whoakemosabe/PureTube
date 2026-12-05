@@ -51,6 +51,7 @@ class VideoOnlyHlsTest {
             true,
             emptyMap(),
             emptyList(),
+            null,
         )
         val declared = declareAudioCodecs(playlist) as HlsMultivariantPlaylist
         assertEquals(2, declared.audios.size)

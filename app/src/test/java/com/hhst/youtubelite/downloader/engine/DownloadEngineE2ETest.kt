@@ -53,6 +53,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 class DownloadEngineE2ETest {
+    init { com.hhst.youtubelite.cast.TestBuildFingerprint.ensure() }
+
     private lateinit var server: MockWebServer
     private lateinit var root: File
     private val clients = mutableListOf<OkHttpClient>()

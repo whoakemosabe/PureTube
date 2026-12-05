@@ -5,6 +5,8 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SidxParserTest {
+    init { com.hhst.youtubelite.cast.TestBuildFingerprint.ensure() }
+
 
     @Test
     fun parse_version0_oneMediaReference() {

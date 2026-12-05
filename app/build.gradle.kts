@@ -33,7 +33,8 @@ val runNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
 
 android {
     namespace = "com.hhst.youtubelite"
-    compileSdk = 37
+    // Compose 1.13 and Backdrop 2.0.2 need Android 37.1 APIs or newer to compile against.
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
 
     defaultConfig {
         applicationId = "com.whoakemosabe.puretube"

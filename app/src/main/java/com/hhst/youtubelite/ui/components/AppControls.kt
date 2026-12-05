@@ -36,6 +36,7 @@ import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.TopAppBar
@@ -215,7 +216,11 @@ fun AppSlider(value: Float, onValueChange: (Float) -> Unit, modifier: Modifier =
     val opacity = if (enabled) 1f else .38f
     val haptic = com.hhst.youtubelite.ui.design.rememberHapticAction()
     var changed by remember { mutableStateOf(false) }
-    Slider(value, { changed = true; onValueChange(it) }, modifier, enabled, valueRange = valueRange, steps = steps,
+    // Material3 1.5 keeps a custom thumb and track only on the SliderState form.
+    val state = remember(steps, valueRange) { SliderState(value, steps, valueRange) }
+    if (!state.isDragging && state.value != value) state.value = value
+    Slider(state, onValueChange = { changed = true; state.value = it; onValueChange(it) },
+        modifier = modifier, enabled = enabled,
         onValueChangeFinished = {
             if (changed) haptic()
             changed = false

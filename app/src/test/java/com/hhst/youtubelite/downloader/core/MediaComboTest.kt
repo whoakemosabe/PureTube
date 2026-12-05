@@ -12,6 +12,8 @@ import org.junit.Test
 import java.io.File
 
 class MediaComboTest {
+    init { com.hhst.youtubelite.cast.TestBuildFingerprint.ensure() }
+
 
     @Test
     fun avcAacMp4_roundTripExtractMux() {

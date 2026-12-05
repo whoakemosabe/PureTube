@@ -12,6 +12,8 @@ import org.junit.Test
 import java.io.File
 
 class DownloadFinalizerImplTest {
+    init { com.hhst.youtubelite.cast.TestBuildFingerprint.ensure() }
+
     private val finalizer = DownloadFinalizerImpl()
 
     @Test
