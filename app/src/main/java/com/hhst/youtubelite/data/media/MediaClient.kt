@@ -123,7 +123,9 @@ class MediaClient private constructor(
                 if (session.generation != current.generation)
                     throw MediaException(RequestError(RequestFailure.AUTH, "session_changed"))
                 val transport = object : HttpClient {
-                    override fun execute(request: HttpRequest) = executeRequest(request, session, cancelled, calls)
+                    override fun execute(request: HttpRequest) = executeRequest(request, session, cancelled, calls).let { reply ->
+                        if (request.url.startsWith(YOUTUBEI)) reply.copy(body = TileViewCounts.normalize(reply.body)) else reply
+                    }
                 }
                 val value = try {
                     block(session, transport)
@@ -221,6 +223,7 @@ class MediaClient private constructor(
 
     private companion object {
         const val MAX_RESPONSE_BYTES = 8L * 1024 * 1024
+        const val YOUTUBEI = "https://www.youtube.com/youtubei/"
         const val RETRY_DELAY_MS = 250L
 
         // Network-shaped transport codes; "transport_protocol", "transport_failed"
