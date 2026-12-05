@@ -4,9 +4,12 @@ package com.hhst.youtubelite.preview
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.graphics.Matrix
 import android.view.TextureView
+import android.view.View
 import androidx.media3.common.C
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import com.hhst.youtubelite.diagnostics.AppLog
@@ -20,6 +23,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,10 +43,39 @@ class FeedPreview(
     private val extractor: Extractor,
     private val resolver: MediaSourceResolver,
     private val prefs: ExtensionManager,
+    /** True while the real player plays (a video, the mini player, background audio): previews wait. */
+    private val mainPlaying: Flow<Boolean> = emptyFlow(),
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var player: ExoPlayer? = null
     private var job: Job? = null
+    private var mainBusy = false
+    /** The screen that asked for the current preview; another screen going away must not stop it. */
+    private var owner: Any? = null
+    private var videoSize = VideoSize.UNKNOWN
+
+    /** Cheap answer for feeds on every scroll frame: false when previews are switched off. */
+    @Volatile var enabled: Boolean = readEnabled()
+        private set
+
+    private fun readEnabled() = !prefs.isEnabled(PreferenceKeys.DATA_SAVER) &&
+        prefs.choice(PreferenceChoices.FEED_PREVIEWS) != "off"
+
+    init {
+        prefs.addOnChangedListener { key ->
+            if (key == "*" || key == PreferenceChoices.FEED_PREVIEWS || key == PreferenceKeys.DATA_SAVER) {
+                enabled = readEnabled()
+                if (!enabled) scope.launch { stop() }
+            }
+        }
+        scope.launch {
+            mainPlaying.collect { busy ->
+                mainBusy = busy
+                // One video at a time: the real player takes the decoder and the speakers.
+                if (busy) stop()
+            }
+        }
+    }
     private var requested: String? = null
         set(value) { field = value; _target.value = value }
 
@@ -68,9 +103,10 @@ class FeedPreview(
     }
 
     /** Plays [videoId]'s preview, replacing any other. */
-    fun request(videoId: String) {
-        if (videoId == requested || !allowed()) return
+    fun request(videoId: String, owner: Any? = null) {
+        if (videoId == requested || mainBusy || !allowed()) return
         stop()
+        this.owner = owner
         requested = videoId
         job = scope.launch {
             try {
@@ -86,6 +122,13 @@ class FeedPreview(
                 p.setMediaSource(source.mediaSource)
                 p.prepare()
                 p.playWhenReady = true
+                // A preview is a taste, not the video: after a minute the thumbnail comes back.
+                delay(MAX_PLAY_MS)
+                if (requested == videoId) {
+                    _playing.value = null
+                    p.stop()
+                    p.clearMediaItems()
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
@@ -96,18 +139,26 @@ class FeedPreview(
         }
     }
 
+    /** Stops [owner]'s preview; one started by another screen since then is left alone. */
+    fun stop(owner: Any?) {
+        if (this.owner == null || this.owner === owner) stop()
+    }
+
     /** Stops the preview; the player is kept for the next card. */
     fun stop() {
         job?.cancel()
         job = null
+        owner = null
+        videoSize = VideoSize.UNKNOWN
         requested = null
         _playing.value = null
         player?.stop()
         player?.clearMediaItems()
     }
 
-    /** Leaving the app: give the decoder back. */
-    fun release() {
+    /** [owner]'s screen left the foreground: give the decoder back, unless another screen now plays. */
+    fun release(owner: Any?) {
+        if (this.owner != null && this.owner !== owner) return
         stop()
         player?.release()
         player = null
@@ -124,12 +175,24 @@ class FeedPreview(
     /** The card's view usually arrives before the player exists; the player picks it up when made. */
     fun attach(view: TextureView) {
         this.view = view
+        view.addOnLayoutChangeListener(reshape)
         player?.setVideoTextureView(view)
+        shape()
     }
 
     fun detach(view: TextureView) {
+        view.removeOnLayoutChangeListener(reshape)
         if (this.view === view) this.view = null
         player?.clearVideoTextureView(view)
+    }
+
+    private val reshape = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> shape() }
+
+    /** A TextureView stretches the picture to its own shape; this keeps the video's, centred in the card. */
+    private fun shape() {
+        val target = view ?: return
+        val scale = fitScale(target.width, target.height, videoSize.width, videoSize.height, videoSize.pixelWidthHeightRatio)
+        target.setTransform(Matrix().apply { setScale(scale.first, scale.second, target.width / 2f, target.height / 2f) })
     }
 
     /** Where a tap on the playing card should start the full video, in ms. */
@@ -151,6 +214,7 @@ class FeedPreview(
                 repeatMode = Player.REPEAT_MODE_OFF
                 addListener(object : Player.Listener {
                     override fun onRenderedFirstFrame() { _playing.value = requested }
+                    override fun onVideoSizeChanged(size: VideoSize) { this@FeedPreview.videoSize = size; shape() }
                     override fun onPlaybackStateChanged(state: Int) {
                         if (state == Player.STATE_ENDED) _playing.value = null
                     }
@@ -161,7 +225,19 @@ class FeedPreview(
             }
     }
 
-    private companion object {
-        val DEMAND = PlaybackDemand(360, null, false, setOf("avc", "vp9", "vp09"))
+    companion object {
+        private val DEMAND = PlaybackDemand(360, null, false, setOf("avc", "vp9", "vp09"))
+        private const val MAX_PLAY_MS = 60_000L
+
+        /**
+         * How much of a [viewWidth] x [viewHeight] view the video covers on each axis so it keeps
+         * its shape (letterboxed, never stretched). Unknown sizes leave the view filled.
+         */
+        fun fitScale(viewWidth: Int, viewHeight: Int, videoWidth: Int, videoHeight: Int, pixelRatio: Float = 1f): Pair<Float, Float> {
+            if (viewWidth <= 0 || viewHeight <= 0 || videoWidth <= 0 || videoHeight <= 0) return 1f to 1f
+            val video = videoWidth * (if (pixelRatio > 0f) pixelRatio else 1f) / videoHeight
+            val view = viewWidth.toFloat() / viewHeight
+            return if (video < view) (video / view) to 1f else 1f to (view / video)
+        }
     }
 }

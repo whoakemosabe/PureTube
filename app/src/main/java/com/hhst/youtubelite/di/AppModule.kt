@@ -86,6 +86,8 @@ import com.hhst.youtubelite.player.surface.MiniPlayerStore
 import com.hhst.youtubelite.core.PreferenceStore
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.bind
 import org.koin.core.module.dsl.viewModel
@@ -237,7 +239,10 @@ val appModule = module {
     }
     single { SponsorBlockManager(get(), get()) }
     single { com.hhst.youtubelite.player.sponsor.SponsorLabels(get(), get()) }
-    single { com.hhst.youtubelite.preview.FeedPreview(androidContext(), get(), get(), get()) }
+    single {
+        com.hhst.youtubelite.preview.FeedPreview(androidContext(), get(), get(), get(),
+            mainPlaying = get<PlaybackApi>().snapshot.map { it.videoId != null && !it.ended && (it.isPlaying || it.userWantsPlay) }.distinctUntilChanged())
+    }
     single { com.hhst.youtubelite.dearrow.DeArrowService(get(), get()) }
     single {
         QueueRepository(get()) {

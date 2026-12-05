@@ -6,6 +6,14 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class FrameRateMatchTest {
+    @Test fun theModeHoldsWhileTheNextVideoLoadsAndReturnsWhenPlaybackCloses() {
+        assertEquals(FrameRateMatch.Wanted.Rate(24f), FrameRateMatch.wanted(true, hasVideo = true, prepared = true, fps = 24))
+        assertEquals(FrameRateMatch.Wanted.Keep, FrameRateMatch.wanted(true, hasVideo = true, prepared = false, fps = 0))
+        assertEquals(FrameRateMatch.Wanted.Keep, FrameRateMatch.wanted(true, hasVideo = true, prepared = true, fps = 0))
+        assertEquals(FrameRateMatch.Wanted.Normal, FrameRateMatch.wanted(true, hasVideo = false, prepared = false, fps = 0))
+        assertEquals(FrameRateMatch.Wanted.Normal, FrameRateMatch.wanted(false, hasVideo = true, prepared = true, fps = 24))
+    }
+
     private val m60 = Mode(1, 3840, 2160, 60f)
     private val m50 = Mode(2, 3840, 2160, 50f)
     private val m24 = Mode(3, 3840, 2160, 23.976f)

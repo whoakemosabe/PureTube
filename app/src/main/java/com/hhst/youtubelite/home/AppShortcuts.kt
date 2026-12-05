@@ -16,7 +16,6 @@ object AppShortcuts {
     const val DOWNLOADS = "downloads"
 
     fun publish(context: Context) = runCatching {
-        if (ShortcutManagerCompat.getDynamicShortcuts(context).size == 3) return@runCatching
         val shortcuts = listOf(
             Triple(SEARCH, context.getString(R.string.shortcut_search), R.drawable.ic_shortcut_search),
             Triple(SUBSCRIPTIONS, context.getString(R.string.shortcut_subscriptions), R.drawable.ic_shortcut_subscriptions),
@@ -27,7 +26,9 @@ object AppShortcuts {
                 .setIcon(IconCompat.createWithResource(context, icon))
                 .setRank(rank)
                 .setIntent(Intent(context, HomeActivity::class.java).setAction(ACTION).putExtra(EXTRA_SCREEN, id)
-                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                    // Home is reused, with whatever was open above it closed: a shortcut tapped
+                    // over another screen must not stack a second Home on top.
+                    .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP))
                 .build()
         }
         ShortcutManagerCompat.setDynamicShortcuts(context, shortcuts)

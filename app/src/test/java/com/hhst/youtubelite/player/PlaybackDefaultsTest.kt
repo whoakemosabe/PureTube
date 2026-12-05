@@ -7,8 +7,14 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PlaybackDefaultsTest {
-    @Test fun aRememberedQualityBeatsTheNetworkDefault() {
-        assertEquals("720p", PlaybackDefaults.startQuality("720p", "1080p", "480p", metered = true))
+    @Test fun theNetworkQualityFromSettingsBeatsTheRememberedPick() {
+        assertEquals("480p", PlaybackDefaults.startQuality("1080p", "1080p", "480p", metered = true))
+        assertEquals("1080p", PlaybackDefaults.startQuality("360p", "1080p", "480p", metered = false))
+    }
+
+    @Test fun autoInSettingsKeepsTheRememberedPick() {
+        assertEquals("720p", PlaybackDefaults.startQuality("720p", "", "480p", metered = false))
+        assertEquals("720p", PlaybackDefaults.startQuality("720p", "1080p", "", metered = true))
     }
 
     @Test fun meteredNetworksUseTheMobileQualityAndAutoIsNull() {
@@ -39,9 +45,16 @@ class PlaybackDefaultsTest {
 
     @Test fun audioLanguageOnlyWhenTheVideoHasIt() {
         val formats = listOf(Format(audioOnly = true, audioLocale = "en-US"), Format(audioOnly = true, audioLocale = "es"))
-        assertEquals("es", PlaybackDefaults.startAudio("es", formats))
+        assertEquals("loc:es|", PlaybackDefaults.startAudio("es", formats))
         assertNull(PlaybackDefaults.startAudio("fr", formats))
         assertNull(PlaybackDefaults.startAudio("", formats))
+    }
+
+    @Test fun audioDescriptionIsNeverTheDefaultTrack() {
+        val described = Format(audioOnly = true, audioLocale = "en", audioTrackType = "descriptive", bitrate = 256_000)
+        val dubbed = Format(audioOnly = true, audioLocale = "en", audioTrackType = "dubbed", bitrate = 128_000)
+        assertEquals("loc:en|dubbed", PlaybackDefaults.startAudio("en", listOf(described, dubbed)))
+        assertNull(PlaybackDefaults.startAudio("en", listOf(described)))
     }
 
     @Test fun levellingOnlyTurnsLoudVideosDown() {

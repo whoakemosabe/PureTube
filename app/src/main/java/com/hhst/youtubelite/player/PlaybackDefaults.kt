@@ -15,11 +15,12 @@ object PlaybackDefaults {
     const val DEFAULT_SEEK_STEP_MS = 10_000L
 
     /**
-     * The quality a new video starts in: the one remembered from the last pick when Remember quality
-     * is on, else Settings' quality for this kind of network. Null is Auto.
+     * The quality a new video starts in: Settings' quality for this kind of network when one is
+     * set, else (Auto) the one remembered from the last pick when Remember quality is on.
+     * A quality set for mobile data must hold there even after a higher pick on Wi-Fi. Null is Auto.
      */
     fun startQuality(remembered: String?, wifiChoice: String, mobileChoice: String, metered: Boolean): String? =
-        remembered ?: (if (metered) mobileChoice else wifiChoice).takeIf { it.isNotBlank() }
+        (if (metered) mobileChoice else wifiChoice).takeIf { it.isNotBlank() } ?: remembered
 
     fun startQuality(prefs: ExtensionManager, remembered: String?, metered: Boolean): String? = startQuality(
         remembered, prefs.choice(PreferenceChoices.DEFAULT_QUALITY_WIFI), prefs.choice(PreferenceChoices.DEFAULT_QUALITY_MOBILE), metered)
@@ -48,7 +49,14 @@ object PlaybackDefaults {
      */
     fun startAudio(language: String, formats: List<Format>): String? {
         if (language.isBlank()) return null
-        return language.takeIf { formats.any { it.audioOnly && AudioTrackIdentity.matches(it, language) } }
+        // Audio description shares its language with the dub: never the default, only a pick.
+        val spoken = formats.filter { it.audioOnly && AudioTrackIdentity.matches(it, language) &&
+            !it.audioTrackType.equals("descriptive", ignoreCase = true) }
+        val best = spoken.firstOrNull(AudioTrackIdentity::isOriginal)
+            ?: spoken.firstOrNull { it.audioTrackType.equals("dubbed", ignoreCase = true) }
+            ?: spoken.firstOrNull() ?: return null
+        // The exact track when it has an identity, so a second track in that language can't win.
+        return AudioTrackIdentity.key(best).ifBlank { language }
     }
 
     fun seekStepMs(prefs: ExtensionManager?): Long =

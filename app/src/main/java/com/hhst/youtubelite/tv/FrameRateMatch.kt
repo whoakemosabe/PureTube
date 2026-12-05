@@ -31,6 +31,25 @@ internal object FrameRateMatch {
         return whole >= 1 && abs(ratio - whole) < 0.01f
     }
 
+    sealed interface Wanted {
+        /** Leave the screen as it is. */
+        data object Keep : Wanted
+        /** Hand the screen back to its usual mode. */
+        data object Normal : Wanted
+        data class Rate(val fps: Float) : Wanted
+    }
+
+    /**
+     * What the screen should do for the player's state. While the next video (or a rebuilt source)
+     * loads, the mode stays: dropping to normal and switching again would blank the screen twice
+     * between two videos of the same frame rate. Normal comes back when playback is closed.
+     */
+    fun wanted(enabled: Boolean, hasVideo: Boolean, prepared: Boolean, fps: Int): Wanted = when {
+        !enabled || !hasVideo -> Wanted.Normal
+        prepared && fps > 0 -> Wanted.Rate(fps.toFloat())
+        else -> Wanted.Keep
+    }
+
     private var applied: Float? = null
 
     /** Applies the mode for [fps]; null [fps] hands the screen back to its usual mode. */

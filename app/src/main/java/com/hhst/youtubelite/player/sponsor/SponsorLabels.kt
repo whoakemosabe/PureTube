@@ -21,7 +21,10 @@ import com.hhst.youtubelite.extension.PreferenceKeys
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -65,7 +68,8 @@ class SponsorLabels(
 
     /** The label category ("sponsor", "selfpromo", "exclusive_access") or null. Never throws. */
     suspend fun label(videoId: String): String? {
-        if (videoId.isBlank() || !enabledFlow.value) return null
+        // Data saver: a label is a nicety, and each one is a request.
+        if (videoId.isBlank() || !enabledFlow.value || prefs.isEnabled(PreferenceKeys.DATA_SAVER)) return null
         val prefix = prefix(videoId)
         val now = System.currentTimeMillis()
         buckets[prefix]?.takeIf { now - it.at < it.ttlMs }?.let { return it.labels[videoId] }
@@ -76,7 +80,14 @@ class SponsorLabels(
             }
         }
         pending.start()
-        return runCatching { pending.await() }.getOrNull()?.labels?.get(videoId)?.takeIf { enabledFlow.value }
+        val bucket = try {
+            pending.await()
+        } catch (cancelled: CancellationException) {
+            // The card left the screen (or the shared fetch was cancelled): no label, and the caller stops too.
+            currentCoroutineContext().ensureActive()
+            null
+        }
+        return bucket?.labels?.get(videoId)?.takeIf { enabledFlow.value }
     }
 
     private fun fetch(prefix: String): Bucket {

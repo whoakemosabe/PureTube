@@ -1,5 +1,6 @@
 package com.hhst.youtubelite.preview
 
+import android.os.SystemClock
 import android.view.TextureView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -46,7 +47,8 @@ class PreviewSlots internal constructor(val preview: FeedPreview, private val sc
     var focusDriven = false
 
     fun report(videoId: String, rect: Rect) {
-        if (focusDriven) return
+        // Switched off: no bookkeeping while the feed scrolls.
+        if (focusDriven || !preview.enabled) return
         val before = bounds.put(videoId, rect)
         if (before != rect) restart()
     }
@@ -56,7 +58,7 @@ class PreviewSlots internal constructor(val preview: FeedPreview, private val sc
         // Only the card that plays stops it: on a TV, rows drop tiles that scroll off while
         // the focused one keeps playing.
         if (preview.target.value == videoId) preview.stop()
-        else if (!focusDriven) restart()
+        else if (!focusDriven && preview.enabled) restart()
     }
 
     /** A TV tile took focus: play it after a short pause, like the Google TV home screen. */
@@ -66,7 +68,7 @@ class PreviewSlots internal constructor(val preview: FeedPreview, private val sc
         if (videoId == null) { preview.stop(); return }
         settle = scope.launch {
             delay(FOCUS_MS)
-            preview.request(videoId)
+            preview.request(videoId, this@PreviewSlots)
         }
     }
 
@@ -77,14 +79,27 @@ class PreviewSlots internal constructor(val preview: FeedPreview, private val sc
         if (videoId != null && focused == videoId) focus(null)
     }
 
+    private var movedAt = 0L
+
     private fun restart() {
-        settle?.cancel()
+        movedAt = SystemClock.uptimeMillis()
         // Moving: whatever plays now scrolls away or under the finger, so it stops.
         if (preview.playing.value != null && bounds[preview.playing.value]?.let(::fits) != true) preview.stop()
+        // One waiter for the whole scroll: each move only pushes its deadline back.
+        if (settle?.isActive == true) return
         settle = scope.launch {
-            delay(REST_MS)
-            pick()?.let(preview::request) ?: preview.stop()
+            while (true) {
+                val wait = movedAt + REST_MS - SystemClock.uptimeMillis()
+                if (wait <= 0) break
+                delay(wait)
+            }
+            pick()?.let { preview.request(it, this@PreviewSlots) } ?: preview.stop(this@PreviewSlots)
         }
+    }
+
+    /** Back on this screen: the card already resting in place plays without a scroll. */
+    fun resume() {
+        if (focusDriven) focused?.let(::focus) else if (preview.enabled && bounds.isNotEmpty()) restart()
     }
 
     private fun fits(rect: Rect): Boolean {
@@ -100,8 +115,10 @@ class PreviewSlots internal constructor(val preview: FeedPreview, private val sc
 
     fun pause() {
         settle?.cancel()
-        preview.stop()
+        preview.stop(this)
     }
+
+    fun release() = preview.release(this)
 
     private companion object {
         const val REST_MS = 700L
@@ -123,8 +140,9 @@ fun FeedPreviewHost(focusDriven: Boolean = false, content: @Composable () -> Uni
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
+                Lifecycle.Event.ON_RESUME -> slots.resume()
                 Lifecycle.Event.ON_PAUSE -> slots.pause()
-                Lifecycle.Event.ON_STOP -> preview.release()
+                Lifecycle.Event.ON_STOP -> slots.release()
                 else -> Unit
             }
         }
@@ -146,12 +164,13 @@ fun BoxScope.PreviewLayer(videoId: String?, slots: PreviewSlots?, showSound: Boo
     DisposableEffect(videoId) { onDispose { slots.remove(videoId) } }
     if (target != videoId) return
     val muted by slots.preview.muted.collectAsState()
-    // The view is there while the preview loads, hidden, so the player has a surface to draw
-    // its first frame on; the thumbnail shows until then.
+    // The view is there while the preview loads so the player has a surface to draw its first
+    // frame on. It stays a hair above invisible: a fully transparent layer may never be drawn,
+    // and a TextureView that is never drawn never gets its surface.
     AndroidView(
         factory = { context -> TextureView(context).also(slots.preview::attach) },
         onRelease = slots.preview::detach,
-        modifier = Modifier.matchParentSize().graphicsLayer { alpha = if (playing == videoId) 1f else 0f },
+        modifier = Modifier.matchParentSize().graphicsLayer { alpha = if (playing == videoId) 1f else 0.01f },
     )
     if (showSound && playing == videoId) {
         Box(

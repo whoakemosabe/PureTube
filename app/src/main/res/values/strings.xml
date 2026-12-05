@@ -798,13 +798,13 @@
     <string name="tv_account_sign_out">Sign the TV out</string>
     <string name="settings_default_quality_wifi">Quality on Wi-Fi</string>
     <string name="settings_default_quality_mobile">Quality on mobile data</string>
-    <string name="settings_default_quality_summary">The quality videos start in. Auto picks what your connection keeps up with.</string>
+    <string name="settings_default_quality_summary">The quality videos start in. Auto uses your last pick, or what your connection keeps up with.</string>
     <string name="settings_seek_step">Skip step</string>
     <string name="settings_seek_step_summary">How far a double tap jumps</string>
     <string name="settings_skip_silence">Skip silence</string>
     <string name="settings_skip_silence_summary">Speed through quiet parts, handy for talks and podcasts</string>
     <string name="settings_volume_levelling">Volume levelling</string>
-    <string name="settings_volume_levelling_summary">Play loud and quiet videos at about the same volume</string>
+    <string name="settings_volume_levelling_summary">Turn loud videos down so none blasts after a quiet one</string>
     <string name="settings_group_captions_audio">Captions and audio</string>
     <string name="settings_captions_on">Captions on by default</string>
     <string name="settings_captions_on_summary">Turn captions on when a video starts, if it has them</string>

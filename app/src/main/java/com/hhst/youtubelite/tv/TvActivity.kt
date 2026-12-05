@@ -94,9 +94,13 @@ class TvActivity : ComponentActivity() {
             receiver.snapshot.collect { snapshot ->
                 if (snapshot.isPlaying) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                val fps = snapshot.videoFormat?.fps?.takeIf { it > 0 && snapshot.videoId != null && snapshot.prepared }
-                FrameRateMatch.apply(this@TvActivity, fps?.toFloat()?.takeIf {
-                    prefs.isEnabled(com.hhst.youtubelite.extension.PreferenceKeys.MATCH_FRAME_RATE) })
+                when (val rate = FrameRateMatch.wanted(
+                    prefs.isEnabled(com.hhst.youtubelite.extension.PreferenceKeys.MATCH_FRAME_RATE),
+                    snapshot.videoId != null, snapshot.prepared, snapshot.videoFormat?.fps ?: 0)) {
+                    FrameRateMatch.Wanted.Keep -> Unit
+                    FrameRateMatch.Wanted.Normal -> FrameRateMatch.apply(this@TvActivity, null)
+                    is FrameRateMatch.Wanted.Rate -> FrameRateMatch.apply(this@TvActivity, rate.fps)
+                }
             }
         }
         lifecycleScope.launch {
