@@ -99,7 +99,9 @@ val appModule = module {
     single {
         val postSessions = com.hhst.youtubelite.watch.chat.ChatWebSessionStore(
             com.hhst.youtubelite.data.media.PreferencesAuthStore(androidContext()))
-        com.hhst.youtubelite.data.media.ContentRepositories(get(), get(), get(), get(), postSessions::context)
+        val prefs = get<com.hhst.youtubelite.extension.ExtensionManager>()
+        com.hhst.youtubelite.data.media.ContentRepositories(get(), get(), get(), get(), postSessions::context,
+            searchHistoryPaused = { prefs.isEnabled(com.hhst.youtubelite.extension.PreferenceKeys.SEARCH_HISTORY_PAUSED) })
     }
     single {
         com.hhst.youtubelite.data.media.PlaybackWatchReporting(get(), { get<com.hhst.youtubelite.data.media.ContentRepositories>().localLibrary },

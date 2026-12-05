@@ -53,6 +53,19 @@ object PreferenceKeys {
 
     const val ENABLE_SHOW_LIKES = "enable_show_likes"
 
+    /** Turn captions on when a video starts, in [CAPTION_LANGUAGE] when it has them. */
+    const val CAPTIONS_ON = "captions_on"
+    /** Speeds through silent parts of a video. */
+    const val SKIP_SILENCE = "skip_silence"
+    /** Plays every video at about the same loudness, from YouTube's own loudness figure. */
+    const val VOLUME_LEVELLING = "volume_levelling"
+    /** TV: switch the screen's refresh rate to suit the video's frame rate. */
+    const val MATCH_FRAME_RATE = "match_frame_rate"
+    /** SponsorBlock's whole-video labels (sponsored, self-promotion, exclusive access) on thumbnails. */
+    const val SPONSOR_LABELS = "sponsor_labels"
+    /** Searches aren't added to the search history while this is on. */
+    const val SEARCH_HISTORY_PAUSED = "search_history_paused"
+
     /** Legacy master switch; only used to seed [GESTURE_KEYS]. */
     const val ENABLE_PLAYER_GESTURES = "enable_player_gestures"
 
@@ -110,6 +123,12 @@ object PreferenceKeys {
         SPONSOR_COUNTDOWN to true,
         DEARROW_TITLES to false,
         DEARROW_THUMBNAILS to false,
+        CAPTIONS_ON to false,
+        SKIP_SILENCE to false,
+        VOLUME_LEVELLING to true,
+        MATCH_FRAME_RATE to false,
+        SPONSOR_LABELS to true,
+        SEARCH_HISTORY_PAUSED to false,
         REMEMBER_LAST_POSITION to true,
         REMEMBER_QUALITY to true,
         ENABLE_BACKGROUND_PLAY to true,

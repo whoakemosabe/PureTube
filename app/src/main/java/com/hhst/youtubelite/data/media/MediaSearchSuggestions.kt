@@ -75,4 +75,9 @@ class MediaSearchSuggestions(private val client: MediaClient, kv: PreferenceStor
     fun remove(entry: String) {
         history.remove(entry, identity())
     }
+
+    /** Settings > Clear search history: the signed-in account's list (or the signed-out one). */
+    fun clear() {
+        history.clear(identity())
+    }
 }

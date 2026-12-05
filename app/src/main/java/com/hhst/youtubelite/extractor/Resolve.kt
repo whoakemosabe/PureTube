@@ -116,6 +116,7 @@ private fun PlayerFormat.toFormat(plan: MediaRequestPlan, muxed: Boolean): Forma
         audioTrackName = track?.name,
         audioTrackType = trackType,
         audioTrackOriginal = trackType == "original",
+        loudnessDb = loudnessDb?.toFloat(),
         formatKey = listOfNotNull(itag?.toString(), track?.id, codecs.firstOrNull()).joinToString("|"),
         resourceIdentity = resourceIdentity(url, itag, contentLength),
         expiresAtMillis = if (plan.expiresAtMillis == Long.MAX_VALUE) null else plan.expiresAtMillis,

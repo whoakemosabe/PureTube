@@ -1290,7 +1290,7 @@ private fun StoryboardFrameImage(frame: com.hhst.youtubelite.extractor.Storyboar
 }
 
 /**
- * 10 s a press. Held down, the steps grow the longer the key is held, and on a long video they
+ * Settings' skip step a press (10 s unless changed). Held down, the steps grow the longer the key is held, and on a long video they
  * grow with its length too (a share of it), so a three-hour video crosses as quickly as a short one.
  */
 internal fun seekStep(repeatCount: Int, durationMs: Long = 0L): Long {
@@ -1298,7 +1298,7 @@ internal fun seekStep(repeatCount: Int, durationMs: Long = 0L): Long {
         repeatCount >= 35 -> 120_000L to 50
         repeatCount >= 20 -> 60_000L to 100
         repeatCount >= 8 -> 30_000L to 200
-        else -> return SEEK_STEP_MS
+        else -> return com.hhst.youtubelite.player.PlaybackDefaults.seekStepMs()
     }
     return maxOf(floor, if (durationMs > 0) durationMs / share else 0L)
 }
@@ -1405,7 +1405,6 @@ private const val GO_TO_CHANNEL = "channel"
 private const val SUBSCRIBE = "subscribe"
 private const val FOCUS_TRIES = 60
 private const val CONTROLS_HIDE_MS = 5_000L
-private const val SEEK_STEP_MS = 10_000L
 private const val HIDDEN_SEEK_SETTLE_MS = 350L
 private const val UP_NEXT_SECONDS = 8
 private const val QUEUE_PREFETCH = 3

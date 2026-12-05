@@ -8,7 +8,9 @@ class ContentRepositories(val client: MediaClient,
     val snapshots: com.hhst.youtubelite.core.ContentSnapshots? = null,
     private val sharedWatchReads: SharedWatchReads? = null,
     private val postWebContext: (com.liskovsoft.youtubeapi.videoinfo.V2.RequestContext) -> com.liskovsoft.youtubeapi.videoinfo.V2.RequestContext? =
-        { it.takeIf { it.webSession?.signedIn == true } }) {
+        { it.takeIf { it.webSession?.signedIn == true } },
+    /** Settings > Pause search history; searches still run, they just aren't remembered. */
+    private val searchHistoryPaused: () -> Boolean = { false }) {
     private val authKv = object : AuthStore {
         private val storage = kv ?: error("device_library_store_missing")
         override fun read(key: String) = storage.readString(key)
@@ -34,7 +36,7 @@ class ContentRepositories(val client: MediaClient,
     val explore by lazy { MediaExploreRepository(client) }
     val avatars by lazy { MediaAvatarDirectory(client, disk = kv?.let { com.hhst.youtubelite.core.PreferenceJsonCache(it) }) }
     val suggestions by lazy { MediaSearchSuggestions(client, kv ?: error("search_history_store_missing"),
-        privateBrowsing = MediaSession::privateBrowsing) }
+        privateBrowsing = { MediaSession.privateBrowsing() || searchHistoryPaused() }) }
     val shortsEntry by lazy { com.hhst.youtubelite.shorts.data.ShortsEntryPreparation(
         load = { MediaShortsRepository(client).shorts() },
         identity = { MediaSession.snapshot().generation }, enabled = { !MediaSession.privateBrowsing() }) }

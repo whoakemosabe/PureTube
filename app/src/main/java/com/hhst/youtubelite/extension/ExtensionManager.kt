@@ -8,7 +8,7 @@ class ExtensionManager(private val store: PrefStore) {
 
     init {
         seedDefaults()
-        AppLog.registerSnapshot("controlled_settings") { allPreferences() + mapOf("haptic_strength" to hapticStrength()) }
+        AppLog.registerSnapshot("controlled_settings") { allPreferences() + allChoices() + mapOf("haptic_strength" to hapticStrength()) }
     }
 
     private val listeners = mutableListOf<(String) -> Unit>()
@@ -61,6 +61,10 @@ class ExtensionManager(private val store: PrefStore) {
                 changedKeys += key
             }
             store.putBool(pref, value)
+        }
+        PreferenceChoices.ALL.forEach { setting ->
+            if (choice(setting.key) != setting.default) changedKeys += setting.key
+            store.putString(prefKey(setting.key), setting.default)
         }
         if (changedKeys.isNotEmpty()) {
             AppLog.event(AppLog.Category.EXTENSION, "preferences_reset", mapOf("changed_keys" to changedKeys, "changed_count" to changedKeys.size))
@@ -159,6 +163,35 @@ class ExtensionManager(private val store: PrefStore) {
             mapOf("key" to PreferenceKeys.APP_LANGUAGE, "before" to previous, "after" to tag))
         bumpVersion()
         notifyChanged(PreferenceKeys.APP_LANGUAGE)
+    }
+
+    /** A [PreferenceChoices] value; an unknown or missing one reads as the setting's default. */
+    fun choice(key: String): String {
+        val setting = PreferenceChoices.setting(key) ?: return ""
+        val stored = store.getString(prefKey(key), setting.default)
+        return if (PreferenceChoices.isAllowed(key, stored)) stored else setting.default
+    }
+
+    fun setChoice(key: String, value: String) {
+        if (!PreferenceChoices.isAllowed(key, value)) return
+        val previous = choice(key)
+        if (previous == value) return
+        store.putString(prefKey(key), value)
+        AppLog.event(AppLog.Category.EXTENSION, "preference_changed", mapOf("key" to key, "before" to previous, "after" to value))
+        bumpVersion()
+        notifyChanged(key)
+    }
+
+    fun allChoices(): Map<String, String> = PreferenceChoices.ALL.associate { it.key to choice(it.key) }
+
+    /** Backup import: unknown keys and values outside a setting's list are left alone. */
+    fun importChoices(values: Map<String, String>) {
+        val changed = values.filter { (key, value) -> PreferenceChoices.isAllowed(key, value) && choice(key) != value }
+        if (changed.isEmpty()) return
+        changed.forEach { (key, value) -> store.putString(prefKey(key), value) }
+        AppLog.event(AppLog.Category.EXTENSION, "preferences_imported", mapOf("changed_keys" to changed.keys.toList(), "changed_count" to changed.size))
+        bumpVersion()
+        notifyChanged("*")
     }
 
     fun version(): Long = store.getLong(KEY_VERSION, 0L)

@@ -22,6 +22,8 @@ data class SettingsBackupData(
     val schema: String? = null,
     val version: Int = 1,
     val preferences: Map<String, Boolean>? = null,
+    /** Settings with a list of values ([PreferenceChoices]); absent in backups from before 1.1. */
+    val choices: Map<String, String>? = null,
     val hapticStrength: Int? = null,
     val download: DownloadBackupData? = null,
 )
@@ -41,6 +43,7 @@ object SettingsBackup {
             schema = SCHEMA,
             version = VERSION,
             preferences = manager.allPreferences(),
+            choices = manager.allChoices(),
             hapticStrength = manager.hapticStrength(),
             download = DownloadBackupData(
                 wifiOnly = downloadPrefs.wifiOnly(),
@@ -60,6 +63,11 @@ object SettingsBackup {
             require(preferences is JsonObject)
             require(preferences.size <= PreferenceKeys.DEFAULTS.size + 32)
             require(preferences.values.all { it.strictBoolean() != null })
+        }
+        root["choices"]?.takeUnless { it is JsonNull }?.let { choices ->
+            require(choices is JsonObject)
+            require(choices.size <= PreferenceChoices.ALL.size + 32)
+            require(choices.values.all { it.strictString()?.length in 0..32 })
         }
         root["hapticStrength"]?.takeUnless { it is JsonNull }?.let { require(it.integerIn(0..100)) }
         root["download"]?.takeUnless { it is JsonNull }?.let { download ->
@@ -98,6 +106,7 @@ object SettingsBackup {
             }
             if (data.preferences != null || data.hapticStrength != null)
                 manager.importPreferences(data.preferences.orEmpty(), data.hapticStrength)
+            data.choices?.let { manager.importChoices(it) }
             data.download?.let { download ->
                 download.wifiOnly?.let { downloadPrefs.setWifiOnly(it) }
                 download.maxConnections?.let { downloadPrefs.setMaxConnections(it) }

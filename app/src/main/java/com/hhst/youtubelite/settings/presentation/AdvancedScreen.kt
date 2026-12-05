@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.hhst.youtubelite.R
 import com.hhst.youtubelite.extension.ExtensionManager
+import com.hhst.youtubelite.extension.PreferenceChoices
 import com.hhst.youtubelite.extension.PreferenceKeys
 import com.hhst.youtubelite.ui.components.AppSlider
 import com.hhst.youtubelite.ui.design.AppIconButton
@@ -46,6 +47,9 @@ fun AdvancedScreen(
     haptics: HapticsSettings,
     modifier: Modifier = Modifier,
     onGestureChange: (Map<String, Boolean>) -> Unit = { values -> values.forEach { (key, value) -> onToggle(key, value) } },
+    choices: Map<String, String> = emptyMap(),
+    onChoose: (String, String) -> Unit = { _, _ -> },
+    onClearSearchHistory: () -> Unit = {},
 ) {
     Column(modifier.fillMaxSize().background(DesignTokens.Background).testTag("advanced-screen")) {
         AdvancedTopBar(stringResource(R.string.settings_advanced), onBack)
@@ -60,8 +64,19 @@ fun AdvancedScreen(
                     PreferenceKeys.ENABLE_SHOW_LIKES, preferences, onToggle)
 
                 SettingsGroup(stringResource(R.string.player))
+                val qualityNote = stringResource(R.string.settings_default_quality_summary)
+                SettingsChoice(stringResource(R.string.settings_default_quality_wifi), PreferenceChoices.DEFAULT_QUALITY_WIFI,
+                    choices, onChoose, qualityNote)
+                SettingsChoice(stringResource(R.string.settings_default_quality_mobile), PreferenceChoices.DEFAULT_QUALITY_MOBILE,
+                    choices, onChoose, qualityNote)
                 SettingsToggle(stringResource(R.string.remember_quality), "",
                     PreferenceKeys.REMEMBER_QUALITY, preferences, onToggle)
+                SettingsChoice(stringResource(R.string.settings_seek_step), PreferenceChoices.SEEK_STEP, choices, onChoose,
+                    stringResource(R.string.settings_seek_step_summary))
+                SettingsToggle(stringResource(R.string.settings_skip_silence), stringResource(R.string.settings_skip_silence_summary),
+                    PreferenceKeys.SKIP_SILENCE, preferences, onToggle)
+                SettingsToggle(stringResource(R.string.settings_volume_levelling), stringResource(R.string.settings_volume_levelling_summary),
+                    PreferenceKeys.VOLUME_LEVELLING, preferences, onToggle)
                 SettingsToggle(stringResource(R.string.remember_playback_speed), "",
                     PreferenceKeys.REMEMBER_PLAYBACK_SPEED, preferences, onToggle)
                 SettingsToggle(stringResource(R.string.autoplay), "",
@@ -75,11 +90,26 @@ fun AdvancedScreen(
                 SettingsToggle(stringResource(R.string.settings_low_power_audio), stringResource(R.string.settings_low_power_audio_summary),
                     PreferenceKeys.LOW_POWER_AUDIO, preferences, onToggle)
 
+                SettingsGroup(stringResource(R.string.settings_group_captions_audio))
+                SettingsToggle(stringResource(R.string.settings_captions_on), stringResource(R.string.settings_captions_on_summary),
+                    PreferenceKeys.CAPTIONS_ON, preferences, onToggle)
+                SettingsChoice(stringResource(R.string.settings_caption_language), PreferenceChoices.CAPTION_LANGUAGE, choices, onChoose)
+                SettingsChoice(stringResource(R.string.settings_audio_language), PreferenceChoices.AUDIO_LANGUAGE, choices, onChoose,
+                    stringResource(R.string.settings_audio_language_summary))
+
+                SettingsGroup(stringResource(R.string.settings_group_search))
+                SettingsToggle(stringResource(R.string.settings_search_history_paused), stringResource(R.string.settings_search_history_paused_summary),
+                    PreferenceKeys.SEARCH_HISTORY_PAUSED, preferences, onToggle)
+                SettingsRow(stringResource(R.string.settings_clear_search_history), tag = "advanced-row-clear-search",
+                    onClick = onClearSearchHistory)
+
                 SettingsGroup(stringResource(R.string.gesture))
                 GestureSettings(preferences, onGestureChange)
 
                 SettingsGroup(stringResource(R.string.sponsorblock))
                 SponsorBlockToggles(preferences, onToggle)
+                SettingsToggle(stringResource(R.string.settings_sponsor_labels), stringResource(R.string.settings_sponsor_labels_summary),
+                    PreferenceKeys.SPONSOR_LABELS, preferences, onToggle)
 
                 SettingsGroup(stringResource(R.string.dearrow))
                 SettingsToggle(stringResource(R.string.dearrow_replace_titles), stringResource(R.string.dearrow_titles_summary),
@@ -94,6 +124,23 @@ fun AdvancedScreen(
             }
         }
     }
+}
+
+/** A setting with a list of values: the current one under the title, a radio list on tap. */
+@Composable
+private fun SettingsChoice(title: String, key: String, choices: Map<String, String>, onChoose: (String, String) -> Unit,
+    note: String? = null) {
+    val setting = PreferenceChoices.setting(key) ?: return
+    val current = choices[key] ?: setting.default
+    var open by rememberSaveable(key) { mutableStateOf(false) }
+    SettingsRow(title, summary = note, value = setting.label(current), tag = "settings-choice-$key", onClick = { open = true })
+    if (open) RadioDialog(
+        title = title,
+        options = setting.options.map { it.label to (it.value == current) },
+        tag = "settings-choice-dialog-$key",
+        onSelect = { index -> onChoose(key, setting.options[index].value); open = false },
+        onDismiss = { open = false },
+    )
 }
 
 @Composable

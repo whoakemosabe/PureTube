@@ -104,7 +104,8 @@ private fun Json.Obj.formats(name: String): List<PlayerFormat> {
             format.long("approxDurationMs"),
             format.integer("audioSampleRate"),
             format.obj("audioChannels")?.arr("channels")?.firstOrNull()?.let { (it as? Json.Obj)?.integer("channelCount") ?: (it as? Json.Num)?.text?.toIntOrNull() },
-            format.text("qualityLabel")?.takeIf { it.isNotEmpty() }
+            format.text("qualityLabel")?.takeIf { it.isNotEmpty() },
+            format.scalar("loudnessDb")?.toDoubleOrNull()?.takeIf { it.isFinite() }
         ))
     }
     return formats

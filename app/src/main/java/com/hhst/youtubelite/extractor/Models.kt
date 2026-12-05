@@ -44,6 +44,8 @@ data class Format(
     /** `original`, `dubbed`, `descriptive`, or `secondary`. */
     val audioTrackType: String? = null,
     val audioTrackOriginal: Boolean = false,
+    /** YouTube's loudness of this audio against its reference level, in dB; null when not sent. */
+    val loudnessDb: Float? = null,
     /** Stable identity of the format, audio track and codec. */
     @SerialName("formatKey2")
     val formatKey: String? = null,

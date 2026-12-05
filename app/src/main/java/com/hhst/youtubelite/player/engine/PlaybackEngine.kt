@@ -69,6 +69,7 @@ import com.hhst.youtubelite.player.datasource.CastAudioSelection
 import com.hhst.youtubelite.player.datasource.CodecCapabilities
 import com.hhst.youtubelite.player.datasource.MediaSourceResolver
 import com.hhst.youtubelite.player.datasource.StreamSelection
+import com.hhst.youtubelite.player.PlaybackDefaults
 import com.hhst.youtubelite.player.datasource.SubtitleSelection
 import com.hhst.youtubelite.player.sponsor.SponsorBlockManager
 import com.hhst.youtubelite.player.sponsor.SponsorSkipController
@@ -492,6 +493,8 @@ class PlaybackEngine(
         storedShortsLoopMode()?.let { prefs.setEnabled(PreferenceKeys.SHORTS_AUTO_ADVANCE, ShortsAdvance.switchFor(it)) }
         prefs.addOnChangedListener { key ->
             if (key == PreferenceKeys.SHORTS_AUTO_ADVANCE || key == "*") handler.post { applyShortsAdvanceSwitch() }
+            if (key == PreferenceKeys.SKIP_SILENCE || key == "*") handler.post { applySkipSilence() }
+            if (key == PreferenceKeys.VOLUME_LEVELLING || key == "*") handler.post { applyVolumeLevelling() }
             if (key == PreferenceKeys.LOW_POWER_AUDIO || key == "*") handler.post {
                 trackSelector.parameters = trackSelector.parameters.buildUpon()
                     .setAudioOffloadPreferences(PlayerPowerSaving.audioOffload(
@@ -499,6 +502,7 @@ class PlaybackEngine(
                     .build()
             }
         }
+        applySkipSilence()
         val telemetry = PlaybackTelemetry()
         player.addAnalyticsListener(telemetry)
         player.addAnalyticsListener(object : AnalyticsListener {
@@ -748,6 +752,8 @@ class PlaybackEngine(
     }
 
     private var audioPreference: String? = null
+    /** The video the viewer last picked captions on (or off) for; their pick beats the default there. */
+    private var captionChosenFor: String? = null
 
     /** Chapters belong to one attached source, independently of source submission. */
     private fun nextPlaybackGeneration(): Long {
@@ -786,7 +792,8 @@ class PlaybackEngine(
         } else null
         if (videoId != _snapshot.value.videoId) {
             audioPreference = null
-            pinnedQuality = rememberedQuality()
+            captionChosenFor = null
+            pinnedQuality = startQuality()
         }
         handler.removeCallbacks(diagnosticTicker); handler.post(diagnosticTicker)
         val speed = rememberedSpeed()
@@ -886,7 +893,7 @@ class PlaybackEngine(
             // Restore persisted captions only when the key still maps to a
             // parseable track, or the badge would lie.
             val subKey = SubtitleSelection.migrate(
-                rememberedSubtitleKey(),
+                startSubtitleKey(stream.subtitles),
                 stream.subtitles,
             )
             if (subKey != null && resolver.hasSubtitleTrack(stream.subtitles, subKey)) {
@@ -1410,7 +1417,8 @@ class PlaybackEngine(
         val choices = AudioTrackIdentity.renditionChoices(entries)
         if (choices.isEmpty()) return
         val key = _snapshot.value.audioTrackKey
-        val renditionKey = AudioTrackIdentity.renditionFor(entries, currentStream?.formats.orEmpty(), audioPreference)
+        val renditionKey = AudioTrackIdentity.renditionFor(entries, currentStream?.formats.orEmpty(),
+            audioPreference ?: startAudio(currentStream?.formats.orEmpty()))
         if (audioPreference == null) audioPreference = renditionKey
         if (choices != _snapshot.value.audioTracks || renditionKey != key) {
             _snapshot.value = _snapshot.value.copy(
@@ -1425,6 +1433,7 @@ class PlaybackEngine(
 
     private fun rememberAudio(format: Format?) {
         lastAudioFormat = format
+        applyVolumeLevelling(format)
         if (audioPreference == null) audioPreference = format?.let(AudioTrackIdentity::key)?.takeIf { it.isNotBlank() }
     }
 
@@ -1605,6 +1614,7 @@ class PlaybackEngine(
      * remembered key so turning captions back on restores the same track.
      */
     override fun setSubtitle(trackKey: String?): Boolean {
+        captionChosenFor = _snapshot.value.videoId
         (castPlayer as? RemoteTrackControl)?.let { remote ->
             remote.setRemoteCaptions(trackKey)
             _snapshot.value = _snapshot.value.copy(subtitleKey = trackKey, subtitleEnabled = trackKey != null)
@@ -1967,8 +1977,8 @@ class PlaybackEngine(
             Unit
         })
         return resolver.resolve(stream, metadata, preferredQuality = pinnedQuality,
-            audioTrackKey = audioPreference, forceMuxed = muxedFallbackActive,
-            subtitleKey = rememberedSubtitleKey(), diagnosticContext = context, onSlowInitialRead = slow)
+            audioTrackKey = audioPreference ?: startAudio(stream.formats), forceMuxed = muxedFallbackActive,
+            subtitleKey = startSubtitleKey(stream.subtitles), diagnosticContext = context, onSlowInitialRead = slow)
     }
 
     private fun handleEnded() {
@@ -2344,7 +2354,7 @@ class PlaybackEngine(
         } else null
 
     private fun playbackDemand(videoId: String? = _snapshot.value.videoId) = PlaybackDemand(
-        (if (videoId == _snapshot.value.videoId) pinnedQuality else rememberedQuality())
+        (if (videoId == _snapshot.value.videoId) pinnedQuality else startQuality())
             ?.let(StreamSelection::parseHeight) ?: 0,
         audioPreference?.takeIf { videoId == _snapshot.value.videoId && it.startsWith("id:") }?.removePrefix("id:"), false,
         setOf("avc", "vp9", "vp09", "hvc", "hev") +
@@ -2359,6 +2369,33 @@ class PlaybackEngine(
     }
 
     override fun prefetchDemand(videoId: String): PlaybackDemand = playbackDemand(videoId)
+
+    /** Captions for a video: the viewer's own pick for it, else Settings' default (see [PlaybackDefaults]). */
+    private fun startSubtitleKey(subtitles: List<com.hhst.youtubelite.extractor.Subtitle>): String? {
+        if (captionChosenFor != null && captionChosenFor == _snapshot.value.videoId) return _snapshot.value.subtitleKey
+        return PlaybackDefaults.startCaption(rememberedSubtitleKey(), prefs.isEnabled(PreferenceKeys.CAPTIONS_ON),
+            PlaybackDefaults.captionLanguage(prefs), subtitles)
+    }
+
+    private fun startAudio(formats: List<Format>): String? =
+        PlaybackDefaults.startAudio(prefs.choice(com.hhst.youtubelite.extension.PreferenceChoices.AUDIO_LANGUAGE), formats)
+
+    private fun startQuality(): String? = PlaybackDefaults.startQuality(prefs, rememberedQuality(), networkMetered())
+
+    private fun networkMetered(): Boolean = runCatching {
+        (appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager)?.isActiveNetworkMetered
+    }.getOrNull() ?: false
+
+    /** Volume levelling turns a loud video down to YouTube's reference level; see [PlaybackDefaults.levelledVolume]. */
+    private fun applyVolumeLevelling(format: Format? = lastAudioFormat) {
+        val volume = PlaybackDefaults.levelledVolume(format?.loudnessDb, PlaybackDefaults.levelling(prefs))
+        if (player.volume != volume) player.volume = volume
+    }
+
+    private fun applySkipSilence() {
+        val skip = prefs.isEnabled(PreferenceKeys.SKIP_SILENCE)
+        if (player.skipSilenceEnabled != skip) player.skipSilenceEnabled = skip
+    }
 
     private fun rememberedSubtitleKey(): String? {
         if (cache.get(KEY_SUBTITLE_OFF, String::class.java) != null) return null

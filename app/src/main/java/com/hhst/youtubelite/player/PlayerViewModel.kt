@@ -814,6 +814,9 @@ class PlayerViewModel(
     override fun onSeek(positionMs: Long) { autoplayRequestId.incrementAndGet(); engine.seekTo(positionMs) }
 
     override fun onDoubleTapSeek(offsetMs: Long) {
+        // The gesture layer asks for a direction; Settings > Skip step says how far.
+        @Suppress("NAME_SHADOWING")
+        val offsetMs = if (offsetMs < 0) -PlaybackDefaults.seekStepMs(prefs) else PlaybackDefaults.seekStepMs(prefs)
         haptics?.perform(HapticsController.Event.SELECTION)
         autoplayRequestId.incrementAndGet()
         val now = SystemClock.uptimeMillis()

@@ -796,4 +796,26 @@
     <string name="tv_account_signed_out">The TV is not signed in.</string>
     <string name="tv_account_use_mine">Use my account on the TV</string>
     <string name="tv_account_sign_out">Sign the TV out</string>
+    <string name="settings_default_quality_wifi">Quality on Wi-Fi</string>
+    <string name="settings_default_quality_mobile">Quality on mobile data</string>
+    <string name="settings_default_quality_summary">The quality videos start in. Auto picks what your connection keeps up with.</string>
+    <string name="settings_seek_step">Skip step</string>
+    <string name="settings_seek_step_summary">How far a double tap jumps</string>
+    <string name="settings_skip_silence">Skip silence</string>
+    <string name="settings_skip_silence_summary">Speed through quiet parts, handy for talks and podcasts</string>
+    <string name="settings_volume_levelling">Volume levelling</string>
+    <string name="settings_volume_levelling_summary">Play loud and quiet videos at about the same volume</string>
+    <string name="settings_group_captions_audio">Captions and audio</string>
+    <string name="settings_captions_on">Captions on by default</string>
+    <string name="settings_captions_on_summary">Turn captions on when a video starts, if it has them</string>
+    <string name="settings_caption_language">Caption language</string>
+    <string name="settings_audio_language">Audio language</string>
+    <string name="settings_audio_language_summary">For videos with more than one audio track</string>
+    <string name="settings_group_search">Search</string>
+    <string name="settings_search_history_paused">Pause search history</string>
+    <string name="settings_search_history_paused_summary">New searches aren\'t remembered</string>
+    <string name="settings_clear_search_history">Clear search history</string>
+    <string name="settings_search_history_cleared">Search history cleared</string>
+    <string name="settings_sponsor_labels">Labels on thumbnails</string>
+    <string name="settings_sponsor_labels_summary">Mark videos that are entirely sponsored, self-promotion or exclusive access</string>
 </resources>

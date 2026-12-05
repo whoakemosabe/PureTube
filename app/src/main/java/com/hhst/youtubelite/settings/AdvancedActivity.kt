@@ -22,6 +22,8 @@ import com.hhst.youtubelite.extension.ExtensionManager
 import com.hhst.youtubelite.settings.presentation.AdvancedScreen
 import com.hhst.youtubelite.settings.presentation.HapticsSettings
 import com.hhst.youtubelite.ui.extension.SettingsDataScreen
+import com.hhst.youtubelite.R
+import org.koin.android.ext.android.get
 import org.koin.android.ext.android.inject
 
 /** Native Advanced settings host; preferences write through the shared manager. */
@@ -34,8 +36,12 @@ class AdvancedActivity : com.hhst.youtubelite.ui.NativeActivity() {
         setAppContent {
             var data by remember { mutableStateOf(false) }
             var preferences by remember { mutableStateOf(extensionManager.allPreferences()) }
+            var choices by remember { mutableStateOf(extensionManager.allChoices()) }
             DisposableEffect(extensionManager) {
-                val listener: (String) -> Unit = { preferences = extensionManager.allPreferences() }
+                val listener: (String) -> Unit = {
+                    preferences = extensionManager.allPreferences()
+                    choices = extensionManager.allChoices()
+                }
                 extensionManager.addOnChangedListener(listener)
                 onDispose { extensionManager.removeOnChangedListener(listener) }
             }
@@ -46,6 +52,13 @@ class AdvancedActivity : com.hhst.youtubelite.ui.NativeActivity() {
                     preferences = preferences,
                     onToggle = { key, enabled -> extensionManager.setEnabled(key, enabled) },
                     onGestureChange = { extensionManager.importPreferences(it, null) },
+                    choices = choices,
+                    onChoose = { key, value -> extensionManager.setChoice(key, value) },
+                    onClearSearchHistory = {
+                        get<com.hhst.youtubelite.data.media.ContentRepositories>().suggestions.clear()
+                        android.widget.Toast.makeText(this@AdvancedActivity, R.string.settings_search_history_cleared,
+                            android.widget.Toast.LENGTH_SHORT).show()
+                    },
                     onBack = { finish() },
                     onOpenData = { data = true },
                     onOpenDownloads = { DownloadUi.openManager(this@AdvancedActivity) },

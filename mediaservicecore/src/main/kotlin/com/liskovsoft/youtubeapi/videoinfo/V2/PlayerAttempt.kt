@@ -75,7 +75,9 @@ data class PlayerFormat @JvmOverloads constructor(
     val approxDurationMs: Long? = null,
     val sampleRate: Int? = null,
     val audioChannels: Int? = null,
-    val qualityLabel: String? = null
+    val qualityLabel: String? = null,
+    /** How much louder than YouTube's reference level this audio is, in dB (Puretube: volume levelling). */
+    val loudnessDb: Double? = null
 )
 
 data class AttemptResult(val form: PlaybackForm, val client: PlayerClient?)
