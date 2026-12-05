@@ -818,4 +818,7 @@
     <string name="settings_search_history_cleared">Search history cleared</string>
     <string name="settings_sponsor_labels">Labels on thumbnails</string>
     <string name="settings_sponsor_labels_summary">Mark videos that are entirely sponsored, self-promotion or exclusive access</string>
+    <string name="shortcut_search">Search</string>
+    <string name="shortcut_subscriptions">Subscriptions</string>
+    <string name="shortcut_downloads">Downloads</string>
 </resources>

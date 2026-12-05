@@ -94,6 +94,8 @@ class HomeActivity : com.hhst.youtubelite.ui.ContentActivity() {
         }
         deferUntilReturn = savedInstanceState == null && intent.getBooleanExtra(EXTRA_DEFER_HOME, false)
         if (!deferUntilReturn) initializeHome(savedInstanceState)
+        AppShortcuts.publish(this)
+        if (savedInstanceState == null) openShortcut(intent)
         // Register once per Activity, including a synthetic parent whose Home
         // ViewModel is created only after its playback child exits.
         lifecycleScope.launch {
@@ -282,6 +284,20 @@ class HomeActivity : com.hhst.youtubelite.ui.ContentActivity() {
         if (!::homeViewModel.isInitialized) initializeHome(Bundle())
         if (com.hhst.youtubelite.data.media.ContentRepositories.fixtures(intent) && intent.hasExtra(EXTRA_SIGNED_IN)) homeViewModel.setSignedInPreview(intent.getBooleanExtra(EXTRA_SIGNED_IN, false))
         receiveLink(intent)
+        openShortcut(intent)
+    }
+
+    /** A long-press shortcut on the app icon: open its screen once, over Home. */
+    private fun openShortcut(intent: Intent) {
+        val screen = AppShortcuts.screen(intent) ?: return
+        intent.action = Intent.ACTION_MAIN
+        val signedIn = com.hhst.youtubelite.data.media.MediaSession.snapshot().signedIn
+        when (screen) {
+            AppShortcuts.SEARCH -> lifecycleScope.launch { homeReady.await().onAction(HomeAction.OpenSearch) }
+            AppShortcuts.SUBSCRIPTIONS -> startActivity(com.hhst.youtubelite.subscriptions.SubscriptionsActivity.intent(this, signedIn)
+                .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            AppShortcuts.DOWNLOADS -> com.hhst.youtubelite.downloader.ui.DownloadUi.openManager(this)
+        }
     }
 
     private fun receiveLink(intent: Intent) {

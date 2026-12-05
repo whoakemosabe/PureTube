@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App icon shortcut: a white disc with a red glyph, the size launchers expect. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M24,2A22,22 0,1 1,24 46A22,22 0,1 1,24 2z" />
+    <path android:fillColor="#FFFF0033" android:pathData="M31,21h-4v-6h-6v6h-4l7,7 7,-7zM17,30v2h14v-2H17z" />
+</vector>
