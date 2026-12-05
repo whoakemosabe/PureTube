@@ -1,6 +1,6 @@
 name: Android
 
-# Pushes to master publish a signed release (v1.0.N) with puretube.apk attached; other branches
+# Pushes to master publish a signed release (v<series>.<build>, see version.properties) with puretube.apk attached; other branches
 # are build checks. Same pipeline as Skjálfti, Afli and Dropi.
 # Tests and the release build run side by side on separate machines; the release only goes
 # out when both pass, so a push waits for the slower of the two instead of both in a row.
@@ -158,13 +158,21 @@ jobs:
         with:
           name: puretube-apk
 
+      - name: Version
+        # series.build from version.properties, the same numbers Gradle put in the APK.
+        run: |
+          series=$(grep '^series=' version.properties | cut -d= -f2)
+          first=$(grep '^firstRun=' version.properties | cut -d= -f2)
+          build=$(( ${{ github.run_number }} - first )); [ "$build" -lt 0 ] && build=0
+          echo "PURETUBE_VERSION=$series.$build" >> "$GITHUB_ENV"
+
       - name: Release notes
         run: |
           {
             echo "Tap **puretube.apk** below on your phone to install or update."
             echo
             # What's new: commit titles since the previous release tag.
-            prev=$(git describe --tags --abbrev=0 --match 'v1.*' HEAD^ 2>/dev/null || true)
+            prev=$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD^ 2>/dev/null || true)
             if [ -n "$prev" ]; then
               echo "### What's new since $prev"
               git log --no-merges --pretty='- %s' "$prev..HEAD" | head -25
@@ -178,8 +186,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v1.0.${{ github.run_number }}" puretube.apk \
-            --title "Puretube 1.0.${{ github.run_number }}" \
+          gh release create "v${PURETUBE_VERSION}" puretube.apk \
+            --title "Puretube ${PURETUBE_VERSION}" \
             --notes-file notes.md \
             --target "${GITHUB_SHA}" \
             --latest

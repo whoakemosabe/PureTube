@@ -30,6 +30,11 @@ val releaseKeystore = System.getenv("KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
     ?: rootProject.file("signing/puretube-release.p12") // local builds only; signing/ is gitignored
 val storePass: String? = System.getenv("KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
 val runNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+// The series (1.1) and the run it started on live in version.properties, shared with CI.
+val versionProps = rootProject.file("version.properties").readLines()
+    .filter { "=" in it && !it.trimStart().startsWith("#") }
+    .associate { it.substringBefore("=").trim() to it.substringAfter("=").trim() }
+val puretubeVersion = "${versionProps.getValue("series")}.${(runNumber - versionProps.getValue("firstRun").toInt()).coerceAtLeast(0)}"
 
 android {
     namespace = "com.hhst.youtubelite"
@@ -40,9 +45,9 @@ android {
         applicationId = "com.whoakemosabe.puretube"
         minSdk = 24
         targetSdk = 36
-        // Puretube's own numbering: 1.0.N, N = the CI run number, so every build is an update.
+        // versionCode is the CI run number, so every build is an update; the name is series.build.
         versionCode = runNumber
-        versionName = "1.0.$runNumber"
+        versionName = puretubeVersion
         buildConfigField("String", "DIAGNOSTIC_BUILD_ID", "\"$diagnosticBuildId\"")
         buildConfigField("String", "DIAGNOSTIC_DEPENDENCIES", "\"Media3=${libs.versions.media3.get()};OkHttp=${libs.versions.okhttp.get()};kotlinx-serialization=${libs.versions.kotlinxSerialization.get()};UPnPCast=${libs.versions.upnpcast.get()};MSC=${libs.versions.msc.get()}\"")
         testInstrumentationRunner = "com.hhst.youtubelite.ContentTestRunner"
