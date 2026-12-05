@@ -9,7 +9,7 @@ fun homeQuery(section: HomeSection = HomeSection.HOME, context: RequestContext =
         HomeSection.HOME -> "default"
         HomeSection.TRENDING -> "FEtrending"
         HomeSection.KIDS -> "FEkids_home"
-        else -> "FEtopics_" + section.name.toLowerCase(java.util.Locale.ROOT)
+        else -> "FEtopics_" + section.name.lowercase(java.util.Locale.ROOT)
     }
     val fields = if (continuation != null) payload("continuation" to continuation)
         else payload("browseId" to id, "params" to if (section == HomeSection.TRENDING) "6gQJRkVleHBsb3Jl" else null)

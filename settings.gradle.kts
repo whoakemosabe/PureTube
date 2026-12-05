@@ -28,3 +28,8 @@ dependencyResolutionManagement {
 
 rootProject.name = "litube"
 include(":app")
+
+// Our own copy of LiTube's MediaServiceCore (git subtree in mediaservicecore/, LiTube common module).
+include(":mediaservicecore")
+project(":mediaservicecore").projectDir = file("mediaservicecore")
+project(":mediaservicecore").buildFileName = "puretube.gradle.kts"

@@ -196,7 +196,7 @@ kotlin {
 }
 
 dependencies {
-    implementation(libs.msc)
+    implementation(project(":mediaservicecore"))
     implementation(libs.guava)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

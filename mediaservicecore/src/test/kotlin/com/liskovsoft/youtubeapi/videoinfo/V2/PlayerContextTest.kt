@@ -95,7 +95,7 @@ class PlayerContextTest {
             }
             val error = loadPlayer("v", RequestContext(), http).error
             assertEquals(RequestFailure.UNSUPPORTED, error?.kind)
-            assertEquals("playability_${status.toLowerCase(Locale.ROOT)}", error?.code)
+            assertEquals("playability_${status.lowercase(Locale.ROOT)}", error?.code)
         }
     }
 

@@ -384,7 +384,7 @@ private fun qualityLevels(levels: List<String>?): String? {
     if (levels == null) return null
     val out = StringBuilder()
     for (level in levels) {
-        val text = level.toLowerCase().replace("p", "").trim()
+        val text = level.lowercase().replace("p", "").trim()
         if (text.isEmpty()) continue
         if (out.length > 0) out.append(',')
         out.append(text)
