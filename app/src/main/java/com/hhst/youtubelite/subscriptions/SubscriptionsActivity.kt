@@ -210,6 +210,7 @@ class SubscriptionsActivity : com.hhst.youtubelite.ui.ContentActivity() {
                 val menuActions = if (state.live) buildList {
                     addAll(listOf(FeedMenuAction.Queue, FeedMenuAction.Download, FeedMenuAction.WatchLater,
                         FeedMenuAction.SaveToPlaylist, FeedMenuAction.Share))
+                    if (!target?.channelId.isNullOrBlank()) add(FeedMenuAction.OpenChannel)
                     add(target.watchMarkAction())
                     if (!target?.notInterestedToken.isNullOrBlank()) add(FeedMenuAction.NotInterested)
                     if (!target?.dontRecommendToken.isNullOrBlank()) add(FeedMenuAction.DontRecommend)
@@ -252,6 +253,7 @@ class SubscriptionsActivity : com.hhst.youtubelite.ui.ContentActivity() {
         FeedMenuAction.DontRecommend -> AppIcon.Close
         FeedMenuAction.MarkWatched -> AppIcon.Check
         FeedMenuAction.MarkUnwatched -> AppIcon.Dismiss
+        FeedMenuAction.OpenChannel -> AppIcon.ChannelGrid
         else -> AppIcon.Info
     }
 

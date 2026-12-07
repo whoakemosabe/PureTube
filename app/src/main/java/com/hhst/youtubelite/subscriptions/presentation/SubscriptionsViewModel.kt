@@ -176,6 +176,9 @@ class SubscriptionsViewModel(
                 val videoId = (_uiState.value.overlay as? SubscriptionsOverlay.Menu)?.videoId
                 showOverlay(SubscriptionsOverlay.None)
                 if (videoId != null) when {
+                    action.action == FeedMenuAction.OpenChannel -> menuItem(videoId)?.channelId
+                        ?.takeIf { it.isNotBlank() }
+                        ?.let { navigation.trySend(SubscriptionsNavigationRequest.Channel(it)) }
                     action.action in setOf(FeedMenuAction.Share, FeedMenuAction.Queue, FeedMenuAction.Download,
                         FeedMenuAction.MarkWatched, FeedMenuAction.MarkUnwatched) ->
                         navigation.trySend(SubscriptionsNavigationRequest.MenuAction(videoId, action.action))

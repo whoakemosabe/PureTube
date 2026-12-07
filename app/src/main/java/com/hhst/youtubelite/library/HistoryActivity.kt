@@ -223,6 +223,7 @@ class HistoryActivity : com.hhst.youtubelite.ui.ContentActivity() {
         HistoryMenuAction.WatchLater -> AppIcon.Clock
         HistoryMenuAction.SaveToPlaylist -> AppIcon.Bookmark
         HistoryMenuAction.Share -> AppIcon.Share
+        HistoryMenuAction.OpenChannel -> AppIcon.ChannelGrid
         HistoryMenuAction.RemoveFromHistory -> AppIcon.Close
     }
 

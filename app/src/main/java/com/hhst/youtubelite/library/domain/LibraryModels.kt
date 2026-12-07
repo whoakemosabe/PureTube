@@ -121,7 +121,7 @@ data class CollectionUiState(
 )
 
 enum class HistoryMenuAction(val label: String) {
-    WatchLater("Save to Watch later"), SaveToPlaylist("Save to playlist"), Share("Share"),
+    WatchLater("Save to Watch later"), SaveToPlaylist("Save to playlist"), Share("Share"), OpenChannel("Open channel"),
     RemoveFromHistory("Remove from watch history");
 }
 

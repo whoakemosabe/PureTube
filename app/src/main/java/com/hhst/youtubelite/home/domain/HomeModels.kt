@@ -177,7 +177,7 @@ enum class FeedMenuAction(val label: String) {
     WatchLater("Save to Watch later"), SaveToPlaylist("Save to playlist"), Share("Share"),
     NotInterested("Not interested"), DontRecommend("Don't recommend channel"),
     SendFeedback("Send feedback"), ShowFewerShorts("Show fewer Shorts"), Report("Report"), SaveToLibrary("Save to Library"),
-    MarkWatched("Mark as watched"), MarkUnwatched("Mark as unwatched"),
+    MarkWatched("Mark as watched"), MarkUnwatched("Mark as unwatched"), OpenChannel("Open channel"),
 }
 
 /** Mark as watched for a video that isn't, Mark as unwatched for one that is (LiTube #164, #165). */
@@ -188,7 +188,7 @@ private val watchMarkActions = setOf(FeedMenuAction.MarkWatched, FeedMenuAction.
 
 enum class FeedMenuKind(val actions: List<FeedMenuAction>) {
     Video(listOf(FeedMenuAction.Queue, FeedMenuAction.Download, FeedMenuAction.WatchLater, FeedMenuAction.SaveToPlaylist, FeedMenuAction.Share,
-        FeedMenuAction.MarkWatched, FeedMenuAction.MarkUnwatched, FeedMenuAction.NotInterested, FeedMenuAction.DontRecommend)),
+        FeedMenuAction.OpenChannel, FeedMenuAction.MarkWatched, FeedMenuAction.MarkUnwatched, FeedMenuAction.NotInterested, FeedMenuAction.DontRecommend)),
     Short(listOf(FeedMenuAction.NotInterested, FeedMenuAction.SendFeedback)),
     Shorts(listOf(FeedMenuAction.ShowFewerShorts)),
     Post(listOf(FeedMenuAction.Report)),
@@ -198,6 +198,7 @@ enum class FeedMenuKind(val actions: List<FeedMenuAction>) {
 fun FeedMenuKind.productionActions(signedIn: Boolean = false, video: FeedItem.Video? = null): List<FeedMenuAction> = when (this) {
     FeedMenuKind.Video -> buildList {
         addAll(listOf(FeedMenuAction.Queue, FeedMenuAction.Download, FeedMenuAction.WatchLater, FeedMenuAction.SaveToPlaylist, FeedMenuAction.Share))
+        add(FeedMenuAction.OpenChannel)
         add(video.watchMarkAction())
         if (signedIn && !video?.notInterestedToken.isNullOrBlank()) add(FeedMenuAction.NotInterested)
         if (signedIn && !video?.dontRecommendToken.isNullOrBlank()) add(FeedMenuAction.DontRecommend)

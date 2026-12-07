@@ -41,6 +41,16 @@ class HomeChannelPictureTest {
         assertEquals(HomeNavigationRequest.Channel("UCabc"), vm.navigationRequests.first())
     }
 
+    @Test fun theHoldMenusOpenChannelOpensIt() = runTest {
+        val vm = model(FeedItem.Video("video", "Title", "Author", "", "", "", "UCabc"))
+        advanceUntilIdle()
+        vm.onAction(HomeAction.OpenMenu("video"))
+        vm.onAction(HomeAction.MenuSelected(com.hhst.youtubelite.home.domain.FeedMenuAction.OpenChannel))
+        advanceUntilIdle()
+        assertEquals(HomeNavigationRequest.Channel("UCabc"), vm.navigationRequests.first())
+        assertEquals(com.hhst.youtubelite.home.domain.HomeOverlay.None, vm.uiState.value.overlay)
+    }
+
     @Test fun anUnknownChannelOpensTheVideoInsteadOfABlankChannel() = runTest {
         val vm = model(FeedItem.Video("video", "Title", "Author", "", "", "", ""))
         advanceUntilIdle()

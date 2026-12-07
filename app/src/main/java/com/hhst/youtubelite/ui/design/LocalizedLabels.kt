@@ -146,6 +146,7 @@ val FeedMenuAction.labelResource: Int
         FeedMenuAction.SaveToLibrary -> R.string.ui_save_to_library
         FeedMenuAction.MarkWatched -> R.string.ui_mark_as_watched
         FeedMenuAction.MarkUnwatched -> R.string.ui_mark_as_unwatched
+        FeedMenuAction.OpenChannel -> R.string.ui_open_channel
     }
 
 @get:StringRes
@@ -165,6 +166,7 @@ val HistoryMenuAction.labelResource: Int
         HistoryMenuAction.WatchLater -> R.string.ui_save_to_watch_later
         HistoryMenuAction.SaveToPlaylist -> R.string.save_to_playlist
         HistoryMenuAction.Share -> R.string.share
+        HistoryMenuAction.OpenChannel -> R.string.ui_open_channel
         HistoryMenuAction.RemoveFromHistory -> R.string.ui_remove_from_watch_history
     }
 

@@ -316,6 +316,7 @@ class YouActivity : com.hhst.youtubelite.ui.ContentActivity() {
         com.hhst.youtubelite.library.domain.HistoryMenuAction.WatchLater -> AppIcon.Clock
         com.hhst.youtubelite.library.domain.HistoryMenuAction.SaveToPlaylist -> AppIcon.Bookmark
         com.hhst.youtubelite.library.domain.HistoryMenuAction.Share -> AppIcon.Share
+        com.hhst.youtubelite.library.domain.HistoryMenuAction.OpenChannel -> AppIcon.ChannelGrid
         com.hhst.youtubelite.library.domain.HistoryMenuAction.RemoveFromHistory -> AppIcon.Close
     }
 

@@ -117,6 +117,27 @@ class LibraryViewModelTest {
         assertTrue((vm.uiState.value.content as HistoryContent.Ready).page.entries.isNotEmpty())
     }
 
+    @Test fun historyMenuOpenChannelOpensTheVideosChannel() = runTest {
+        val vm = HistoryViewModel(FixtureLibraryRepository(LibraryScenario.Content), SavedStateHandle(), LibraryScenario.Content)
+        advanceUntilIdle()
+        val channelId = (vm.uiState.value.content as HistoryContent.Ready).page.entries.first { it.videoId == "bunny" }.channelId
+        assertTrue(channelId.isNotBlank())
+        vm.onAction(LibraryAction.OpenMenu("bunny"))
+        vm.onAction(LibraryAction.MenuSelected(HistoryMenuAction.OpenChannel))
+        assertEquals(LibraryNavigationRequest.Channel(channelId), vm.navigationRequests.first())
+        assertEquals(LibraryOverlay.None, vm.uiState.value.overlay)
+    }
+
+    @Test fun youHistoryMenuOpenChannelOpensTheVideosChannel() = runTest {
+        val vm = YouViewModel(FixtureLibraryRepository(LibraryScenario.Content), SavedStateHandle(), LibraryScenario.Content, signedIn = true)
+        advanceUntilIdle()
+        val entry = (vm.uiState.value.content as LibraryContent.Ready).page.history.first()
+        assertTrue(entry.channelId.isNotBlank())
+        vm.onAction(LibraryAction.OpenMenu(entry.videoId))
+        vm.onAction(LibraryAction.MenuSelected(HistoryMenuAction.OpenChannel))
+        assertEquals(LibraryNavigationRequest.Channel(entry.channelId), vm.navigationRequests.first())
+    }
+
     @Test fun historyEmptyAndErrorStatesStayTyped() = runTest {
         val empty = HistoryViewModel(FixtureLibraryRepository(LibraryScenario.HistoryEmpty), SavedStateHandle(), LibraryScenario.HistoryEmpty)
         advanceUntilIdle()

@@ -74,6 +74,7 @@ private fun FeedMenuAction.icon(): AppIcon = when (this) {
     FeedMenuAction.SaveToLibrary -> AppIcon.Bookmark
     FeedMenuAction.MarkWatched -> AppIcon.Check
     FeedMenuAction.MarkUnwatched -> AppIcon.Dismiss
+    FeedMenuAction.OpenChannel -> AppIcon.ChannelGrid
 }
 
 @Composable

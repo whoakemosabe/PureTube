@@ -169,6 +169,9 @@ class YouViewModel(
                 val videoId = (_uiState.value.overlay as? LibraryOverlay.Menu)?.videoId
                 showOverlay(LibraryOverlay.None)
                 if (videoId != null) when {
+                    action.action == HistoryMenuAction.OpenChannel -> (_uiState.value.content as? LibraryContent.Ready)?.page?.history
+                        ?.firstOrNull { it.videoId == videoId }?.channelId?.takeIf { it.isNotBlank() }
+                        ?.let { navigation.trySend(LibraryNavigationRequest.Channel(it)) }
                     action.action == HistoryMenuAction.Share ->
                         navigation.trySend(LibraryNavigationRequest.MenuAction(videoId, action.action))
                     saveSheet == null ->
@@ -460,6 +463,9 @@ class HistoryViewModel(
                 val videoId = (_uiState.value.overlay as? LibraryOverlay.Menu)?.videoId
                 showOverlay(LibraryOverlay.None)
                 if (videoId != null) when {
+                    action.action == HistoryMenuAction.OpenChannel -> (_uiState.value.content as? HistoryContent.Ready)?.page?.entries
+                        ?.firstOrNull { it.videoId == videoId }?.channelId?.takeIf { it.isNotBlank() }
+                        ?.let { navigation.trySend(LibraryNavigationRequest.Channel(it)) }
                     action.action == HistoryMenuAction.Share ->
                         navigation.trySend(LibraryNavigationRequest.MenuAction(videoId, action.action))
                     saveSheet == null ->

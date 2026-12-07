@@ -220,6 +220,11 @@ class HomeViewModel(
             is HomeAction.MenuSelected -> {
                 val menu = uiState.value.overlay as? HomeOverlay.Menu ?: return
                 if (action.action !in menu.kind.actions) return
+                if (action.action == FeedMenuAction.OpenChannel) {
+                    overlay(HomeOverlay.None)
+                    openChannelOf(menu.itemId)
+                    return
+                }
                 if (menu.kind == FeedMenuKind.Video && action.action == FeedMenuAction.SaveToPlaylist) {
                     if (saveRepository == null) overlay(HomeOverlay.Save(menu.itemId)) else {
                         overlay(HomeOverlay.Save(menu.itemId, live = true))

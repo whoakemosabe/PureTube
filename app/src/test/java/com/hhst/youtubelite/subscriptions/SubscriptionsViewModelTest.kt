@@ -617,6 +617,18 @@ class SubscriptionsViewModelTest {
         assertEquals(listOf(SubscriptionsNavigationRequest.MenuAction("harbour", FeedMenuAction.MarkUnwatched)), requests)
     }
 
+    @Test fun openChannelFromTheHoldMenuOpensTheVideosChannel() = runTest {
+        val vm = SubscriptionsViewModel(FixtureSubscriptionsRepository(), SavedStateHandle(), SubscriptionsScenario.Content, true,
+            saveRepository = FakeSaveRepository())
+        advanceUntilIdle()
+        val video = (vm.uiState.value.content as SubscriptionsContent.Feed).page.items.first { it.channelId.isNotBlank() }
+        val channelId = video.channelId
+        vm.onAction(SubscriptionsAction.OpenMenu(video.id))
+        vm.onAction(SubscriptionsAction.MenuSelected(FeedMenuAction.OpenChannel))
+        assertEquals(SubscriptionsNavigationRequest.Channel(channelId), vm.navigationRequests.first())
+        assertEquals(SubscriptionsOverlay.None, vm.uiState.value.overlay)
+    }
+
     @Test fun liveMenuWritesThroughTheSaveSheetAndDropsFeedbackRows() = runTest {
         val saves = FakeSaveRepository()
         val vm = SubscriptionsViewModel(FixtureSubscriptionsRepository(), SavedStateHandle(), SubscriptionsScenario.Content, true,
