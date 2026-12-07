@@ -66,14 +66,14 @@ class PlaybackStartupTest {
             HlsMultivariantPlaylist.Variant(android.net.Uri.parse("https://example.com/${it.height}.m3u8"), it, null, null, null, null, null, null)
         }
         val playlist = HlsMultivariantPlaylist("https://example.com/master.m3u8", emptyList(), variants,
-            emptyList(), emptyList(), emptyList(), emptyList(), null, emptyList(), true, emptyMap(), emptyList(), null)
+            emptyList(), emptyList(), emptyList(), emptyList(), null, emptyList(), true, emptyMap(), emptyList())
         val ordered = startVariantFirst(playlist, 20_000_000) as HlsMultivariantPlaylist
         assertEquals(listOf(1080, 144, 240, 360, 480, 720), ordered.variants.map { it.format.height })
         val manual = startVariantFirst(playlist, 10_000, "1080p") as HlsMultivariantPlaylist
         assertEquals(1080, manual.variants.first().format.height)
         assertEquals(variants.size, manual.variants.size)
         val already = HlsMultivariantPlaylist("https://example.com/master.m3u8", emptyList(), listOf(variants.last()) + variants.dropLast(1),
-            emptyList(), emptyList(), emptyList(), emptyList(), null, emptyList(), true, emptyMap(), emptyList(), null)
+            emptyList(), emptyList(), emptyList(), emptyList(), null, emptyList(), true, emptyMap(), emptyList())
         assertSame(already, startVariantFirst(already, 20_000_000))
     }
 }
