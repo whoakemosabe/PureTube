@@ -129,7 +129,6 @@ internal fun startVariantFirst(
         multi.hasIndependentSegments,
         multi.variableDefinitions,
         multi.sessionKeyDrmInitData,
-        multi.contentSteeringInfo,
     )
 }
 

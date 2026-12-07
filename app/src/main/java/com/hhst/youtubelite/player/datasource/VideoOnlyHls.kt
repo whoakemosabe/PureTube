@@ -73,7 +73,6 @@ internal fun declareAudioCodecs(playlist: HlsPlaylist): HlsPlaylist {
         multi.hasIndependentSegments,
         multi.variableDefinitions,
         multi.sessionKeyDrmInitData,
-        multi.contentSteeringInfo,
     )
 }
 

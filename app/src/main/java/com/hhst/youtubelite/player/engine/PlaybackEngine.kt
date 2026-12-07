@@ -351,6 +351,13 @@ class PlaybackEngine(
             override fun onAudioDecoderInitialized(eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
                 if (telemetry.context(eventTime) == diagnosticContext && attachedContext == diagnosticContext) audioDecoderName = decoderName
             }
+            // The sound card ran dry while video data was still buffered: Media3 shows this as
+            // buffering. Logged so a short spinner can be told apart from a slow network.
+            override fun onAudioUnderrun(eventTime: AnalyticsListener.EventTime, bufferSize: Int, bufferSizeMs: Long, elapsedSinceLastFeedMs: Long) {
+                if (telemetry.context(eventTime) != diagnosticContext) return
+                playerLog("audio_underrun", mapOf("buffer_ms" to bufferSizeMs, "since_feed_ms" to elapsedSinceLastFeedMs,
+                    "buffered_ahead_ms" to (player.bufferedPosition - player.currentPosition).coerceAtLeast(0L)))
+            }
             override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
                 val rejection = when {
                     telemetry.context(eventTime) != diagnosticContext || attachedContext != diagnosticContext -> "source_changed"
