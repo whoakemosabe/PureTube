@@ -124,6 +124,9 @@ android {
     }
 
     lint {
+        // The Lint report job checks everything on every push. Skipping the release build's own
+        // lint pass frees all 4 cores for R8 instead of sharing them for over two minutes.
+        checkReleaseBuilds = false
         abortOnError = true
         warning += "MissingTranslation"
     }
@@ -134,7 +137,8 @@ android {
             isReturnDefaultValues = true
             all {
                 it.maxHeapSize = "256m"
-                it.maxParallelForks = 1
+                // Separate test JVMs, one per core: the suite runs about 3x faster on CI's 4 cores.
+                it.maxParallelForks = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
                 // Print the assertion message and stack, not just "AssertionError at line N".
                 it.testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
             }

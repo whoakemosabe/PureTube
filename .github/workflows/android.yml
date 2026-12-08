@@ -39,6 +39,22 @@ jobs:
           # only saved encrypted). Without the secret this is skipped, nothing breaks.
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
+      - name: Last build's compiled Kotlin
+        # Kotlin then only recompiles the files that changed (about 1 min less). Gradle still
+        # checks every file; a clean build gives the same APK byte for byte.
+        uses: actions/cache@v4
+        with:
+          path: |
+            app/build/kotlin/compileDebug*
+            app/build/intermediates/built_in_kotlinc/debug*
+            app/build/kspCaches/debug*
+            app/build/generated/ksp/debug*
+            mediaservicecore/build
+            .gradle
+            !.gradle/configuration-cache
+          key: kotlin-debug-${{ github.sha }}
+          restore-keys: kotlin-debug-
+
       - name: Unit tests
         shell: bash
         run: |
@@ -85,6 +101,22 @@ jobs:
           # Also keeps Gradle's configuration cache between runs (it holds secrets, so it is
           # only saved encrypted). Without the secret this is skipped, nothing breaks.
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Last build's compiled Kotlin
+        # Kotlin then only recompiles the files that changed (about 1 min less). Gradle still
+        # checks every file; a clean build gives the same APK byte for byte.
+        uses: actions/cache@v4
+        with:
+          path: |
+            app/build/kotlin/compileRelease*
+            app/build/intermediates/built_in_kotlinc/release
+            app/build/kspCaches/release
+            app/build/generated/ksp/release
+            mediaservicecore/build
+            .gradle
+            !.gradle/configuration-cache
+          key: kotlin-release-${{ github.sha }}
+          restore-keys: kotlin-release-
 
       - name: Signing key
         env:
@@ -213,6 +245,22 @@ jobs:
           # Also keeps Gradle's configuration cache between runs (it holds secrets, so it is
           # only saved encrypted). Without the secret this is skipped, nothing breaks.
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Compiled Kotlin from the unit tests job
+        # Kotlin then only recompiles the files that changed (about 1 min less). Gradle still
+        # checks every file; a clean build gives the same APK byte for byte.
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            app/build/kotlin/compileDebug*
+            app/build/intermediates/built_in_kotlinc/debug*
+            app/build/kspCaches/debug*
+            app/build/generated/ksp/debug*
+            mediaservicecore/build
+            .gradle
+            !.gradle/configuration-cache
+          key: kotlin-debug-${{ github.sha }}
+          restore-keys: kotlin-debug-
 
       - name: Lint report
         shell: bash
