@@ -86,6 +86,7 @@ internal val LocalTvPlaces = staticCompositionLocalOf<MutableMap<String, TvPlace
 
 /** What a tile's menu offers, in YouTube's order. */
 internal enum class TileAction(val label: String, val icon: AppIcon) {
+    Channel("Open channel", AppIcon.ChannelGrid),
     Play("Play", AppIcon.Play),
     StartOver("Play from the start", AppIcon.Refresh),
     PlayNext("Play next", AppIcon.QueueAdd),
@@ -93,12 +94,14 @@ internal enum class TileAction(val label: String, val icon: AppIcon) {
     Dislike("Dislike", AppIcon.Dislike),
     WatchLater("Save to Watch later", AppIcon.Clock),
     Subscribe("Subscribe", AppIcon.Bell),
-    Channel("Go to channel", AppIcon.ChannelGrid),
     Download("Download", AppIcon.Download),
 }
 
 /** The actions that make sense for [card]: videos get all of them, a playlist only opens. */
 internal fun tileActions(card: TvCard, signedIn: Boolean): List<TileAction> = buildList {
+    // Open channel leads a video's menu (Matt, 2026-12-08). Tiles that don't name their
+    // channel look it up when it's picked.
+    if (card.videoId != null) add(TileAction.Channel)
     add(TileAction.Play)
     if (card.videoId == null) return@buildList
     // Part-watched: Play carries on, this starts again.
@@ -110,7 +113,6 @@ internal fun tileActions(card: TvCard, signedIn: Boolean): List<TileAction> = bu
     if (signedIn) add(TileAction.WatchLater)
     val hasChannel = !card.ownerId.isNullOrBlank()
     if (signedIn && hasChannel) add(TileAction.Subscribe)
-    if (hasChannel) add(TileAction.Channel)
     if (!card.live) add(TileAction.Download)
 }
 

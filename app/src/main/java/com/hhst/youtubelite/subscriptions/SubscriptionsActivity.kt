@@ -208,9 +208,9 @@ class SubscriptionsActivity : com.hhst.youtubelite.ui.ContentActivity() {
                     ?.page?.items?.firstOrNull { it.id == menu.videoId }
                     ?.withWatchMark(com.hhst.youtubelite.ui.design.LocalWatchMarks.current)
                 val menuActions = if (state.live) buildList {
+                    if (!target?.channelId.isNullOrBlank()) add(FeedMenuAction.OpenChannel)
                     addAll(listOf(FeedMenuAction.Queue, FeedMenuAction.Download, FeedMenuAction.WatchLater,
                         FeedMenuAction.SaveToPlaylist, FeedMenuAction.Share))
-                    if (!target?.channelId.isNullOrBlank()) add(FeedMenuAction.OpenChannel)
                     add(target.watchMarkAction())
                     if (!target?.notInterestedToken.isNullOrBlank()) add(FeedMenuAction.NotInterested)
                     if (!target?.dontRecommendToken.isNullOrBlank()) add(FeedMenuAction.DontRecommend)

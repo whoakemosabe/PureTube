@@ -39,7 +39,10 @@ class TvHomeGroupsTest {
         val signedOut = tileActions(home, signedIn = false)
         assertTrue(TileAction.WatchLater !in signedOut && TileAction.NotInterested !in signedOut && TileAction.Channel in signedOut)
         val search = TvCard("s-x", "x", "", "", videoId = "x")
-        assertTrue(TileAction.NotInterested !in tileActions(search, signedIn = true) && TileAction.Channel !in tileActions(search, true))
+        // Open channel leads every video's menu, even when the tile doesn't name its channel.
+        assertTrue(TileAction.NotInterested !in tileActions(search, signedIn = true))
+        assertEquals(TileAction.Channel, tileActions(search, true).first())
+        assertEquals(TileAction.Channel, tileActions(home, false).first())
     }
 
     @Test

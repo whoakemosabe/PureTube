@@ -187,8 +187,8 @@ fun FeedItem.Video?.watchMarkAction(): FeedMenuAction =
 private val watchMarkActions = setOf(FeedMenuAction.MarkWatched, FeedMenuAction.MarkUnwatched)
 
 enum class FeedMenuKind(val actions: List<FeedMenuAction>) {
-    Video(listOf(FeedMenuAction.Queue, FeedMenuAction.Download, FeedMenuAction.WatchLater, FeedMenuAction.SaveToPlaylist, FeedMenuAction.Share,
-        FeedMenuAction.OpenChannel, FeedMenuAction.MarkWatched, FeedMenuAction.MarkUnwatched, FeedMenuAction.NotInterested, FeedMenuAction.DontRecommend)),
+    Video(listOf(FeedMenuAction.OpenChannel, FeedMenuAction.Queue, FeedMenuAction.Download, FeedMenuAction.WatchLater,
+        FeedMenuAction.SaveToPlaylist, FeedMenuAction.Share, FeedMenuAction.MarkWatched, FeedMenuAction.MarkUnwatched, FeedMenuAction.NotInterested, FeedMenuAction.DontRecommend)),
     Short(listOf(FeedMenuAction.NotInterested, FeedMenuAction.SendFeedback)),
     Shorts(listOf(FeedMenuAction.ShowFewerShorts)),
     Post(listOf(FeedMenuAction.Report)),
@@ -197,8 +197,9 @@ enum class FeedMenuKind(val actions: List<FeedMenuAction>) {
 
 fun FeedMenuKind.productionActions(signedIn: Boolean = false, video: FeedItem.Video? = null): List<FeedMenuAction> = when (this) {
     FeedMenuKind.Video -> buildList {
-        addAll(listOf(FeedMenuAction.Queue, FeedMenuAction.Download, FeedMenuAction.WatchLater, FeedMenuAction.SaveToPlaylist, FeedMenuAction.Share))
+        // First, so it's right under your thumb when the menu opens (Matt, 2026-12-08).
         add(FeedMenuAction.OpenChannel)
+        addAll(listOf(FeedMenuAction.Queue, FeedMenuAction.Download, FeedMenuAction.WatchLater, FeedMenuAction.SaveToPlaylist, FeedMenuAction.Share))
         add(video.watchMarkAction())
         if (signedIn && !video?.notInterestedToken.isNullOrBlank()) add(FeedMenuAction.NotInterested)
         if (signedIn && !video?.dontRecommendToken.isNullOrBlank()) add(FeedMenuAction.DontRecommend)

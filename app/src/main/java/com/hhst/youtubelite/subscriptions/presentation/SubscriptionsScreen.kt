@@ -1,5 +1,7 @@
 package com.hhst.youtubelite.subscriptions.presentation
 
+import com.hhst.youtubelite.home.presentation.tapOrHold
+
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.hhst.youtubelite.ui.design.rememberGlassBackdrop
 import com.hhst.youtubelite.ui.design.extendBelow
@@ -401,10 +403,10 @@ internal fun SubscriptionsArtwork(asset: String, modifier: Modifier = Modifier) 
 internal fun SubscriptionsVideoCard(item: FeedItem.Video, compact: Boolean, onAction: (SubscriptionsAction) -> Unit, small: Boolean = false) {
     Column(Modifier.testTag("subs-item-${item.id}")) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9).clip(RoundedCornerShape(if (compact) 0.dp else 12.dp))
-            .clickable(role = Role.Button) {
+            .tapOrHold({
                     com.hhst.youtubelite.watch.domain.WatchProvisionalStore.put(item.toProvisional())
                     onAction(SubscriptionsAction.OpenVideo(item.id))
-                }
+                }) { onAction(SubscriptionsAction.OpenMenu(item.id)) }
             .appDescription(R.string.a11y_title_duration, item.title, item.duration)) {
             VideoArtwork(item.id, item.artwork, Modifier.fillMaxSize())
             com.hhst.youtubelite.home.presentation.FeedDurationBadge(item, Modifier.align(Alignment.BottomEnd).padding(if (small) 6.dp else 8.dp))
@@ -420,10 +422,10 @@ internal fun SubscriptionsVideoCard(item: FeedItem.Video, compact: Boolean, onAc
                 Spacer(Modifier.width(12.dp))
                 Box(Modifier.weight(1f)) {
                     Column(Modifier.padding(end = 48.dp)
-                        .clickable(role = Role.Button) {
+                        .tapOrHold({
                     com.hhst.youtubelite.watch.domain.WatchProvisionalStore.put(item.toProvisional())
                     onAction(SubscriptionsAction.OpenVideo(item.id))
-                }) {
+                }) { onAction(SubscriptionsAction.OpenMenu(item.id)) }) {
                         AppText(rememberDeArrowTitle(item.id, item.title), size = 14, exactLineHeight = 17.5.sp, weight = FontWeight.Medium, maxLines = 2)
                         AppText(listOf(item.author, item.metadata).filter(String::isNotBlank).joinToString(" · "), Modifier.padding(top = 3.dp),
                             size = 12, line = 14, color = DesignTokens.Secondary, maxLines = 1)
@@ -446,10 +448,10 @@ internal fun SubscriptionsVideoCard(item: FeedItem.Video, compact: Boolean, onAc
                     Spacer(Modifier.width(8.dp))
                 }
                 Box(Modifier.weight(1f)) {
-                    Column(Modifier.clickable(role = Role.Button) {
+                    Column(Modifier.tapOrHold({
                     com.hhst.youtubelite.watch.domain.WatchProvisionalStore.put(item.toProvisional())
                     onAction(SubscriptionsAction.OpenVideo(item.id))
-                }) {
+                }) { onAction(SubscriptionsAction.OpenMenu(item.id)) }) {
                         AppText(rememberDeArrowTitle(item.id, item.title), Modifier.padding(end = 24.dp), size = if (small) 14 else 16,
                             line = if (small) 19 else 22, weight = FontWeight.Medium, maxLines = 2)
                         AppText(listOf(item.author, item.metadata).filter(String::isNotBlank).joinToString(" · "), Modifier.padding(top = 2.dp), size = 12, line = 18,

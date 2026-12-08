@@ -45,6 +45,8 @@ class TvBrowseModelsTest {
         override suspend fun playlists(cursor: String?) = TvPage(emptyList())
         override suspend fun playlist(id: String, cursor: String?): TvPage { playlistCalls += id; return TvPage(emptyList()) }
         override suspend fun related(videoId: String) = TvPage(emptyList())
+        var owner: String? = null
+        override suspend fun channelOf(videoId: String) = owner
     }
 
     @Test fun watchLaterReadsTheWatchLaterPlaylist() = runTest {
@@ -79,6 +81,22 @@ class TvBrowseModelsTest {
         assertTrue(models.opened.value.single() is TvOpen.Channel)
         assertTrue(models.closeTop())
         assertFalse(models.closeTop())
+    }
+
+    @Test fun openChannelFromATileMenuLooksUpAChannelTheTileDoesNotName() = runTest {
+        val source = FakeSource()
+        val models = TvBrowseModels(listScope(), source)
+        models.openChannelOf(TvCard("v-x", "x", "", "", videoId = "x", ownerId = "UC1"))
+        assertEquals("UC1", (models.opened.value.single() as TvOpen.Channel).model.channelId)
+        models.closeTop()
+        source.owner = "UC2"
+        models.openChannelOf(TvCard("v-y", "y", "", "", videoId = "y")); advanceUntilIdle()
+        assertEquals("UC2", (models.opened.value.single() as TvOpen.Channel).model.channelId)
+        models.closeTop()
+        source.owner = null
+        models.openChannelOf(TvCard("v-z", "z", "", "", videoId = "z")); advanceUntilIdle()
+        assertTrue(models.opened.value.isEmpty())
+        assertEquals("Couldn't find this video's channel.", models.notice.value)
     }
 
     @Test fun aChannelCardOpensTheChannel() = runTest {

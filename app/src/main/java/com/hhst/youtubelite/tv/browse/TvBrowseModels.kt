@@ -272,6 +272,22 @@ internal class TvBrowseModels(private val scope: CoroutineScope, private val sou
         push(TvOpen.Channel(TvChannelModel(scope, source, channelId)))
     }
 
+    /** A tile's menu: open its channel, asking YouTube for it when the tile doesn't name it. */
+    fun openChannelOf(card: TvCard) {
+        card.ownerId?.takeIf(String::isNotBlank)?.let { openChannel(it); return }
+        val videoId = card.videoId ?: return
+        scope.launch {
+            val channelId = try {
+                source.channelOf(videoId)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                null
+            }
+            if (channelId.isNullOrBlank()) _notice.value = "Couldn't find this video's channel." else openChannel(channelId)
+        }
+    }
+
     private fun push(page: TvOpen) = _opened.update { (it + page).takeLast(MAX_OPEN) }
 
     private val _channelSort = MutableStateFlow(TvChannelSort.AToZ)

@@ -41,7 +41,7 @@ data class TvCard(
     val short: Boolean = false,
     /** A subscribed channel with videos you haven't seen. */
     val fresh: Boolean = false,
-    /** The channel a video belongs to, for its menu's "Go to channel". */
+    /** The channel a video belongs to, for its menu's "Open channel". */
     val ownerId: String? = null,
     /** The YouTube Home shelf this came in, so TV Home can show YouTube's shelves by name. */
     val group: String? = null,
@@ -126,6 +126,8 @@ internal interface TvBrowseSource {
     suspend fun playlists(cursor: String?): TvPage
     suspend fun playlist(id: String, cursor: String?): TvPage
     suspend fun related(videoId: String): TvPage
+    /** The channel [videoId] belongs to, for tiles that don't name it; null when it can't tell. */
+    suspend fun channelOf(videoId: String): String? = null
 }
 
 internal class RepositoryTvBrowseSource(
@@ -283,6 +285,9 @@ internal class RepositoryTvBrowseSource(
 
     override suspend fun related(videoId: String): TvPage =
         TvPage(repos.watch.watch(videoId).related.map(::relatedCard))
+
+    override suspend fun channelOf(videoId: String): String? =
+        repos.watch.watch(videoId).video.channelId.ifBlank { null }
 
     companion object {
         const val WATCH_LATER = "WL"

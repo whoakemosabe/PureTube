@@ -1,5 +1,7 @@
 package com.hhst.youtubelite.library.presentation
 
+import com.hhst.youtubelite.home.presentation.tapOrHold
+
 import com.hhst.youtubelite.ui.design.labelResource
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -108,7 +110,7 @@ internal fun HistoryCard(entry: HistoryEntry, compact: Boolean, onOpen: () -> Un
     Row(Modifier.fillMaxWidth().heightIn(min = 90.dp).testTag("history-item-${entry.id}")) {
         Box(Modifier.padding(start = 12.dp).width(160.dp).height(90.dp)
             .clip(RoundedCornerShape(8.dp))
-            .clickable(role = Role.Button, onClick = onOpen)
+            .tapOrHold(onOpen, onMenu)
             .semanticsLabel("${entry.title}, ${entry.duration}")) {
             VideoArtwork(entry.videoId, entry.artwork, Modifier.fillMaxSize())
             Box(Modifier.align(Alignment.BottomEnd).padding(5.dp)
@@ -119,7 +121,7 @@ internal fun HistoryCard(entry: HistoryEntry, compact: Boolean, onOpen: () -> Un
         }
         Box(Modifier.weight(1f).fillMaxHeight()) {
             Column(Modifier.padding(start = 8.dp, end = 48.dp)
-                .clickable(role = Role.Button, onClick = onOpen)) {
+                .tapOrHold(onOpen, onMenu)) {
                 AppText(rememberDeArrowTitle(entry.videoId, entry.title), size = 14, exactLineHeight = 17.5.sp, maxLines = if (compact) 3 else 1)
                 AppText(entry.author, size = 12, line = 15, color = DesignTokens.Secondary, maxLines = 1)
                 if (entry.views.isNotEmpty()) {

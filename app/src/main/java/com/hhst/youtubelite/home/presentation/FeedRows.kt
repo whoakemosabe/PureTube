@@ -2,6 +2,7 @@ package com.hhst.youtubelite.home.presentation
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +20,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -42,7 +46,7 @@ import com.hhst.youtubelite.ui.design.DesignTokens
  */
 @Composable
 internal fun FeedVideoRow(item: FeedItem.Video, testTag: String, onOpen: () -> Unit, onMenu: () -> Unit) {
-    Row(Modifier.fillMaxWidth().testTag(testTag).clickable(role = Role.Button, onClick = onOpen),
+    Row(Modifier.fillMaxWidth().testTag(testTag).tapOrHold(onOpen, onMenu),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
         Box(Modifier.width(160.dp).aspectRatio(16f / 9).clip(RoundedCornerShape(8.dp))
             .semantics { contentDescription = "${item.title}, ${item.duration}" }) {
@@ -80,4 +84,13 @@ internal fun FeedProgressBar(progress: Float?, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().height(3.dp).background(Color.Black.copy(alpha = 0.5f)).testTag("feed-progress")) {
         Box(Modifier.fillMaxHeight().fillMaxWidth(progress.coerceIn(0f, 1f)).background(DesignTokens.Accent))
     }
+}
+
+/** A tap opens the video; holding it opens the video's menu, as on YouTube. */
+internal fun Modifier.tapOrHold(onOpen: () -> Unit, onHold: () -> Unit): Modifier = composed {
+    val haptic = LocalHapticFeedback.current
+    combinedClickable(role = Role.Button, onClick = onOpen, onLongClick = {
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        onHold()
+    })
 }

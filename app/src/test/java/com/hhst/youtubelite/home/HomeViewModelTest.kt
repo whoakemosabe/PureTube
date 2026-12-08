@@ -425,7 +425,7 @@ class HomeViewModelTest {
     }
 
     @Test fun productionMenusOfferOnlyRowsWithARealRoute() {
-        assertEquals(listOf(FeedMenuAction.Queue, FeedMenuAction.Download, FeedMenuAction.WatchLater, FeedMenuAction.SaveToPlaylist, FeedMenuAction.Share, FeedMenuAction.OpenChannel, FeedMenuAction.MarkWatched), FeedMenuKind.Video.productionActions())
+        assertEquals(listOf(FeedMenuAction.OpenChannel, FeedMenuAction.Queue, FeedMenuAction.Download, FeedMenuAction.WatchLater, FeedMenuAction.SaveToPlaylist, FeedMenuAction.Share, FeedMenuAction.MarkWatched), FeedMenuKind.Video.productionActions())
         assertEquals(listOf(FeedMenuAction.Share), FeedMenuKind.Mix.productionActions())
         assertTrue(FeedMenuKind.Short.productionActions().isEmpty())
         assertTrue(FeedMenuKind.Shorts.productionActions().isEmpty())

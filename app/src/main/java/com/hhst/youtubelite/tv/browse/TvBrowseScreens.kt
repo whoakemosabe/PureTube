@@ -383,7 +383,7 @@ internal fun TvBrowse(
                     TileAction.Download -> card.videoId?.let { onDownload(it, card.title, card.author, card.artwork) }
                     TileAction.PlayNext -> { onPlayNext(card); exitHint = "Plays next" }
                     TileAction.WatchLater -> browse.saveToWatchLater(card)
-                    TileAction.Channel -> card.ownerId?.let(browse::openChannel)
+                    TileAction.Channel -> browse.openChannelOf(card)
                     TileAction.NotInterested -> scope.launch {
                         // The tile is about to leave Home: once the menu is off the screen, step
                         // to the tile's neighbour, so focus doesn't leave with it.
@@ -677,7 +677,7 @@ internal fun VideoTile(card: TvCard, onClick: () -> Unit, onFocused: () -> Unit 
                 onClick()
             },
             modifier = Modifier.fillMaxWidth().aspectRatio(if (tall) 9f / 16f else 16f / 9f).focusRequester(self)
-                // Holding OK opens the tile's menu (Play next, Watch later, Go to channel, Not
+                // Holding OK opens the tile's menu (Play next, Watch later, Open channel, Not
                 // interested); the menu gets this tile's focus handle to give focus back.
                 .okPress(card.key, onHold = menu?.let { open -> { open(card, self) } })
                 // Play on the remote plays the highlighted video, as in other TV apps.

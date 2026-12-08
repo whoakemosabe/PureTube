@@ -94,7 +94,7 @@ private fun VideoCard(item: FeedItem.Video, compact: Boolean, onAction: (HomeAct
     }
     Column(Modifier.testTag("feed-item-${item.id}")) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9).clip(RoundedCornerShape(if (compact) 0.dp else 12.dp))
-            .clickable(role = Role.Button) { openWatch() }
+            .tapOrHold(openWatch) { onAction(HomeAction.OpenMenu(item.id)) }
             .semanticsLabel("${item.title}, ${item.duration}")) {
             VideoArtwork(item.id, item.artwork, Modifier.fillMaxSize())
             FeedDurationBadge(item, Modifier.align(Alignment.BottomEnd).padding(if (small) 6.dp else 8.dp))
@@ -107,7 +107,7 @@ private fun VideoCard(item: FeedItem.Video, compact: Boolean, onAction: (HomeAct
                 Spacer(Modifier.width(8.dp))
             }
             Box(Modifier.weight(1f)) {
-                Column(Modifier.padding(end = if (compact) 12.dp else 0.dp).clickable(role = Role.Button) { openWatch() }) {
+                Column(Modifier.padding(end = if (compact) 12.dp else 0.dp).tapOrHold(openWatch) { onAction(HomeAction.OpenMenu(item.id)) }) {
                     AppText(rememberDeArrowTitle(item.id, item.title), Modifier.padding(end = 24.dp),
                         size = if (small) 14 else 16, line = if (small) 19 else 22, weight = FontWeight.Medium, maxLines = 2)
                     AppText(listOf(item.author, item.metadata).filter(String::isNotBlank).joinToString(" · "), Modifier.padding(top = 2.dp), size = 12, line = 18, color = DesignTokens.Secondary, maxLines = 1)
