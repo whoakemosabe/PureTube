@@ -208,6 +208,13 @@ class LocalStreamProxy(
     }
 
     override fun serve(session: IHTTPSession): Response {
+        val response = route(session)
+        requestLog.record(RequestLog.kind(session.method.name, session.uri, query(session, "seg") != null, header(session, "range") != null),
+            response.status?.requestStatus ?: 0)
+        return response
+    }
+
+    private fun route(session: IHTTPSession): Response {
         val expectedHost = if (listeningPort == 80) advertisedHost else "$advertisedHost:$listeningPort"
         val host = header(session, "host")?.trim()
         if (!expectedHost.equals(host, ignoreCase = true) &&
@@ -232,6 +239,46 @@ class LocalStreamProxy(
         }
         return serveGet(session, uri)
     }
+
+    /** What the receiver asked for and got, for the cast failure report. */
+    fun requestSummary(): String = requestLog.summary()
+
+    fun clearRequestSummary() = requestLog.clear()
+
+    /**
+     * Counts of proxy requests by kind and HTTP status. A failure report with no requests
+     * at all means the TV never reached the phone; a 403/5xx on segments means the upstream
+     * read failed; all 200s point at the receiver's decoder instead.
+     */
+    internal class RequestLog {
+        private val counts = linkedMapOf<String, Int>()
+
+        @Synchronized fun record(kind: String, status: Int) {
+            val key = "$kind $status"
+            if (counts.size < 32 || key in counts) counts[key] = (counts[key] ?: 0) + 1
+        }
+
+        @Synchronized fun summary(): String =
+            if (counts.isEmpty()) "none" else counts.entries.joinToString(", ") { (key, n) -> "$key x$n" }
+
+        @Synchronized fun clear() = counts.clear()
+
+        companion object {
+            fun kind(method: String, uri: String?, segment: Boolean, range: Boolean): String {
+                val path = uri.orEmpty()
+                val name = when {
+                    path.endsWith("/manifest.mpd") -> "manifest"
+                    path.endsWith("/stream/v") || path.endsWith("/stream/a") ->
+                        "stream-${path.last()}" + when { segment -> "-segment"; range -> "-range"; else -> "" }
+                    path.endsWith("/player") || path.endsWith(".js") -> "link"
+                    else -> "other"
+                }
+                return if (method == "GET") name else "$method $name"
+            }
+        }
+    }
+
+    private val requestLog = RequestLog()
 
     private fun serveGet(session: IHTTPSession, uri: String): Response = when {
         uri == "/player" -> servePlayer(header(session, "user-agent"))

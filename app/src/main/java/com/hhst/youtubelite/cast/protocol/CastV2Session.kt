@@ -58,8 +58,11 @@ class CastV2Session(
         /** Session ended without error: local [close] or the receiver closed the connection. Terminal. */
         fun onClosed()
 
-        /** Receiver rejected/aborted a LOAD ("LOAD_FAILED"/"LOAD_CANCELLED" or timeout). NON-terminal: app and channel stay up. */
-        fun onLoadFailed(type: String) {
+        /**
+         * Receiver rejected/aborted a LOAD ("LOAD_FAILED"/"LOAD_CANCELLED" or timeout). NON-terminal: app and channel stay up.
+         * [detail] is the receiver's own `detailedErrorCode`/`reason`, when it sent them.
+         */
+        fun onLoadFailed(type: String, detail: String?) {
         }
     }
 
@@ -168,7 +171,7 @@ class CastV2Session(
                 if (loadPending && loadRequestId == request) {
                     diagnostics.response("LOAD_TIMEOUT", request)
                     loadPending = false
-                    dispatch { listener.onLoadFailed("LOAD_TIMEOUT") }
+                    dispatch { listener.onLoadFailed("LOAD_TIMEOUT", null) }
                 }
             }, LOAD_TIMEOUT_MS)
             val message = JSONObject().apply {
@@ -381,7 +384,11 @@ class CastV2Session(
                 // Not a channel death; the session manager's auto-fallback hangs off onLoadFailed.
                 if (payload.optInt("requestId", loadRequestId) != loadRequestId) return
                 loadPending = false
-                dispatch { listener.onLoadFailed(type) }
+                val detail = loadFailureDetail(
+                    payload.optInt("detailedErrorCode", -1).takeIf { it >= 0 },
+                    payload.optString("reason"),
+                )
+                dispatch { listener.onLoadFailed(type, detail) }
             }
 
             else -> Unit
@@ -436,6 +443,17 @@ class CastV2Session(
         private const val LOAD_TIMEOUT_MS = 15_000L
 
         private const val MEDIA_POLL_INTERVAL_MS = 5_000L
+
+        /**
+         * The receiver's own error code and reason from a LOAD_FAILED: the code tells a decode or
+         * unsupported-format failure (1xx) from a manifest or segment fetch failure (3xx/4xx).
+         * Only a number and an upper-case token are kept; nothing else from the payload.
+         */
+        internal fun loadFailureDetail(code: Int?, reason: String?): String? {
+            val token = reason?.takeIf { it.matches(Regex("[A-Z_]{1,40}")) }
+            if (code == null && token == null) return null
+            return listOfNotNull(code?.let { "detailedErrorCode=$it" }, token?.let { "reason=$it" }).joinToString(" ")
+        }
 
         fun forDefaultMediaReceiver(host: String, port: Int, listener: Listener, network: Network? = null) =
             CastV2Session(host, port, DEFAULT_MEDIA_RECEIVER_APP_ID, listener, network = network)

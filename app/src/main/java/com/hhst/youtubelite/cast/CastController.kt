@@ -86,6 +86,8 @@ class CastController(
     private var chromecastActive = false
     private var discoveryUserEnabled = false
     private var loadingUpgrade = false
+    /** Stream picks and manifest shape of the last load, for the failure report. */
+    private var loadDetails: List<String> = emptyList()
     var urlRefresher: LocalStreamProxy.UrlRefresher? = null
         set(value) { field = value; proxy?.urlRefresher = value }
     var onSessionStarted: (() -> Unit)? = null
@@ -146,9 +148,9 @@ class CastController(
             } }
             override fun onLaunchError(reason: String) { trace.error("receiver_launch_failed", null); failed("launch", reason) }
             override fun onChannelError(reason: String) { trace.error("channel_failed", null); failed("connection", reason) }
-            override fun onLoadFailed(type: String) { main.post {
+            override fun onLoadFailed(type: String, detail: String?) { main.post {
                 if (generation == sessionGeneration && !loadingUpgrade) {
-                    reportFailure("load", type)
+                    reportFailure("load", listOfNotNull(type, detail).joinToString(" "))
                     finishSession(true, connected)
                 }
             } }
@@ -157,7 +159,8 @@ class CastController(
             } }
             private fun reportFailure(stage: String, reason: String) {
                 val device = CastDevice(id, endpoint.name, true)
-                val report = CastFailureReport.create("Chromecast", device, trace.context.videoId, stage, IllegalStateException(reason))
+                val details = loadDetails + listOfNotNull(proxy?.let { "Receiver requests: ${it.requestSummary()}" })
+                val report = CastFailureReport.create("Chromecast", device, trace.context.videoId, stage, IllegalStateException(reason), details)
                 _state.update { it.copy(failure = report) }
             }
             private fun failed(stage: String, reason: String) { main.post {
@@ -198,6 +201,7 @@ class CastController(
             ?: run { stopCasting(); return false }
         val p = (proxy?.takeIf { proxyHost == host } ?: freshProxy()) ?: run { stopCasting(); return false }
         if (!configureProxy(p, source)) { stopCasting(); return false }
+        p.clearRequestSummary()
         scheduleSidxUpgradeAndReceiverLoad(p, session, player, source, positionMs, autoplay)
         return true
     }
@@ -339,7 +343,7 @@ class CastController(
                 if (!upgrade || updated) {
                     val position = if (upgrade) player.currentPosition else positionMs
                     val play = if (upgrade) player.playWhenReady else autoplay
-                    loadOnReceiver(session, player, p.proxyUrl("/manifest.mpd?g=${p.currentConfigId()}"), source, position, upgrade, play)
+                    loadOnReceiver(session, player, p.proxyUrl("/manifest.mpd?g=${p.currentConfigId()}"), source, position, upgrade, play, segmentList = updated)
                 }
             }
         }
@@ -377,12 +381,24 @@ class CastController(
     private fun loadOnReceiver(
         session: CastV2Session, player: CastRemotePlayer, manifestUrl: String,
         source: CastSource, positionMs: Long, upgrade: Boolean = false,
-        autoplay: Boolean = true,
+        autoplay: Boolean = true, segmentList: Boolean = false,
     ) {
         if (currentSession !== session || !chromecastActive) return
         loadingUpgrade = upgrade && player.playbackState == Player.STATE_READY
+        loadDetails = listOf(
+            "Streams: video ${source.video?.let(::formatSummary) ?: "none"}; audio ${source.audio?.let(::formatSummary) ?: "in video"}",
+            "Manifest: ${if (segmentList) "segment list" else "segment base"}${if (upgrade) " (reload)" else ""}",
+        )
         player.loading(manifestUrl, source, positionMs, autoplay)
         session.load(manifestUrl, MimeTypes.APPLICATION_MPD, source.title, source.thumbnailUrl, positionMs.coerceAtLeast(0), source.author, autoplay)
+    }
+
+    private fun formatSummary(format: Format): String = buildString {
+        append(format.itag ?: "?")
+        append(' ').append(format.mimeType.substringBefore(';').trim().ifBlank { "?" })
+        format.codec?.let { append(' ').append(it.take(40)) }
+        if (format.height > 0) append(' ').append(format.height).append('p')
+        if (format.fps > 0) append(format.fps)
     }
 
     private fun Format.ranges() = LocalStreamProxy.StreamRanges(

@@ -36,7 +36,7 @@ class CastSoftwareReceiverAndroidTest {
                 override fun onLaunchError(reason: String) { failure.set(reason) }
                 override fun onChannelError(reason: String) { if (!closing.get()) failure.set(reason) }
                 override fun onClosed() { if (!closing.get()) failure.set("Receiver closed the session") }
-                override fun onLoadFailed(type: String) { failure.set(type) }
+                override fun onLoadFailed(type: String, detail: String?) { failure.set(type) }
             }, LocalCastNetwork.select(context.getSystemService(ConnectivityManager::class.java), host))
         fun await(label: String, condition: () -> Boolean) {
             val deadline = System.nanoTime() + 25_000_000_000L
