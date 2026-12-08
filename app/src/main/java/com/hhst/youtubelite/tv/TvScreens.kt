@@ -46,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
@@ -738,6 +739,10 @@ private fun PlayerControls(
                     onPanel, onLike, onDislike, onPlayPause, onPrevious, onNext,
                     onLoop = { engine.setLoopMode(toggledLoop(snapshot.loopMode)) }, onDownload = onDownload,
                     onQuickPick = { panel, key -> applyPick(panel, key, engine) {} })
+                // Paid or members-only: a plain sentence, nothing to retry.
+                snapshot.notice?.let {
+                    Text(stringResource(it.textRes()), color = TvColors.Text, maxLines = 2, modifier = Modifier.padding(top = 12.dp))
+                }
                 snapshot.error?.let {
                     Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(it, color = TvColors.Red, maxLines = 2, modifier = Modifier.weight(1f, fill = false))

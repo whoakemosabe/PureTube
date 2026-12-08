@@ -514,7 +514,7 @@ fun PlayerSurface(
 
                     if (state.notice != null && !state.locked && !pip) {
                         Text(
-                            text = stringResource(R.string.player_payment_required),
+                            text = stringResource(state.notice.textRes()),
                             color = Color.White,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             modifier = Modifier.align(Alignment.Center).fillMaxWidth().padding(24.dp)

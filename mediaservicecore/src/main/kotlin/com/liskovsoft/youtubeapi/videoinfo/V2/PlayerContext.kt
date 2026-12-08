@@ -10,7 +10,10 @@ data class PlayerTokenRequest(val client: PlayerClient, val videoId: String, val
 data class PlayerToken(val value: String, val expiresAtMs: Long) { override fun toString() = "PlayerToken(expiresAtMs=$expiresAtMs)" }
 interface PlayerTokenProvider { fun token(request: PlayerTokenRequest): PlayerToken? }
 
-enum class PlayerAccessRestriction { PAYMENT_REQUIRED, LOGIN_REQUIRED }
+enum class PlayerAccessRestriction { PAYMENT_REQUIRED, LOGIN_REQUIRED, MEMBERS_ONLY }
+
+/** [RequestError.detail] of a rejection that only channel members can get past. */
+const val MEMBERS_ONLY_DETAIL = "members_only"
 
 internal fun playerAccessRestriction(status: String?, reason: String?): PlayerAccessRestriction? {
     if (status == "OK" || status == null) return null
@@ -21,8 +24,11 @@ internal fun playerAccessRestriction(status: String?, reason: String?): PlayerAc
         "purchase or rent", "buy or rent", "需付费观看", "需要付费才能观看", "需付費觀看",
         "需要付費才能觀看", "购买此视频", "購買這部影片", "租借這部影片")
         .any(text::contains)
+    // A channel membership perk: "Join this channel to get access to members-only content".
+    val members = listOf("members-only", "members only", "join this channel").any(text::contains)
     return when {
         paid -> PlayerAccessRestriction.PAYMENT_REQUIRED
+        members -> PlayerAccessRestriction.MEMBERS_ONLY
         status == "LOGIN_REQUIRED" -> PlayerAccessRestriction.LOGIN_REQUIRED
         else -> null
     }
@@ -102,7 +108,8 @@ fun loadPlayer(videoId: String, context: RequestContext, http: HttpClient = JvmH
             if (!selectPlayback(fetched, preference).hasSource()) {
                 val status = fetched.status?.takeIf { it != "OK" && it.matches(Regex("[A-Z_]{1,48}")) }
                 return@run rejected(RequestError(RequestFailure.UNSUPPORTED,
-                    status?.let { "playability_${it.lowercase(Locale.ROOT)}" } ?: "no_matching_format"),
+                    status?.let { "playability_${it.lowercase(Locale.ROOT)}" } ?: "no_matching_format",
+                    detail = MEMBERS_ONLY_DETAIL.takeIf { restriction == PlayerAccessRestriction.MEMBERS_ONLY }),
                     fetched.copy(hasDirectUrl = false, hasHls = false, hasMuxed = false,
                         hlsUrl = null, dashUrl = null, sabrUrl = null))
             }

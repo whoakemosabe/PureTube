@@ -822,13 +822,15 @@ class PlaybackEngine(
                 throw t
             }
             if (!stillCurrent(generation)) return
-            if ((t as? PlaybackResolutionException)?.paymentRequired == true) {
-                preparing.finish(DiagnosticOutcome.DEFERRED, "payment_required")
-                if (diagnosticContext === context) playbackOperation?.finish(DiagnosticOutcome.DEFERRED, "payment_required")
+            val notice = (t as? PlaybackResolutionException)?.accessNotice
+            if (notice != null) {
+                val reason = notice.name.lowercase()
+                preparing.finish(DiagnosticOutcome.DEFERRED, reason)
+                if (diagnosticContext === context) playbackOperation?.finish(DiagnosticOutcome.DEFERRED, reason)
                 player.pause()
                 userWantsPlay = false
                 _snapshot.value = _snapshot.value.copy(isBuffering = false, isPlaying = false,
-                    userWantsPlay = false, notice = PlaybackNotice.PAYMENT_REQUIRED,
+                    userWantsPlay = false, notice = notice,
                     error = null, failureReport = null)
                 return
             }

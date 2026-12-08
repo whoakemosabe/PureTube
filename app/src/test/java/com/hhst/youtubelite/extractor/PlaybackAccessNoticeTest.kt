@@ -49,4 +49,15 @@ class PlaybackAccessNoticeTest {
             RequestError(RequestFailure.HTTP, "http_403", status = 403), 1)).paymentRequired)
         assertFalse(result(attempts + attempts.first().copy(authenticated = true)).paymentRequired)
     }
+
+    @Test fun membersOnlyIsANoticeEvenWithoutAttemptsOfItsOwn() {
+        // A load shared with another screen's request: no attempts, only the final error.
+        val shared = PlaybackResolutionException(RequestError(RequestFailure.UNSUPPORTED, "playability_unplayable",
+            detail = MEMBERS_ONLY_DETAIL), PlaybackResolutionDiagnostics("AUTHENTICATED", "fixture", 0, emptyList()))
+        assertEquals(PlaybackNotice.MEMBERS_ONLY, shared.accessNotice)
+        assertEquals(PlaybackNotice.MEMBERS_ONLY, denied(RequestFailure.UNSUPPORTED, PlayerAccessRestriction.MEMBERS_ONLY).accessNotice)
+        assertEquals(PlaybackNotice.PAYMENT_REQUIRED, denied(RequestFailure.UNSUPPORTED, PlayerAccessRestriction.PAYMENT_REQUIRED).accessNotice)
+        assertNull(denied(RequestFailure.UNSUPPORTED, null).accessNotice)
+        assertNull(denied(RequestFailure.TRANSPORT, PlayerAccessRestriction.MEMBERS_ONLY).accessNotice)
+    }
 }

@@ -358,6 +358,25 @@ class PlaybackResolutionException(val error: RequestError, val diagnostics: Play
         return login.none { it.authenticated } &&
             (paid.any { it.authenticated } || (paid.isNotEmpty() && login.isEmpty()))
     }
+
+    /**
+     * Every client was told the video is a channel-membership perk. Read from the final error
+     * too: a load shared with another screen's request carries no attempts of its own.
+     */
+    val membersOnly: Boolean get() {
+        if (error.kind != RequestFailure.UNSUPPORTED) return false
+        val attempts = diagnostics?.attempts.orEmpty()
+        if (attempts.any { it.status == "OK" }) return false
+        return error.detail == com.liskovsoft.youtubeapi.videoinfo.V2.MEMBERS_ONLY_DETAIL ||
+            attempts.any { it.restriction == com.liskovsoft.youtubeapi.videoinfo.V2.PlayerAccessRestriction.MEMBERS_ONLY }
+    }
+
+    /** A video this account can't open (paid or members-only): a notice, not a failure. */
+    val accessNotice: com.hhst.youtubelite.player.engine.PlaybackNotice? get() = when {
+        paymentRequired -> com.hhst.youtubelite.player.engine.PlaybackNotice.PAYMENT_REQUIRED
+        membersOnly -> com.hhst.youtubelite.player.engine.PlaybackNotice.MEMBERS_ONLY
+        else -> null
+    }
 }
 
 data class PlaybackResolutionDiagnostics(val accountState: String, val configurationSource: String,
