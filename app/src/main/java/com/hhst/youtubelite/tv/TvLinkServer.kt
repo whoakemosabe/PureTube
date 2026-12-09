@@ -270,14 +270,7 @@ internal class TvLinkServer(
 
     private fun pairedNames() = store.peers().map { it.name }
 
-    /** The TV's IPv4 address on the home network, or null when it has none. */
-    private fun localAddress(): String? = runCatching {
-        NetworkInterface.getNetworkInterfaces().toList()
-            .filter { it.isUp && !it.isLoopback }
-            .flatMap { it.inetAddresses.toList() }
-            .filterIsInstance<Inet4Address>()
-            .firstOrNull { it.isSiteLocalAddress }?.hostAddress
-    }.getOrNull()
+    private fun localAddress(): String? = tvLocalAddress()
 
     private fun tvName(): String =
         runCatching { Settings.Global.getString(appContext.contentResolver, Settings.Global.DEVICE_NAME) }.getOrNull()
@@ -293,3 +286,12 @@ internal class TvLinkServer(
         private const val IDLE_TIMEOUT_MS = 30_000
     }
 }
+
+/** The TV's IPv4 address on the home network, or null when it has none. */
+internal fun tvLocalAddress(): String? = runCatching {
+    NetworkInterface.getNetworkInterfaces().toList()
+        .filter { it.isUp && !it.isLoopback }
+        .flatMap { it.inetAddresses.toList() }
+        .filterIsInstance<Inet4Address>()
+        .firstOrNull { it.isSiteLocalAddress }?.hostAddress
+}.getOrNull()

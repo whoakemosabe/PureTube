@@ -19,7 +19,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -121,6 +123,7 @@ internal const val ACTION_ACCOUNT = "account"
 internal const val ACTION_PHONES = "phones"
 internal const val ACTION_UPDATES = "updates"
 internal const val ACTION_CLEAR_SEARCH = "clear_search"
+internal const val ACTION_SEND_LOG = "send_log"
 
 /** Every phone setting that means something on a TV. Gestures, PiP and haptics don't. */
 internal val TV_SETTING_GROUPS = listOf(
@@ -178,7 +181,8 @@ internal val TV_SETTING_GROUPS = listOf(
         TvAction(ACTION_CLEAR_SEARCH, "Clear search history"),
         TvToggle(PreferenceKeys.DATA_SAVER, "Data saver", "Lower quality and smaller thumbnails"),
     ), AppIcon.Lock),
-    TvToggleGroup("About", listOf(TvAction(ACTION_UPDATES, "Check for updates")), AppIcon.Info),
+    TvToggleGroup("About", listOf(TvAction(ACTION_UPDATES, "Check for updates"),
+        TvAction(ACTION_SEND_LOG, "Send diagnostic log")), AppIcon.Info),
 )
 
 /**
@@ -204,6 +208,9 @@ internal fun SettingsSection(
     val groupFocus = remember { TV_SETTING_GROUPS.map { FocusRequester() } }
     val firstSetting = remember { FocusRequester() }
     var picking by remember { mutableStateOf<TvChoice?>(null) }
+    // Send diagnostic log: null closed, Writing while the log is written, then the code to scan.
+    var logShare by remember { mutableStateOf<LogShareUi?>(null) }
+    val logRow = remember { FocusRequester() }
     // The row a list was opened from, to come back to when it closes.
     var returnToRow by remember { mutableStateOf<FocusRequester?>(null) }
     val scope = rememberCoroutineScope()
@@ -214,6 +221,16 @@ internal fun SettingsSection(
     fun act(action: TvAction) { when (action.id) {
         ACTION_ACCOUNT -> if (account != null) onSignOut() else onSignIn()
         ACTION_PHONES -> onForgetPhones()
+        ACTION_SEND_LOG -> {
+            logShare = LogShareUi.Writing
+            scope.launch {
+                val offer = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { com.hhst.youtubelite.tv.TvLogShare.start(context) }.getOrNull()
+                }
+                if (logShare == LogShareUi.Writing) logShare = offer?.let(LogShareUi::Ready) ?: LogShareUi.Failed
+                else com.hhst.youtubelite.tv.TvLogShare.stop()
+            }
+        }
         ACTION_CLEAR_SEARCH -> {
             settings.clearSearchHistory()
             android.widget.Toast.makeText(context, "Search history cleared", android.widget.Toast.LENGTH_SHORT).show()
@@ -286,7 +303,8 @@ internal fun SettingsSection(
                                 returnToRow = me
                             }, base.then(cell).focusRequester(me), summary = options?.label(current), opens = true)
                         }
-                        is TvAction -> TvMenuRow(actionTitle(setting, account), { act(setting) }, base.then(cell),
+                        is TvAction -> TvMenuRow(actionTitle(setting, account), { act(setting) },
+                            base.then(cell).then(if (setting.id == ACTION_SEND_LOG) Modifier.focusRequester(logRow) else Modifier),
                             summary = actionSummary(setting, account, link, version),
                             enabled = setting.id != ACTION_PHONES || link.pairedPhones.isNotEmpty())
                     }
@@ -294,6 +312,19 @@ internal fun SettingsSection(
             }
             }
             }
+        }
+    }
+    logShare?.let { share ->
+        val close = {
+            logShare = null
+            com.hhst.youtubelite.tv.TvLogShare.stop()
+            scope.launch { com.hhst.youtubelite.tv.requestFocusSoon(logRow) }
+            Unit
+        }
+        androidx.activity.compose.BackHandler(onBack = close)
+        DisposableEffect(Unit) { onDispose { com.hhst.youtubelite.tv.TvLogShare.stop() } }
+        com.hhst.youtubelite.tv.TvSidePanel("Send diagnostic log", eyebrow = "About") {
+            LogSharePanel(share, close)
         }
     }
     picking?.let { choice ->
@@ -337,6 +368,7 @@ private fun actionSummary(action: TvAction, account: String?, link: TvLinkUiStat
     ACTION_ACCOUNT -> if (account != null) "Signed in as $account" else "See your subscriptions, history and playlists"
     ACTION_PHONES -> if (link.pairedPhones.isEmpty()) "No paired phones" else link.pairedPhones.joinToString(", ")
     ACTION_CLEAR_SEARCH -> "Forget past searches on this TV"
+    ACTION_SEND_LOG -> "Get this TV's log on your phone, to send when something goes wrong"
     ACTION_UPDATES -> updateSummary(UpdateWatch.ui, version, UpdateWatch.waitingVersion)
     else -> ""
 }
@@ -350,4 +382,35 @@ internal fun updateSummary(ui: UpdateUi, installed: String, waiting: String?): S
     waiting != null -> "You have $installed. Press to see what's new and install."
     ui is UpdateUi.UpToDate -> "You have the latest version, $installed."
     else -> "You have Puretube $installed."
+}
+
+internal sealed interface LogShareUi {
+    data object Writing : LogShareUi
+    data object Failed : LogShareUi
+    data class Ready(val offer: com.hhst.youtubelite.tv.TvLogShare.Offer) : LogShareUi
+}
+
+/** The code to scan with the phone, the address for typing, and a Done button. */
+@Composable
+private fun LogSharePanel(share: LogShareUi, onDone: () -> Unit) {
+    val done = remember { FocusRequester() }
+    LaunchedEffect(Unit) { com.hhst.youtubelite.tv.requestFocusSoon(done) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        when (share) {
+            LogShareUi.Writing -> Text("Writing the log…", color = TvColors.Text, style = MaterialTheme.typography.titleMedium)
+            LogShareUi.Failed -> Text("This TV isn't on Wi-Fi, so the log can't reach your phone. Connect the TV and try again.",
+                color = TvColors.Text, style = MaterialTheme.typography.bodyLarge)
+            is LogShareUi.Ready -> {
+                Text("Point your phone's camera at the code and open the link. The phone downloads the log, then send it on from there.",
+                    color = TvColors.Text, style = MaterialTheme.typography.bodyLarge)
+                androidx.compose.foundation.Image(share.offer.qr.asImageBitmap(), contentDescription = "Code for the log",
+                    modifier = Modifier.size(220.dp))
+                Text("Or type: ${share.offer.url}", color = TvColors.Muted, style = MaterialTheme.typography.bodyMedium)
+                Text("Your phone must be on the same Wi-Fi. The link works for 10 minutes.",
+                    color = TvColors.Muted, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        TvMenuRow("Done", onDone, Modifier.focusRequester(done))
+    }
 }
