@@ -119,10 +119,12 @@ class PlaybackEngine(
             .build()
     }
 
+    private val television = runCatching { com.hhst.youtubelite.tv.TvDevice.isTelevision(context) }.getOrDefault(false)
+
     internal val player: ExoPlayer = ExoPlayer.Builder(context)
         .setRenderersFactory(PlaybackRenderersFactory(context).setEnableDecoderFallback(true))
         .setTrackSelector(trackSelector)
-        .setLoadControl(defaultLoadControl(runCatching { com.hhst.youtubelite.tv.TvDevice.isTelevision(context) }.getOrDefault(false)))
+        .setLoadControl(defaultLoadControl(television))
         .setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA)
@@ -255,6 +257,9 @@ class PlaybackEngine(
         val context = attempt.diagnosticRoot.child().copy(generation = generation)
         diagnosticContext = context
         playbackOperation = AppLog.operation(AppLog.Category.PLAYER, "playback", context)
+        val heap = Runtime.getRuntime().maxMemory()
+        playerLog("buffer_budget", mapOf("budget_mb" to mediaBufferBudgetBytes(heap, television) / (1024 * 1024),
+            "heap_mb" to heap / (1024 * 1024), "television" to television))
         return context
     }
     private val performance = PlaybackPerformanceMonitor { kind, state, fields ->
