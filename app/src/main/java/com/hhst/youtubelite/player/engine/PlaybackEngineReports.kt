@@ -23,6 +23,8 @@ internal fun PlaybackEngine.playbackFailed(t: Throwable): String {
     val verification = causes.filterIsInstance<PlaybackResolutionException>()
         .any { it.error.kind == com.liskovsoft.youtubeapi.videoinfo.V2.RequestFailure.VERIFICATION }
     return appContext.getString(when {
+        PlaybackSignInRecovery.askToSignInAgain(t, com.hhst.youtubelite.data.media.MediaSession.signedIn(),
+            android.os.SystemClock.elapsedRealtime(), signInRenewedAtMs) -> R.string.player_sign_in_again
         verification -> R.string.player_verification_required
         causes.any { it.message == "LIVE_STREAM_SOURCE_UNAVAILABLE" } -> R.string.player_live_unavailable
         else -> PlaybackNetworkMessage.resource(t, AndroidDiagnosticState.networkSnapshot()["connected"] as? Boolean)

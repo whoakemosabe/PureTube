@@ -18,4 +18,6 @@ class AccountToken(initial: AccessToken, private val client: SignInClient, priva
         if (result.ok) current = result.value!!
         return result
     }
+    /** Treats the access token as expired, so the next [token] call refreshes it even if its clock says it is fine. */
+    @Synchronized fun invalidate() { current = current.copy(expiresAtMs = 0) }
 }

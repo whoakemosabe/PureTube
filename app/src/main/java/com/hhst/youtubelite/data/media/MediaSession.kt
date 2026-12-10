@@ -257,6 +257,27 @@ object MediaSession {
     }
 
     /**
+     * Recovers a sign-in that went stale without being revoked: every read fails (YouTube asks
+     * for verification) although the token has not expired yet. Does what signing out and back
+     * in does, without dropping the account: forces a new access token and starts a new
+     * identity generation, so caches and in-flight reads of the stale session are dropped.
+     * Worker threads only. Returns false when there is no sign-in to renew, or the refresh failed.
+     */
+    fun renewSignIn(): Boolean {
+        val active = synchronized(lock) {
+            if (anonymousMode) return false
+            token?.also { it.invalidate() } ?: return false
+        }
+        val renewed = try { freshContext().accessToken != null } catch (e: Exception) { false }
+        synchronized(lock) {
+            if (token !== active) return false
+            identityEpoch += 1
+            changed()
+        }
+        return renewed
+    }
+
+    /**
      * Commits a sign-in. With [expectedGeneration], it commits only if no sign-in, sign-out or
      * account switch happened since that generation was read, and returns whether it did.
      */

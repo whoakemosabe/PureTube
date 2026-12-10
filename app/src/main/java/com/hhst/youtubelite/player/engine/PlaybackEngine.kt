@@ -601,6 +601,9 @@ class PlaybackEngine(
         }
     }
 
+    /** When a stale sign-in was last renewed after a failed load (elapsed realtime); see [PlaybackSignInRecovery]. */
+    @Volatile internal var signInRenewedAtMs: Long? = null
+
     internal var audioPreference: String? = null
     /** The video the viewer last picked captions on (or off) for; their pick beats the default there. */
     internal var captionChosenFor: String? = null
@@ -837,6 +840,19 @@ class PlaybackEngine(
                 _snapshot.value = _snapshot.value.copy(isBuffering = false, isPlaying = false,
                     userWantsPlay = false, notice = notice,
                     error = null, failureReport = null)
+                return
+            }
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (PlaybackSignInRecovery.shouldRenew(t, com.hhst.youtubelite.data.media.MediaSession.signedIn(), now, signInRenewedAtMs)) {
+                // Signing out and back in fixed this by hand; do the same without losing the account.
+                signInRenewedAtMs = now
+                val renewed = withContext(Dispatchers.IO) { com.hhst.youtubelite.data.media.MediaSession.renewSignIn() }
+                playerLog("signin_renewed", mapOf("ok" to renewed))
+                if (stillCurrent(generation)) {
+                    preparing.finish(DiagnosticOutcome.DEFERRED, "signin_renewed")
+                    if (diagnosticContext === context) playbackOperation?.finish(DiagnosticOutcome.DEFERRED, "signin_renewed")
+                    retry()
+                }
                 return
             }
             preparing.finish(DiagnosticOutcome.FAILURE, "prepare_failed", t)

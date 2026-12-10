@@ -189,6 +189,30 @@ class MediaSessionTest {
         assertEquals("fresh-access", store.read(MediaSession.KEY_ACCESS_TOKEN))
     }
 
+    @Test fun renewSignInRefreshesAnUnexpiredTokenAndStartsANewGeneration() {
+        var calls = 0
+        val refreshHttp = object : HttpClient {
+            override fun execute(request: HttpRequest): HttpReply { calls++
+                return HttpReply(200, """{"access_token":"renewed-access","expires_in":3600}""", emptyMap()) }
+        }
+        MediaSession.tokenFactory = { initial, client -> AccountToken(initial, client, refreshHttp) }
+        MediaSession.completeSignIn(client(), token(), accounts())
+        val before = MediaSession.snapshot()
+        assertTrue(MediaSession.renewSignIn())
+        assertEquals(1, calls)
+        val after = MediaSession.snapshot()
+        assertTrue(after.signedIn)
+        assertEquals("renewed-access", after.accessToken)
+        assertTrue(after.generation > before.generation)
+        assertEquals("refresh", store.read(MediaSession.KEY_REFRESH_TOKEN))
+    }
+
+    @Test fun renewSignInDoesNothingWhenSignedOut() {
+        val generation = MediaSession.snapshot().generation
+        assertFalse(MediaSession.renewSignIn())
+        assertEquals(generation, MediaSession.snapshot().generation)
+    }
+
     @Test fun freshContextKeepsTheCachedTokenWhileItIsValid() {
         var calls = 0
         val counting = object : HttpClient {
