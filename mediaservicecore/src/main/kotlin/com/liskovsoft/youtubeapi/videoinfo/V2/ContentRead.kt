@@ -77,7 +77,9 @@ private fun contentItem(type: String, item: Json.Obj): MediaItem? {
     val kind = when (val expected = contentRenderers.getValue(type)) {
         "tile", "lockup" -> when {
             playlist -> "playlist"
-            watch != null -> if (command?.obj("reelWatchEndpoint") != null) "short" else "video"
+            // Short lockups can open through a plain watchEndpoint; their contentType still says SHORT.
+            watch != null -> if (command?.obj("reelWatchEndpoint") != null ||
+                item.text("contentType") == "LOCKUP_CONTENT_TYPE_SHORT") "short" else "video"
             id.startsWith("UC") -> "channel"
             browse != null || item.text("contentType")?.contains("PLAYLIST") == true -> "playlist"
             else -> "video"

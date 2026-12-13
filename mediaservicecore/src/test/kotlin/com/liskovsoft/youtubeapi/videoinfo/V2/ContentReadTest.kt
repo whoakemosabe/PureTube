@@ -48,4 +48,9 @@ class ContentReadTest {
         assertEquals("PLlist", item.id)
         assertEquals("PLlist", item.playlistId)
     }
+
+    @Test fun readsAShortLockupThatOpensThroughAWatchEndpointAsAShort() {
+        val body = """{"contents":[{"lockupViewModel":{"contentId":"abcdefghijk","contentType":"LOCKUP_CONTENT_TYPE_SHORT","rendererContext":{"commandContext":{"onTap":{"innertubeCommand":{"watchEndpoint":{"videoId":"abcdefghijk"}}}}}}},{"lockupViewModel":{"contentId":"12345678901","contentType":"LOCKUP_CONTENT_TYPE_VIDEO","rendererContext":{"commandContext":{"onTap":{"innertubeCommand":{"watchEndpoint":{"videoId":"12345678901"}}}}}}}]}"""
+        assertEquals(listOf("short", "video"), searchPage(body).items.map { it.kind })
+    }
 }
