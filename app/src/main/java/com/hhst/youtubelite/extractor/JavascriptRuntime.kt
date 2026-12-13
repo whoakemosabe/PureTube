@@ -2,6 +2,10 @@ package com.hhst.youtubelite.extractor
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.hardware.display.DisplayManager
+import android.util.DisplayMetrics
+import android.view.Display
+import android.view.View
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.webkit.JavascriptInterface
@@ -227,6 +231,11 @@ internal class HiddenJavascriptRuntime(
     private val timers: WebViewTimerOccupancy,
     private val owner: WebViewTimerOwner,
     private val userAgent: String,
+    /**
+     * BotGuard reads the page it runs in: a WebView with no storage, never laid out (0x0), looks
+     * like a bot. The PO token runtime gets DOM storage and the screen's size, like a real page.
+     */
+    private val pageLike: Boolean = false,
 ) : JavascriptRuntime {
     private val main = AndroidWebViewMainGate()
     private val pending = ConcurrentHashMap<Long, SettableFuture<String>>()
@@ -245,8 +254,9 @@ internal class HiddenJavascriptRuntime(
                 settings.blockNetworkLoads = true
                 settings.allowFileAccess = false
                 settings.allowContentAccess = false
-                settings.domStorageEnabled = false
+                settings.domStorageEnabled = pageLike
                 settings.userAgentString = userAgent
+                if (pageLike) layOutAtScreenSize(this)
                 addJavascriptInterface(Callbacks(), "JsResult")
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
@@ -261,6 +271,19 @@ internal class HiddenJavascriptRuntime(
             }
         }
         await(ready, 5_000, context) { close() }
+    }
+
+    /** The whole screen, system bars included: an application context's metrics leave them out. */
+    @Suppress("DEPRECATION")
+    private fun layOutAtScreenSize(view: WebView) {
+        val metrics = DisplayMetrics()
+        val display = app.getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)
+        if (display != null) display.getRealMetrics(metrics) else metrics.setTo(app.resources.displayMetrics)
+        val width = metrics.widthPixels.coerceAtLeast(1)
+        val height = metrics.heightPixels.coerceAtLeast(1)
+        view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+        view.layout(0, 0, width, height)
     }
 
     private inner class Callbacks {

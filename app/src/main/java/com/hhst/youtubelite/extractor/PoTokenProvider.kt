@@ -87,7 +87,7 @@ class PoTokenProvider(
             if (it <= 0) throw IOException("PO_INITIALIZATION_TIMEOUT")
         }
         fun loadedRuntime(): HiddenJavascriptRuntime {
-            return runtime ?: HiddenJavascriptRuntime(app, timers, WebViewTimerOwner.POTOKEN, context.session.userAgent).also {
+            return runtime ?: HiddenJavascriptRuntime(app, timers, WebViewTimerOwner.POTOKEN, context.session.userAgent, pageLike = true).also {
                 runtime = it
                 val bundle = app.assets.open("potoken/bgutils.js").bufferedReader().use { input -> input.readText() }
                 it.evaluate(bundle + "\n'loaded'", remaining(), context)
