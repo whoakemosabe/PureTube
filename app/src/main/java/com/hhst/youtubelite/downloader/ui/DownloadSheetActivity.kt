@@ -8,6 +8,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -22,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.hhst.youtubelite.R
@@ -83,9 +85,15 @@ class DownloadSheetActivity : ComponentActivity() {
                     )
                     finish()
                 }
+                // Once the sheet is done only the message is left, but this activity still covers
+                // the app: a touch anywhere but the message closes it at once (LiTube #413).
+                val done = result != null || reject != null
                 Box(Modifier.fillMaxSize()) {
+                    if (done) Box(Modifier.fillMaxSize().pointerInput(Unit) {
+                        detectTapGestures(onPress = { finish() })
+                    })
                     when {
-                        result != null || reject != null -> Unit
+                        done -> Unit
                         !videoId.isNullOrBlank() -> SingleVideoConfirmSheet(
                             videoId = videoId,
                             title = intent.getStringExtra(DownloadUi.EXTRA_TITLE).orEmpty(),
