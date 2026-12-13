@@ -35,4 +35,16 @@ class ContentLinkTest {
         assertNull(ContentLink.parse("http://youtube.com:8080/watch?v=aqz-KE-bpKQ"))
         assertNull(ContentLink.parse("ftp://youtube.com/watch?v=aqz-KE-bpKQ"))
     }
+
+    @Test
+    fun vndYoutubeLinksFromOtherAppsOpenTheVideo() {
+        for (link in listOf("vnd.youtube:aqz-KE-bpKQ", "vnd.youtube://aqz-KE-bpKQ", "VND.YOUTUBE:aqz-KE-bpKQ"))
+            assertEquals(link, ContentLink.Video("aqz-KE-bpKQ"), ContentLink.watchUrlFromVnd(link)?.let(ContentLink::parse))
+        assertEquals(ContentLink.Video("aqz-KE-bpKQ", 30),
+            ContentLink.watchUrlFromVnd("vnd.youtube:aqz-KE-bpKQ?t=30")?.let(ContentLink::parse))
+        assertEquals(ContentLink.Video("aqz-KE-bpKQ", 62),
+            ContentLink.watchUrlFromVnd("vnd.youtube://aqz-KE-bpKQ?feature=x&t=1m2s")?.let(ContentLink::parse))
+        for (bad in listOf(null, "", "vnd.youtube:", "vnd.youtube:short", "vnd.youtube:aqz-KE-bpKQ&x", "https://youtu.be/aqz-KE-bpKQ"))
+            assertNull(bad, ContentLink.watchUrlFromVnd(bad))
+    }
 }

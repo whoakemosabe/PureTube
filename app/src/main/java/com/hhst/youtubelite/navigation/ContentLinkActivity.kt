@@ -11,7 +11,8 @@ class ContentLinkActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val url = if (intent.action == Intent.ACTION_VIEW || intent.action == Intent.ACTION_SEND) {
-            DownloadShareParser.extractUrl(intent.dataString ?: intent.getStringExtra(Intent.EXTRA_TEXT))
+            ContentLink.watchUrlFromVnd(intent.dataString)
+                ?: DownloadShareParser.extractUrl(intent.dataString ?: intent.getStringExtra(Intent.EXTRA_TEXT))
         } else null
         val link = url?.let(ContentLink::parse)
         if (link is ContentLink.Video || link is ContentLink.Short) {

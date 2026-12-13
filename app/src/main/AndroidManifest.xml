@@ -112,6 +112,13 @@
                 <data android:host="music.youtube.com" />
                 <data android:host="youtu.be" />
             </intent-filter>
+            <!-- vnd.youtube:ID and vnd.youtube://ID, which some apps and launchers send for videos. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="vnd.youtube" />
+            </intent-filter>
             <!-- text/plain is intentionally broad: intent filters cannot match URL content;
                  non-link shares are handled by the home screen. -->
             <intent-filter>

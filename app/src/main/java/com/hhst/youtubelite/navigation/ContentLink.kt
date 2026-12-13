@@ -24,6 +24,21 @@ sealed interface ContentLink {
             }.getOrNull()
         }
 
+        /**
+         * Other apps open YouTube videos with vnd.youtube links: hierarchical vnd.youtube://ID or
+         * opaque vnd.youtube:ID, either with ?t=. Rewritten to the watch link [parse] reads.
+         */
+        fun watchUrlFromVnd(value: String?): String? {
+            val raw = value?.trim() ?: return null
+            if (!raw.startsWith("vnd.youtube:", ignoreCase = true)) return null
+            val rest = raw.substring("vnd.youtube:".length).removePrefix("//")
+            val id = rest.substringBefore('?').substringBefore('#').trimEnd('/')
+            if (!id.matches(Regex("[A-Za-z0-9_-]{11}"))) return null
+            val t = rest.substringAfter('?', "").substringBefore('#').split('&')
+                .firstOrNull { it.startsWith("t=") }?.removePrefix("t=")?.let(::timestamp)
+            return "https://www.youtube.com/watch?v=$id" + (t?.let { "&t=$it" } ?: "")
+        }
+
         fun parse(value: String): ContentLink? = runCatching {
             val uri = URI(value)
             val host = uri.host?.lowercase() ?: return null
