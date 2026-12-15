@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -145,13 +144,14 @@ private fun SubscriptionChannelRow(
     onFocused: () -> Unit,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    // A pill, like every other highlight on the TV.
+    val shape = com.hhst.youtubelite.tv.TvMenu.RowShape
     Surface(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(48.dp).onFocusChanged { if (it.isFocused) onFocused() },
+        modifier = Modifier.fillMaxWidth().height(44.dp).onFocusChanged { if (it.isFocused) onFocused() },
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (selected) Color.White.copy(alpha = 0.14f) else Color.Transparent,
+            containerColor = if (selected) TvColors.Frost else Color.Transparent,
             contentColor = TvColors.Text,
             focusedContainerColor = TvColors.Focused,
             focusedContentColor = TvColors.OnFocused,

@@ -59,7 +59,10 @@ enum class TvSection(val label: String, val needsAccount: Boolean = false, val e
     Home("Home"),
     Shorts("Shorts"),
     Subscriptions("Subscriptions", needsAccount = true),
+    /** Read for Subscriptions' channel list; it has no screen or sidebar entry of its own. */
     Channels("Channels", needsAccount = true),
+    /** History, Playlists, Watch later and Downloads under one entry, as on YouTube TV. */
+    Library("Library"),
     History("History", needsAccount = true),
     Playlists("Playlists", needsAccount = true),
     WatchLater("Watch later", needsAccount = true),

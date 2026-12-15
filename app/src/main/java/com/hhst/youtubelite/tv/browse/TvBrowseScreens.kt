@@ -97,6 +97,7 @@ private val TvSection.icon: AppIcon get() = when (this) {
     TvSection.Shorts -> AppIcon.Shorts
     TvSection.Subscriptions -> AppIcon.Subscriptions
     TvSection.Channels -> AppIcon.ChannelGrid
+    TvSection.Library -> AppIcon.Bookmark
     TvSection.History -> AppIcon.Clock
     TvSection.Playlists -> AppIcon.Playlist
     TvSection.WatchLater -> AppIcon.Bookmark
@@ -154,6 +155,8 @@ internal fun TvBrowse(
     val entry = remember { TvEntry() }
     // Read here, so picking a filter swaps the list under it straight away.
     val subscriptionsFilter by browse.subscriptionsFilter.collectAsStateWithLifecycle()
+    // Library's tab stays where you left it while you visit other sections.
+    var libraryTab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(TvSection.History) }
     var sectionMenu by remember { mutableStateOf<TvSection?>(null) }
     var lastHeld by remember { mutableStateOf<TvSection?>(null) }
     val heldFocus = remember { FocusRequester() }
@@ -339,6 +342,19 @@ internal fun TvBrowse(
                             browse.select(TvSection.Search)
                         })
                         TvSection.Downloads -> DownloadsSection(onOpenDownloads)
+                        TvSection.Library -> Column(Modifier.fillMaxSize()) {
+                            SectionTitle(section.label)
+                            ChipRow(LIBRARY_TABS, libraryTab, { it.label }, { libraryTab = it },
+                                Modifier.padding(start = 40.dp, bottom = 4.dp).focusRestorer())
+                            val tab = libraryTab
+                            when {
+                                tab == TvSection.Downloads -> DownloadsSection(onOpenDownloads)
+                                !browse.signedIn -> NeedsAccount(tab, onSignIn)
+                                else -> key(tab) {
+                                    CardGrid(null, browse.list(tab), onPlay = onPlay, onOpen = open, placeKey = tab.name)
+                                }
+                            }
+                        }
                         TvSection.Phone -> PhoneSection(link)
                         TvSection.Settings -> SettingsSection(link, account, settings, version, onForgetPhones, onSignOut, onSignIn)
                         else -> {
@@ -410,78 +426,78 @@ private fun Sidebar(
 ) {
     // The drawer animates its own width between closed and open.
     val width = if (open) SIDEBAR_OPEN else SIDEBAR_COLLAPSED
+    val row: @Composable (TvSection) -> Unit = { section ->
+        val isSelected = section == selected
+        Surface(
+            onClick = { onSelect(section) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(SIDEBAR_ROW)
+                .then(if (isSelected) Modifier.focusRequester(focus) else Modifier)
+                .then(if (section == lastHeld && heldFocus != null) Modifier.focusRequester(heldFocus) else Modifier)
+                // Holding OK on a section opens its menu under it; a section with nothing
+                // to refresh has no menu, and a hold there is a plain press.
+                .okPress(section, onHold = if (section in REFRESHABLE) ({ onHold(section) }) else null),
+            shape = ClickableSurfaceDefaults.shape(com.hhst.youtubelite.tv.TvMenu.RowShape),
+            colors = ClickableSurfaceDefaults.colors(
+                containerColor = if (isSelected && open) TvColors.Frost else Color.Transparent,
+                contentColor = TvColors.Text,
+                focusedContainerColor = TvColors.Focused,
+                focusedContentColor = TvColors.OnFocused,
+            ),
+            scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+        ) {
+            Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                AppIcon(
+                    section.icon,
+                    Modifier.size(24.dp),
+                    color = if (isSelected && !open) TvColors.Red else androidx.tv.material3.LocalContentColor.current,
+                )
+                if (open) {
+                    Spacer(Modifier.width(16.dp))
+                    Text(section.label, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                }
+            }
+        }
+        if (section == held) heldMenu(section)
+    }
     Column(
         modifier = modifier
             .width(width)
             .fillMaxHeight()
             // Solid when open, so nothing behind it (the Home hero, the search bar) shows through.
             .then(if (open) Modifier.background(SIDEBAR_BACKGROUND) else Modifier)
-            // Coming in from anywhere lands on the section on screen. This sits before the
-            // scroll (which is the sidebar's focus group) so it applies to the sidebar as a
-            // whole and not to the hold menu inside it.
+            // Coming in from anywhere lands on the section on screen, not on the hold menu
+            // inside or whatever row is nearest.
             .focusProperties { onEnter = { focus.requestFocus() } }
-            .verticalScroll(rememberScrollState())
-            .padding(vertical = 20.dp, horizontal = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+            .focusGroup()
+            .padding(vertical = 10.dp, horizontal = 12.dp),
     ) {
-        // Your picture with Search beside it, so Search isn't a row of the list.
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            ProfileButton(account, accountPhoto, onProfile)
-            if (open || selected == TvSection.Search) {
-                RoundSidebarButton(
-                    onClick = { onSelect(TvSection.Search) },
-                    modifier = if (selected == TvSection.Search) Modifier.focusRequester(focus) else Modifier,
-                    highlighted = selected == TvSection.Search && !open,
-                ) { AppIcon(AppIcon.Search, Modifier.size(22.dp), color = androidx.tv.material3.LocalContentColor.current) }
-            }
-        }
-        if (open && account != null) {
-            Text(account, style = MaterialTheme.typography.bodySmall, color = TvColors.Muted, maxLines = 1,
-                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp, top = 6.dp))
-        }
-        Spacer(Modifier.height(10.dp))
-        TvSection.entries.filter { it in SIDEBAR_LIST && it !in hidden }.forEach { section ->
-            val isSelected = section == selected
-            Surface(
-                onClick = { onSelect(section) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(42.dp)
-                    .then(if (isSelected) Modifier.focusRequester(focus) else Modifier)
-                    .then(if (section == lastHeld && heldFocus != null) Modifier.focusRequester(heldFocus) else Modifier)
-                    // Holding OK on a section opens its menu under it; a section with nothing
-                    // to refresh has no menu, and a hold there is a plain press.
-                    .okPress(section, onHold = if (section in REFRESHABLE) ({ onHold(section) }) else null),
-                shape = ClickableSurfaceDefaults.shape(com.hhst.youtubelite.tv.TvMenu.RowShape),
-                colors = ClickableSurfaceDefaults.colors(
-                    containerColor = if (isSelected && open) TvColors.Frost else Color.Transparent,
-                    contentColor = TvColors.Text,
-                    focusedContainerColor = TvColors.Focused,
-                    focusedContentColor = TvColors.OnFocused,
-                ),
-                scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
-            ) {
-                Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AppIcon(
-                        section.icon,
-                        Modifier.size(24.dp),
-                        color = if (isSelected && !open) TvColors.Red else androidx.tv.material3.LocalContentColor.current,
-                    )
-                    if (open) {
-                        Spacer(Modifier.width(16.dp))
-                        Text(section.label, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                    }
+        // Three groups, as on YouTube TV: you, Search and the main feeds; your own lists; the
+        // topics. They scroll if a small screen can't hold them; Settings stays at the bottom.
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(Modifier.height(SIDEBAR_ROW + 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                ProfileButton(account, accountPhoto, onProfile)
+                if (open && account != null) {
+                    Text(account, style = MaterialTheme.typography.titleMedium, color = TvColors.Text, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp))
                 }
             }
-            if (section == held) heldMenu(section)
+            SIDEBAR_GROUPS.forEachIndexed { index, group ->
+                if (index > 0) {
+                    Box(Modifier.padding(vertical = 6.dp).fillMaxWidth().height(1.dp).background(TvColors.Frost))
+                }
+                group.filter { it !in hidden }.forEach { section -> row(section) }
+            }
         }
+        row(TvSection.Settings)
     }
 }
 
 /** The top of the sidebar: your picture, or a silhouette when signed out (pressing it signs in). */
 @Composable
 private fun ProfileButton(account: String?, photo: String?, onClick: () -> Unit) {
-    RoundSidebarButton(onClick) {
+    RoundSidebarButton(onClick, size = SIDEBAR_ROW + 2.dp) {
         if (account != null && !photo.isNullOrBlank()) {
             Artwork(photo, Modifier.fillMaxSize().clip(CircleShape))
         } else {
@@ -496,11 +512,12 @@ private fun RoundSidebarButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     highlighted: Boolean = false,
+    size: androidx.compose.ui.unit.Dp = 48.dp,
     content: @Composable () -> Unit,
 ) {
     Surface(
         onClick = onClick,
-        modifier = modifier.size(48.dp),
+        modifier = modifier.size(size),
         shape = ClickableSurfaceDefaults.shape(CircleShape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (highlighted) TvColors.Red else TvColors.Frost,
@@ -959,13 +976,19 @@ internal fun channelPlace(channelId: String, tab: TvChannelTab): String = "c-$ch
 
 private const val EXIT_WINDOW_MS = 2_500L
 /** Sections with a list to read again; the rest have nothing to refresh. */
-private val REFRESHABLE = TvSection.entries.toSet() - setOf(TvSection.Search, TvSection.Downloads, TvSection.Phone, TvSection.Settings)
+private val REFRESHABLE by lazy { SIDEBAR_GROUPS.flatten().toSet() - setOf(TvSection.Search, TvSection.Phone) }
 private const val SUGGEST_DELAY_MS = 300L
 /**
- * Search lives beside your picture, so the list starts at Home. Your channels are the left side
- * of Subscriptions, as on YouTube TV, so they have no entry of their own.
+ * The sidebar's groups, top to bottom, with a line between them; Settings sits under them at the
+ * bottom. Your channels are the left side of Subscriptions, and History, Playlists, Watch later
+ * and Downloads are tabs of Library, as on YouTube TV, so none has an entry of its own.
  */
-internal val SIDEBAR_LIST = TvSection.entries.toSet() - TvSection.Search - TvSection.Channels
+internal val SIDEBAR_GROUPS = listOf(
+    listOf(TvSection.Search, TvSection.Home, TvSection.Shorts),
+    listOf(TvSection.Subscriptions, TvSection.Library),
+    listOf(TvSection.Music, TvSection.Gaming, TvSection.News, TvSection.Sports, TvSection.Phone),
+)
+private val SIDEBAR_ROW = 38.dp
 private val SIDEBAR_COLLAPSED = 72.dp
 private val SIDEBAR_OPEN = 300.dp
 private val SIDEBAR_BACKGROUND = Color(0xFF161616)
