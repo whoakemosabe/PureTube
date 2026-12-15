@@ -122,7 +122,7 @@ internal fun SubscriptionsSection(
                 ChipRow(TV_SUBSCRIPTION_FILTERS, filter, { it.label() }, browse::filterSubscriptions,
                     Modifier.padding(start = 24.dp, bottom = 4.dp))
                 key(feed) {
-                    CardGrid(null, feed, onPlay = onPlay, onOpen = onOpen, placeKey = TvSection.Subscriptions.name, enters = true,
+                    CardGrid(null, feed, onPlay = onPlay, onOpen = onOpen, placeKey = TvSection.Subscriptions.name,
                         columnCount = GRID_COLUMNS, startPadding = 24.dp)
                 }
             } else {

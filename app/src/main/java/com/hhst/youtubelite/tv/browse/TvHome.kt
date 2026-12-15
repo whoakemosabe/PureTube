@@ -238,10 +238,10 @@ private fun Hero(card: TvCard?, dataSaver: Boolean) {
 
 @Composable
 private fun HeroText(card: TvCard?, row: String, modifier: Modifier) {
-    Column(modifier.fillMaxWidth().padding(start = 40.dp, top = 18.dp, end = 48.dp), verticalArrangement = Arrangement.Top) {
+    Column(modifier.fillMaxWidth().padding(start = 40.dp, top = 8.dp, end = 48.dp), verticalArrangement = Arrangement.Top) {
         if (card == null) return@Column
         val title = rememberDeArrowTitle(card.videoId, card.title)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.height(22.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // Where this video comes from: "RECOMMENDED", "CONTINUE WATCHING"…
             Text(row.uppercase(), fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = HERO_EYEBROW)
             val tag = when {
@@ -257,11 +257,10 @@ private fun HeroText(card: TvCard?, row: String, modifier: Modifier) {
             }
         }
         Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = TvColors.Text,
-            maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp).widthIn(max = 560.dp))
-        if (card.subtitle.isNotBlank()) {
-            Text(card.subtitle, style = MaterialTheme.typography.titleSmall, color = TvColors.Text.copy(alpha = 0.85f), maxLines = 1,
-                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp).widthIn(max = 560.dp))
-        }
+            minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp).widthIn(max = 560.dp))
+        // The title keeps two lines and the line under it always stays, so nothing here moves between videos.
+        Text(card.subtitle, style = MaterialTheme.typography.titleSmall, color = TvColors.Text.copy(alpha = 0.85f), minLines = 1, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp).widthIn(max = 560.dp))
         // Length, then how far you got and what's left, as YouTube TV shows it.
         val local = com.hhst.youtubelite.ui.design.LocalWatchProgress.current
         val progress = (card.videoId?.let(local::get) ?: card.progress)?.takeIf { it > 0f && it < 1f }
@@ -313,7 +312,8 @@ private fun Shelf(
     val cards = shelfCards(shelf, select(state.cards))
     if (cards.isEmpty()) {
         if (state.loading || (!state.failed && !state.done && state.cards.isEmpty())) {
-            Box(Modifier.fillMaxWidth().height(if (shelf.tall) TALL_TILE * 16 / 9 + 60.dp else WIDE_TILE * 9 / 16 + 60.dp))
+            // As tall as the row will be (its name, the pictures, three lines of text), so nothing jumps when it arrives.
+            Box(Modifier.fillMaxWidth().height((if (shelf.tall) TALL_TILE * 16 / 9 else WIDE_TILE * 9 / 16) + SHELF_TEXT))
         }
         return
     }
@@ -423,7 +423,9 @@ private val HERO_HEIGHT = 186.dp
 private val SEARCH_BAR_HEIGHT = 46.dp
 private val WIDE_TILE = 250.dp
 /** Small enough that a Shorts row, title and text included, fits whole under the big picture. */
-private val TALL_TILE = 112.dp
+private val TALL_TILE = 102.dp
+/** A shelf's name over its tiles, and each tile's two title lines and one line under them. */
+private val SHELF_TEXT = 102.dp
 private const val HERO_FADE_MS = 250
 private const val SHELF_PREFETCH = 4
 private const val SHELF_MIN_TILES = 40

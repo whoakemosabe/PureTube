@@ -87,7 +87,12 @@ internal class TvBrowseModels(private val scope: CoroutineScope, private val sou
 
     /** Reads a section again from the top; Home also refreshes every shelf on it. */
     fun refresh(section: TvSection) {
-        val sections = if (section == TvSection.Home) homeShelves(signedIn).map(TvHomeShelf::section) else listOf(section)
+        val sections = when (section) {
+            TvSection.Home -> homeShelves(signedIn).map(TvHomeShelf::section)
+            // Subscriptions shows your channels beside the feed: both read again.
+            TvSection.Subscriptions -> listOf(section, TvSection.Channels)
+            else -> listOf(section)
+        }
         sections.forEach { lists[it]?.reload() }
         sections.forEach { places.remove(it.name) }
         if (section == TvSection.Home) places.remove("home")
