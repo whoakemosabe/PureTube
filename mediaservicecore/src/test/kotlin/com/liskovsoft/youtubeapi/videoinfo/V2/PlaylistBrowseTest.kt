@@ -80,4 +80,22 @@ class PlaylistBrowseTest {
         assertTrue(parsed.videos.isEmpty())
         assertNull(parsed.nextKey)
     }
+
+    @Test fun readsViewsAgeAndHowFarYouGot() {
+        val body = """
+            {"contents":{"twoColumnBrowseResultsRenderer":{"contents":[{"playlistVideoListRenderer":{"contents":[
+              {"playlistVideoRenderer":{"videoId":"dQw4w9WgXcQ","title":{"simpleText":"Song"},
+                "videoInfo":{"runs":[{"text":"12K views"},{"text":" • "},{"text":"2 days ago"}]},
+                "thumbnailOverlays":[{"thumbnailOverlayResumePlaybackRenderer":{"percentDurationWatched":40}}]}},
+              {"playlistVideoRenderer":{"videoId":"abcdefghijk","title":{"simpleText":"Bare"}}}
+            ]}}]}}}
+        """
+        val videos = playlistPage(body).videos
+        assertEquals("12K views", videos[0].views)
+        assertEquals("2 days ago", videos[0].published)
+        assertEquals(40, videos[0].progressPercent)
+        assertNull(videos[1].views)
+        assertNull(videos[1].published)
+        assertNull(videos[1].progressPercent)
+    }
 }

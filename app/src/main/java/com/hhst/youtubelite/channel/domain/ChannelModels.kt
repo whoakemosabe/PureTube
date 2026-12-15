@@ -39,6 +39,8 @@ data class ChannelVideo(
     val artwork: String,
     val live: Boolean = false,
     val homeShelf: Boolean = false,
+    /** How far the account got in it, 0 to 1, when YouTube said. */
+    val progress: Float? = null,
 )
 
 data class ChannelPage(

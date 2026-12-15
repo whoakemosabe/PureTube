@@ -293,7 +293,7 @@ internal class RepositoryTvBrowseSource(
 
             private fun channelVideoCard(video: ChannelVideo) = TvCard(
                 "v-${video.id}", video.title, listOf(video.views, video.age).filter(String::isNotBlank).joinToString(" • "), video.artwork,
-                videoId = video.id, author = profile.name, duration = video.duration, live = video.live,
+                videoId = video.id, author = profile.name, duration = video.duration, live = video.live, progress = video.progress,
             )
         }
     }

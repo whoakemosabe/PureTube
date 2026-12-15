@@ -243,7 +243,8 @@ class MediaChannelRepository(private val client: MediaClient, private val posts:
         val playlist = membersPlaylistId(if (cursor == null) resolveChannel(channelId, context, http) else channelId)
             ?: return@read ChannelVideosPage(emptyList(), null)
         val page = loadPlaylist(playlist, context, cursor, http = http).requireValue()
-        ChannelVideosPage(page.videos.map { ChannelVideo(it.videoId, it.title.orEmpty(), "", "", it.length.orEmpty(), it.thumbnail.orEmpty()) },
+        ChannelVideosPage(page.videos.map { ChannelVideo(it.videoId, it.title.orEmpty(), it.views.orEmpty(), it.published.orEmpty(),
+            it.length.orEmpty(), it.thumbnail.orEmpty(), progress = watchedShare(it.progressPercent)) },
             page.nextKey)
     }
 
@@ -342,7 +343,10 @@ internal fun resolveChannel(id: String, context: RequestContext, http: HttpClien
     com.liskovsoft.youtubeapi.videoinfo.V2.resolveChannelId(id, context, http).requireValue()
 
 private fun MediaItem.channelVideo() = ChannelVideo(id, title.orEmpty(), viewCount.orEmpty(), published.orEmpty(),
-    duration.orEmpty(), thumbnail.orEmpty(), live)
+    duration.orEmpty(), thumbnail.orEmpty(), live, progress = watchedShare(progressPercent))
+
+/** YouTube's 0 to 100 "watched" figure as a share of the video; nothing when it hasn't been started. */
+internal fun watchedShare(percent: Int?): Float? = percent?.takeIf { it > 0 }?.let { (it / 100f).coerceAtMost(1f) }
 
 internal fun viewMagnitude(label: String?): Long {
     val match = Regex("([0-9][0-9,]*(?:\\.[0-9]+)?)\\s*([KMB]?)", RegexOption.IGNORE_CASE).find(label.orEmpty()) ?: return 0

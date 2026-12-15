@@ -11,7 +11,13 @@ data class PlaylistVideo(
     val length: String?,
     val index: String?,
     val thumbnail: String?,
-    val setVideoId: String? = null
+    val setVideoId: String? = null,
+    /** "12K views", when the list said. */
+    val views: String? = null,
+    /** "2 days ago", when the list said. */
+    val published: String? = null,
+    /** How far the signed-in account got, 0 to 100, when the list said. */
+    val progressPercent: Int? = null,
 )
 
 data class PlaylistPage(
@@ -84,7 +90,7 @@ private fun collectVideos(node: Json, videos: ArrayList<PlaylistVideo>) {
                 val item = contentItems(Json.Obj(mapOf("tileRenderer" to tile))).firstOrNull { it.kind == "video" }
                 if (id != null && item != null) videos.add(PlaylistVideo(id, item.title, item.author, item.duration,
                     watch?.int("index")?.plus(1)?.toString(), item.thumbnail,
-                    watch?.text("playlistSetVideoId") ?: tile.text("setVideoId")))
+                    watch?.text("playlistSetVideoId") ?: tile.text("setVideoId"), item.viewCount, item.published, item.progressPercent))
                 return
             }
             node.obj("lockupViewModel")?.let { modern ->
@@ -95,7 +101,7 @@ private fun collectVideos(node: Json, videos: ArrayList<PlaylistVideo>) {
                     val item = contentItems(Json.Obj(mapOf("lockupViewModel" to modern))).firstOrNull()
                     if (item != null) videos.add(PlaylistVideo(id, item.title, item.author, item.duration,
                         watch?.int("index")?.plus(1)?.toString(), item.thumbnail,
-                        watch?.text("playlistSetVideoId") ?: modern.text("setVideoId")))
+                        watch?.text("playlistSetVideoId") ?: modern.text("setVideoId"), item.viewCount, item.published, item.progressPercent))
                 }
                 return
             }
@@ -110,6 +116,9 @@ private fun collectVideos(node: Json, videos: ArrayList<PlaylistVideo>) {
 }
 
 private fun playlistVideo(renderer: Json.Obj, videoId: String): PlaylistVideo {
+    // "12K views • 2 days ago": the count first, then the age; either can be missing.
+    val info = displayText(renderer.obj("videoInfo")).orEmpty().split('•', '·').map(String::trim).filter(String::isNotEmpty)
+    val views = info.firstOrNull { part -> VIEW_WORDS.any { part.contains(it, ignoreCase = true) } }
     return PlaylistVideo(
         videoId,
         displayText(renderer.obj("title")),
@@ -117,9 +126,14 @@ private fun playlistVideo(renderer: Json.Obj, videoId: String): PlaylistVideo {
         displayText(renderer.obj("lengthText")),
         videoIndex(renderer),
         firstThumbnail(renderer.obj("thumbnail")),
-        renderer.text("setVideoId") ?: renderer.path("navigationEndpoint", "watchEndpoint")?.text("playlistSetVideoId")
+        renderer.text("setVideoId") ?: renderer.path("navigationEndpoint", "watchEndpoint")?.text("playlistSetVideoId"),
+        views,
+        info.lastOrNull { it != views },
+        renderer.objects("thumbnailOverlayResumePlaybackRenderer").firstOrNull()?.int("percentDurationWatched"),
     )
 }
+
+private val VIEW_WORDS = listOf("view", "watching")
 
 private fun videoIndex(renderer: Json.Obj): String? {
     val index = renderer.fields["index"]
