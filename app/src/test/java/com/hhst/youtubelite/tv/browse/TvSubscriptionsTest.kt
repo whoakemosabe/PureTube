@@ -16,3 +16,10 @@ class TvSubscriptionsTest {
         assertEquals(listOf("@Alpha", "beta", "Charlie", "zed"), sorted.map { it.title })
     }
 }
+
+class TvSidebarListTest {
+    @Test fun channelsLiveInsideSubscriptionsNotInTheSidebar() {
+        assertEquals(false, TvSection.Channels in SIDEBAR_LIST)
+        assertEquals(true, TvSection.Subscriptions in SIDEBAR_LIST)
+    }
+}

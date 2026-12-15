@@ -339,14 +339,13 @@ internal fun TvBrowse(
                             browse.select(TvSection.Search)
                         })
                         TvSection.Downloads -> DownloadsSection(onOpenDownloads)
-                        TvSection.Channels -> if (browse.signedIn) ChannelsSection(browse) else NeedsAccount(section, onSignIn)
                         TvSection.Phone -> PhoneSection(link)
                         TvSection.Settings -> SettingsSection(link, account, settings, version, onForgetPhones, onSignOut, onSignIn)
                         else -> {
                             val list = browse.list(section)
                             if (section.needsAccount && !browse.signedIn) {
                                 NeedsAccount(section, onSignIn)
-                            } else if (section == TvSection.Subscriptions) {
+                            } else if (section == TvSection.Subscriptions || section == TvSection.Channels) {
                                 SubscriptionsSection(browse, list, subscriptionsFilter, onPlay, open)
                             } else {
                                 key(list) {
@@ -728,12 +727,12 @@ internal fun VideoTile(card: TvCard, onClick: () -> Unit, onFocused: () -> Unit 
                 }
             }
         }
-        Text(title, color = TvColors.Text, style = MaterialTheme.typography.titleSmall, maxLines = 2,
+        // Every tile is the same height whatever its text: two title lines and one line under them
+        // are always kept, so a row never grows or shrinks as tiles scroll through it.
+        Text(title, color = TvColors.Text, style = MaterialTheme.typography.titleSmall, minLines = 2, maxLines = 2,
             overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
-        if (card.subtitle.isNotBlank()) {
-            Text(card.subtitle, color = TvColors.Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1,
-                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
-        }
+        Text(card.subtitle, color = TvColors.Muted, style = MaterialTheme.typography.bodySmall, minLines = 1, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
     }
 }
 
@@ -915,93 +914,6 @@ private fun PhoneSection(link: TvLinkUiState) {
     }
 }
 
-/**
- * Your subscriptions: a name filter and A–Z, Recently active or New videos, over round
- * channel pictures. Every page is read so the order and filter cover all of them.
- */
-@OptIn(ExperimentalComposeUiApi::class)
-@Composable
-private fun ChannelsSection(browse: TvBrowseModels) {
-    val model = browse.list(TvSection.Channels)
-    val state by model.state.collectAsStateWithLifecycle()
-    val sort by browse.channelSort.collectAsStateWithLifecycle()
-    val filter by browse.channelFilter.collectAsStateWithLifecycle()
-    LaunchedEffect(model) { model.loadFirst() }
-    // Keep reading pages until the list ends, so A–Z and the filter see every channel.
-    LaunchedEffect(state.cards.size, state.done, state.appending, state.appendFailed) {
-        if (!state.done && !state.appending && !state.appendFailed && state.cards.isNotEmpty()) model.loadMore()
-    }
-    // Plays on this TV, plus your YouTube history so the orders mean something from day one.
-    val wantsHistory = sort == TvChannelSort.MostWatched || sort == TvChannelSort.Watched
-    val history = browse.list(TvSection.History)
-    val historyState by history.state.collectAsStateWithLifecycle()
-    LaunchedEffect(wantsHistory) { if (wantsHistory) history.loadFirst() }
-    // Read again each time the order changes, so a channel just watched counts.
-    val local = remember(sort) { com.hhst.youtubelite.tv.ChannelWatchStats.all() }
-    val watched = remember(local, historyState.cards) { withHistory(local, historyState.cards) }
-    val shown = remember(state.cards, sort, filter, watched) { arrangeChannels(state.cards, sort, filter, watched) }
-    val focusManager = LocalFocusManager.current
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.padding(start = 40.dp, top = 28.dp, end = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Channels", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = TvColors.Text)
-            if (state.cards.isNotEmpty()) {
-                Text("  ${state.cards.size}${if (state.done) "" else "+"}", style = MaterialTheme.typography.titleMedium, color = TvColors.Muted)
-            }
-        }
-        Row(
-            Modifier.padding(start = 40.dp, top = 14.dp, end = 48.dp, bottom = 6.dp).focusRestorer(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            OutlinedTextField(
-                value = filter,
-                onValueChange = browse::filterChannels,
-                placeholder = { androidx.compose.material3.Text("Find a channel", color = TvColors.Muted) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { focusManager.moveFocus(FocusDirection.Down) }),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = TvColors.Text, unfocusedTextColor = TvColors.Text,
-                    focusedBorderColor = TvColors.Focused, unfocusedBorderColor = TvColors.Frost,
-                    cursorColor = TvColors.Red,
-                ),
-                shape = RoundedCornerShape(24.dp),
-                modifier = Modifier.width(300.dp).onPreviewKeyEvent { event ->
-                    // Back leaves the field for the channels under it (or the orders beside it).
-                    if (event.type == KeyEventType.KeyUp && (event.key == Key.Back || event.key == Key.Escape)) {
-                        if (!focusManager.moveFocus(FocusDirection.Down)) focusManager.moveFocus(FocusDirection.Right)
-                        true
-                    } else false
-                },
-            )
-            Spacer(Modifier.width(6.dp))
-            TvChannelSort.entries.forEach { option ->
-                FrostPill(option.label, { browse.sortChannels(option) }, selected = option == sort)
-            }
-        }
-        when {
-            state.loading -> Message("Loading…")
-            state.failed -> RetryMessage("Couldn't load your channels.", model::reload)
-            shown.isEmpty() && filter.isNotBlank() -> Message("No channel matches \"$filter\".")
-            shown.isEmpty() && sort == TvChannelSort.New -> Message("No new videos from your channels.")
-            shown.isEmpty() -> Message("You don't subscribe to any channels yet.")
-            else -> LazyVerticalGrid(
-                columns = GridCells.Fixed(CHANNEL_COLUMNS),
-                contentPadding = PaddingValues(start = 40.dp, end = 48.dp, top = 16.dp, bottom = 48.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp),
-                modifier = Modifier.fillMaxSize().focusRestorer(),
-            ) {
-                itemsIndexed(shown, key = { _, card -> card.key }) { _, card ->
-                    ChannelTile(card, { browse.open(card) }, {})
-                }
-                // A page that failed stops the read-all loop: say so, and let it try again.
-                listFooter(state, model::loadMore)
-            }
-        }
-    }
-}
-
 /** Downloads keep to the phone's download manager, which works with the remote too. */
 @Composable
 private fun DownloadsSection(onOpen: () -> Unit) {
@@ -1049,14 +961,16 @@ private const val EXIT_WINDOW_MS = 2_500L
 /** Sections with a list to read again; the rest have nothing to refresh. */
 private val REFRESHABLE = TvSection.entries.toSet() - setOf(TvSection.Search, TvSection.Downloads, TvSection.Phone, TvSection.Settings)
 private const val SUGGEST_DELAY_MS = 300L
-/** Search lives beside your picture, so the list starts at Home. */
-private val SIDEBAR_LIST = TvSection.entries.toSet() - TvSection.Search
+/**
+ * Search lives beside your picture, so the list starts at Home. Your channels are the left side
+ * of Subscriptions, as on YouTube TV, so they have no entry of their own.
+ */
+internal val SIDEBAR_LIST = TvSection.entries.toSet() - TvSection.Search - TvSection.Channels
 private val SIDEBAR_COLLAPSED = 72.dp
 private val SIDEBAR_OPEN = 300.dp
 private val SIDEBAR_BACKGROUND = Color(0xFF161616)
 private const val PREFETCH_ROWS = 2
 private const val COLUMNS = 4
 private const val TALL_COLUMNS = 6
-private const val CHANNEL_COLUMNS = 6
 
 private const val TV_TILE_DECODE_PX = 640
