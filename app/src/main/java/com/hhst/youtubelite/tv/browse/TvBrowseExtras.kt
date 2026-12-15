@@ -151,7 +151,7 @@ internal enum class SectionAction { Refresh, HideShorts, HideWatched, BetterTitl
 internal fun sectionActions(section: TvSection, signedIn: Boolean): List<SectionAction> = buildList {
     add(SectionAction.Refresh)
     // The feed switches matter where there's a feed of videos.
-    if (section != TvSection.Shorts && section != TvSection.Playlists && section != TvSection.Channels) {
+    if (section != TvSection.Shorts && section != TvSection.Playlists && section != TvSection.Channels && section != TvSection.Library) {
         add(SectionAction.HideShorts)
         add(SectionAction.HideWatched)
     }

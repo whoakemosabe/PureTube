@@ -18,8 +18,16 @@ class TvSubscriptionsTest {
 }
 
 class TvSidebarListTest {
-    @Test fun channelsLiveInsideSubscriptionsNotInTheSidebar() {
-        assertEquals(false, TvSection.Channels in SIDEBAR_LIST)
-        assertEquals(true, TvSection.Subscriptions in SIDEBAR_LIST)
+    @Test fun sidebarHasThreeGroupsWithoutTheSectionsFoldedIntoOthers() {
+        val shown = SIDEBAR_GROUPS.flatten()
+        assertEquals(listOf(TvSection.Search, TvSection.Home, TvSection.Shorts), SIDEBAR_GROUPS[0])
+        assertEquals(listOf(TvSection.Subscriptions, TvSection.Library), SIDEBAR_GROUPS[1])
+        assertEquals(emptyList<TvSection>(), shown.filter { it == TvSection.Channels || it in LIBRARY_TABS || it == TvSection.Settings })
+        assertEquals(shown.size, shown.toSet().size)
+    }
+
+    @Test fun everySectionIsReachable() {
+        val reachable = SIDEBAR_GROUPS.flatten() + LIBRARY_TABS + TvSection.Settings + TvSection.Channels
+        assertEquals(TvSection.entries.toSet(), reachable.toSet())
     }
 }

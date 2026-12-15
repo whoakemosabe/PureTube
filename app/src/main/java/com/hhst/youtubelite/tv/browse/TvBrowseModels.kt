@@ -91,6 +91,7 @@ internal class TvBrowseModels(private val scope: CoroutineScope, private val sou
             TvSection.Home -> homeShelves(signedIn).map(TvHomeShelf::section)
             // Subscriptions shows your channels beside the feed: both read again.
             TvSection.Subscriptions -> listOf(section, TvSection.Channels)
+            TvSection.Library -> LIBRARY_TABS
             else -> listOf(section)
         }
         sections.forEach { lists[it]?.reload() }
@@ -349,6 +350,9 @@ internal class TvBrowseModels(private val scope: CoroutineScope, private val sou
         const val STALE_AFTER_MS = 30 * 60 * 1000L
     }
 }
+
+/** What Library holds, in the order of its tabs. */
+internal val LIBRARY_TABS = listOf(TvSection.History, TvSection.Playlists, TvSection.WatchLater, TvSection.Downloads)
 
 /** How the Channels section orders your subscriptions. */
 internal enum class TvChannelSort(val label: String) {
