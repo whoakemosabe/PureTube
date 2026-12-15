@@ -248,10 +248,11 @@ class MediaChannelRepository(private val client: MediaClient, private val posts:
     }
 
     override suspend fun membership(membersVideoId: String): Boolean? = client.read { context, http ->
-        membershipActive(membersVideoId, context, http).also {
+        var answer = ""
+        membershipActive(membersVideoId, context, http, detail = { answer = it }).also {
             com.hhst.youtubelite.diagnostics.AppLog.event(com.hhst.youtubelite.diagnostics.AppLog.Category.NETWORK, "membership_check",
                 mapOf("signed_in" to context.signedIn.toString(), "page" to (context.onBehalfOfUser != null).toString(),
-                    "member" to it.toString()))
+                    "member" to it.toString(), "answer" to answer))
         }
     }
 

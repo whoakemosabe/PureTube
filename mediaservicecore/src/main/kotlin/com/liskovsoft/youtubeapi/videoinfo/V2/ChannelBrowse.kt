@@ -12,13 +12,22 @@ fun membersPlaylistId(channelId: String): String? =
  * Whether the signed-in account is a member: asks the account's TV player for one of the
  * channel's members-only videos. True when it answers OK, false when it names the members
  * wall, null when it can't tell (signed out, a network or sign-in failure, another refusal).
+ * Like account watch tracking, the TV request needs the current player's signature
+ * timestamp: without it YouTube answers UNPLAYABLE for every video, members or not.
+ * [detail] receives what YouTube answered, for the diagnostic log.
  */
-fun membershipActive(videoId: String, context: RequestContext, http: HttpClient): Boolean? {
-    if (context.accessToken.isNullOrBlank()) return null
-    val query = playerQuery(PlayerClient.TV, videoId, context.visitor)
-    if (query.url.isEmpty()) return null
-    val root = requestObject(contextualQuery(query, context), http).value ?: return null
+fun membershipActive(videoId: String, context: RequestContext, http: HttpClient,
+    scripts: PlayerScriptProvider = JvmPlayerScripts(http), detail: (String) -> Unit = {}): Boolean? {
+    if (context.accessToken.isNullOrBlank()) return null.also { detail("no_account_token") }
+    val script = scripts.script(videoId, context, false)
+    val timestamp = script.value?.source?.let(::signatureTimestamp)
+        ?: return null.also { detail("no_signature_timestamp:" + (script.error?.kind ?: "parse")) }
+    val query = playerQuery(PlayerClient.TV_TIZEN, videoId, context.visitor, timestamp)
+    if (query.url.isEmpty()) return null.also { detail("invalid_video_id") }
+    val response = requestObject(contextualQuery(query, context), http)
+    val root = response.value ?: return null.also { detail("request_failed:" + (response.error?.kind ?: "empty")) }
     val answer = playerAnswer(root)
+    detail("status=" + answer.status + " reason=" + answer.reason?.take(80))
     return membershipAnswer(answer.status, answer.reason)
 }
 

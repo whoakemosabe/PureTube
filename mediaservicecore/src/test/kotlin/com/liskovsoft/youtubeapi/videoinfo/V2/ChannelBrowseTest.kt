@@ -65,4 +65,28 @@ class ChannelBrowseTest {
             override fun execute(request: HttpRequest): HttpReply = error("no request expected")
         }))
     }
+
+    @Test fun membershipAsksTheAccountsTvPlayerWithTheSignatureTimestamp() {
+        val requests = mutableListOf<HttpRequest>()
+        val scripts = object : PlayerScriptProvider {
+            override fun script(videoId: String, context: RequestContext, fresh: Boolean) =
+                ReadResult(PlayerScript("https://www.youtube.com/s/player/test/base.js", "signatureTimestamp:20796"))
+        }
+        fun ask(body: String): Pair<Boolean?, String> {
+            var detail = ""
+            val member = membershipActive("dQw4w9WgXcQ", RequestContext("account", "access"), object : HttpClient {
+                override fun execute(request: HttpRequest): HttpReply { requests += request; return HttpReply(200, body) }
+            }, scripts) { detail = it }
+            return member to detail
+        }
+        assertEquals(true, ask("""{"playabilityStatus":{"status":"OK"}}""").first)
+        val request = requests.single()
+        assertEquals("Bearer access", request.headers["Authorization"])
+        val root = jsonObject(request.body)!!
+        assertEquals("Samsung", root.path("context", "client")?.text("deviceMake"))
+        assertEquals(20796, root.path("playbackContext", "contentPlaybackContext")?.int("signatureTimestamp"))
+        val wall = ask("""{"playabilityStatus":{"status":"UNPLAYABLE","reason":"Join this channel to get access to members-only content like this video, and other exclusive perks."}}""")
+        assertEquals(false, wall.first)
+        assertTrue(wall.second.startsWith("status=UNPLAYABLE"))
+    }
 }
