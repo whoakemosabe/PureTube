@@ -232,7 +232,16 @@ class MscPlayback(
     internal inner class SolverAdapter : PlayerSolver {
         override fun solve(request: PlayerChallengeRequest): PlayerChallenge {
             val task = active.get() ?: throw IOException("playback_bridge_idle")
-            val solved = solver.solve(request.script.url, request.signatures, request.throttles, task.context)
+            val solved = try {
+                solver.solve(request.script.url, request.signatures, request.throttles, task.context)
+            } catch (failure: Exception) {
+                // MSC drops every format that needed this solve without a word, so say it here.
+                if (failure !is InterruptedException) task.context.diagnostics.event("js", "EJS",
+                    "failed:" + (failure.message ?: failure.javaClass.simpleName).take(80) +
+                        (failure.cause?.let { ":" + (it.message ?: it.javaClass.simpleName).take(80) } ?: "") +
+                        " s=${request.signatures.size} n=${request.throttles.size}", 0, 0)
+                throw failure
+            }
             return PlayerChallenge(solved.signatures, solved.throttles)
         }
     }
@@ -281,7 +290,7 @@ class MscPlayback(
             val task = active.get()
                 ?: return ReadResult(error = RequestError(RequestFailure.TRANSPORT, "playback_bridge_idle"))
             val web = task.webContext()
-            val playerUrl = web.session.playerUrl
+            val playerUrl = web.session.playerUrl?.let(::challengePlayerUrl)
                 ?: return ReadResult(error = RequestError(RequestFailure.TRANSPORT, "missing_player_script"))
             return try {
                 val source = solver.playerScript(playerUrl, web)

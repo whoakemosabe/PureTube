@@ -208,7 +208,7 @@ class YoutubeExtractionHost(
 
     override fun initialize(): Boolean {
         val session = sessions.captureCached() ?: return false
-        val playerUrl = session.playerUrl ?: return false
+        val playerUrl = session.playerUrl?.let(::challengePlayerUrl) ?: return false
         val now = System.currentTimeMillis()
         val key = session.key + playerUrl
         if (initialized == key) return true
