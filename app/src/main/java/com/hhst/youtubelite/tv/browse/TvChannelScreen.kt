@@ -28,6 +28,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -80,6 +81,11 @@ internal fun ChannelScreen(model: TvChannelModel, onPlay: (TvCard, List<TvCard>)
     LaunchedEffect(members) { members?.loadFirst() }
     val hasMembers = membersState?.cards?.isNotEmpty() == true
     val joinable = header?.joinable == true || hasMembers
+    // A member's account plays the members-only videos: then Join reads Member and does nothing.
+    val firstMembersVideo = membersState?.cards?.firstOrNull()?.videoId
+    val member by produceState(false, firstMembersVideo) {
+        value = firstMembersVideo?.let { model.membership(it) } == true
+    }
     var joining by remember { mutableStateOf(false) }
     val joinPill = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
@@ -130,7 +136,8 @@ internal fun ChannelScreen(model: TvChannelModel, onPlay: (TvCard, List<TvCard>)
                             model::toggleSubscribe,
                             active = state.subscribed == true,
                         )
-                        if (joinable) FrostPill("Join", { joining = true }, Modifier.focusRequester(joinPill))
+                        if (joinable) FrostPill(if (member) "✓ Member" else "Join", { if (!member) joining = true },
+                            Modifier.focusRequester(joinPill), active = member)
                         Spacer(Modifier.width(14.dp))
                         TvChannelTab.entries.filter { tab ->
                             when (tab) {

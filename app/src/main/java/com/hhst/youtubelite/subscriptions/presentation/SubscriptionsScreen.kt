@@ -259,11 +259,16 @@ private fun ChannelAvatarStrip(channels: SubscriptionsChannels, selectedChannelI
                 }
             }
         }
-        Box(Modifier.width(56.dp).heightIn(min = 64.dp).clickable(role = Role.Button) {
+        // Every subscribed channel, as a tile beside the avatars so it reads as a place to go.
+        Column(Modifier.width(80.dp).padding(top = 8.dp, bottom = 8.dp).clickable(role = Role.Button) {
                 onAction(SubscriptionsAction.ShowChannels)
-            }.testTag("subscriptions-manage").semantics { contentDescription = allDescription }, contentAlignment = Alignment.Center) {
-            AppText(stringResource(R.string.download_filter_all), size = 14, line = 20,
-                color = DesignTokens.Link, weight = FontWeight.Medium)
+            }.testTag("subscriptions-manage").semantics(mergeDescendants = true) { contentDescription = allDescription },
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(64.dp).clip(CircleShape).background(DesignTokens.Surface), contentAlignment = Alignment.Center) {
+                AppIcon(AppIcon.Subscriptions, Modifier.size(28.dp))
+            }
+            AppText(stringResource(R.string.download_filter_all), Modifier.padding(top = 8.dp), size = 12, line = 16,
+                color = DesignTokens.Link, weight = FontWeight.Medium, maxLines = 1)
         }
     }
 }
@@ -495,7 +500,17 @@ private fun ChannelsOverlay(channels: SubscriptionsChannels, listState: LazyList
                         color = DesignTokens.Secondary)
                     PillButton(stringResource(R.string.retry), retryable@{ onAction(SubscriptionsAction.RetryChannels) })
                 }
-                is SubscriptionsChannels.Ready -> LazyColumn(Modifier.fillMaxSize().testTag("channels-list"), state = listState,
+                is SubscriptionsChannels.Ready -> {
+                    // The whole list reads itself in as you scroll; the button stays for a failed page.
+                    val nearEnd by androidx.compose.runtime.remember(listState) { androidx.compose.runtime.derivedStateOf {
+                        val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+                        last >= listState.layoutInfo.totalItemsCount - 6
+                    } }
+                    androidx.compose.runtime.LaunchedEffect(nearEnd, channels.nextKey, channels.append) {
+                        if (nearEnd && channels.nextKey != null && channels.append == com.hhst.youtubelite.home.domain.AppendState.Idle)
+                            onAction(SubscriptionsAction.LoadMoreChannels)
+                    }
+                    LazyColumn(Modifier.fillMaxSize().testTag("channels-list"), state = listState,
                     contentPadding = PaddingValues(top = 13.dp, bottom = 24.dp + DesignTokens.BottomBarHeight + 1.dp + com.hhst.youtubelite.ui.design.navigationBarExtra())) {
                     if (channels.channels.isEmpty()) {
                         item {
@@ -507,7 +522,7 @@ private fun ChannelsOverlay(channels: SubscriptionsChannels, listState: LazyList
                     listItems(channels.channels, key = { it.channelId }) { channel ->
                         Row(Modifier.fillMaxWidth().heightIn(min = 80.dp).padding(horizontal = 16.dp, vertical = 8.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .clickable(role = Role.Button) { onAction(SubscriptionsAction.SelectChannel(channel.channelId)) }
+                            .clickable(role = Role.Button) { onAction(SubscriptionsAction.OpenChannel(channel.channelId)) }
                             .testTag("channels-row-${channel.channelId}"),
                             verticalAlignment = Alignment.CenterVertically) {
                             SubscriptionAvatar(channel, 48.dp, "channels-new-${channel.channelId}")
@@ -522,6 +537,7 @@ private fun ChannelsOverlay(channels: SubscriptionsChannels, listState: LazyList
                             DirectoryAppendFooter(channels.append) { onAction(SubscriptionsAction.LoadMoreChannels) }
                         }
                     }
+                }
                 }
             }
         }

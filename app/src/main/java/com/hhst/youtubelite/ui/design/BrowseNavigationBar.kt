@@ -16,10 +16,13 @@ import androidx.compose.ui.unit.dp
 enum class BrowseDestination(val label: String) { Home("Home"), Shorts("Shorts"), Subscriptions("Subscriptions"), You("You") }
 
 @Composable
-fun BrowseNavigationBar(tag: String, signedIn: Boolean = false, onSelect: (BrowseDestination) -> Unit) {
+fun BrowseNavigationBar(tag: String, signedIn: Boolean = false, modifier: Modifier = Modifier,
+    /** On glass (see navigationGlass): the glass draws its own lit rim, so no divider. */
+    glass: Boolean = false, onSelect: (BrowseDestination) -> Unit) {
     val haptic = com.hhst.youtubelite.ui.design.rememberHapticAction(com.hhst.youtubelite.core.HapticsController.Event.TAB)
-    Column(Modifier.fillMaxWidth().testTag("$tag-navigation")) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(DesignTokens.NavigationDivider))
+    Column(modifier.fillMaxWidth().testTag("$tag-navigation")) {
+        if (glass) Spacer(Modifier.height(1.dp))
+        else Box(Modifier.fillMaxWidth().height(1.dp).background(DesignTokens.NavigationDivider))
         Row(Modifier.fillMaxWidth().height(56.dp)) {
             com.hhst.youtubelite.ui.components.MainTabs.tabs(signedIn, LocalHideShorts.current).forEach { tab ->
                 val destination = BrowseDestination.valueOf(tab.name)

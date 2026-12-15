@@ -98,6 +98,8 @@ data class TvChannelHeader(
 internal interface TvChannelReads {
     val header: TvChannelHeader
     suspend fun tab(tab: TvChannelTab, cursor: String?): TvPage
+    /** Whether this TV's account can watch [membersVideoId] (a member); null when it can't tell. */
+    suspend fun membership(membersVideoId: String): Boolean? = null
 }
 
 /** The phone's own repositories, read for TV screens. Same data, same rules, TV-shaped tiles. */
@@ -240,6 +242,7 @@ internal class RepositoryTvBrowseSource(
         val channels = repos.channel
         return object : TvChannelReads {
             override val header = header
+            override suspend fun membership(membersVideoId: String): Boolean? = channels.membership(membersVideoId)
             override suspend fun tab(tab: TvChannelTab, cursor: String?): TvPage = when (tab) {
                 // Home is the channel's own shelves, each tile carrying its shelf's name.
                 TvChannelTab.Home -> if (cursor != null) TvPage(emptyList()) else TvPage(opened.homeShelves.flatMapIndexed { index, shelf ->

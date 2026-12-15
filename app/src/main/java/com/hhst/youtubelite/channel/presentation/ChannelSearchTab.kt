@@ -58,7 +58,7 @@ internal fun ChannelSearchTab(page: ChannelPage, width: Float, height: Float, li
     LaunchedEffect(submitted) {
         if (submitted != appliedQuery) { appliedQuery = submitted; listState.scrollToItem(1) }
     }
-    LazyColumn(Modifier.fillMaxSize().testTag("channel-search-list"), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize().testTag("channel-search-list"), state = listState, contentPadding = PaddingValues(bottom = LocalChannelBottomInset.current)) {
         item { ChannelHeader(page, width, onAction, subscribePending) }
         stickyHeader("channel-tabbar") { ChannelTabBar(ChannelTab.Search, onAction) }
         item {

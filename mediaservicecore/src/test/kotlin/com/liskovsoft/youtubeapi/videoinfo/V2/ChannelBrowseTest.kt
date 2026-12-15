@@ -52,4 +52,17 @@ class ChannelBrowseTest {
         assertNull(membersPlaylistId("@handle"))
         assertNull(membersPlaylistId("UC"))
     }
+
+    @Test fun membershipAnswerReadsThePlayerVerdict() {
+        assertEquals(true, membershipAnswer("OK", null))
+        assertEquals(false, membershipAnswer("UNPLAYABLE", "Join this channel to get access to members-only content like this video, and other exclusive perks."))
+        assertNull(membershipAnswer("LOGIN_REQUIRED", "Sign in to confirm your age"))
+        assertNull(membershipAnswer(null, null))
+    }
+
+    @Test fun membershipIsUnknownWhenSignedOut() {
+        assertNull(membershipActive("dQw4w9WgXcQ", RequestContext(), object : HttpClient {
+            override fun execute(request: HttpRequest): HttpReply = error("no request expected")
+        }))
+    }
 }

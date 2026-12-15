@@ -161,11 +161,21 @@ internal fun HomeSection(
                     contentPadding = PaddingValues(bottom = 48.dp),
                     verticalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
-                    shelves.forEach { shelf ->
+                    shelves.forEachIndexed { rowIndex, shelf ->
                         item(key = shelf.section.name) {
                             Shelf(shelf, browse.list(shelf.section), onPlay, onOpen,
                                 // Remembered with its row: the same video can sit in two rows.
-                                onFocused = { focused = it; focusedRow = shelf.title; lastFocus.value = shelf.section.name + "|" + it.key },
+                                onFocused = {
+                                    focused = it; focusedRow = shelf.title; lastFocus.value = shelf.section.name + "|" + it.key
+                                    // A row takes the whole space under the big picture: its title and
+                                    // every tile's text show, and the row above is gone, not half cut.
+                                    if (column.firstVisibleItemIndex != rowIndex || column.firstVisibleItemScrollOffset != 0) {
+                                        scope.launch {
+                                            withFrameNanos { }
+                                            column.animateScrollToItem(rowIndex)
+                                        }
+                                    }
+                                },
                                 restoreKey = saved?.focusedKey?.takeIf { it.startsWith(shelf.section.name + "|") }?.substringAfter('|'),
                                 firstTile = firstTile.takeIf { shelf.section == TvSection.Home },
                                 rowFocus = recommendedRow.takeIf { shelf.section == TvSection.Home },

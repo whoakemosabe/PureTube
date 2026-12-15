@@ -535,6 +535,7 @@
     <string name="unsubscribe_message">Videos from this channel will no longer appear in your subscriptions.</string>
     <string name="player_payment_required">This video requires payment to watch.</string>
     <string name="channel_members">Members</string>
+    <string name="channel_member">✓ Member</string>
     <string name="channel_join">Join</string>
     <string name="channel_join_title">Join %1$s</string>
     <string name="channel_join_body">Memberships are paid on YouTube. Puretube opens this channel\'s join page, where you pick a level and pay with your Google account.</string>

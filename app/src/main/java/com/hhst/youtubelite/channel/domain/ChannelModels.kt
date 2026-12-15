@@ -139,6 +139,9 @@ interface ChannelRepository {
 
     /** The channel's members-only videos; empty when it has none (or offers no membership). */
     suspend fun members(channelId: String, cursor: String?): ChannelVideosPage = ChannelVideosPage(emptyList(), null)
+    /** Whether the signed-in account can watch [membersVideoId], one of the channel's members-only
+     *  videos: true for a member, false for a non-member, null when it can't tell. */
+    suspend fun membership(membersVideoId: String): Boolean? = null
 }
 
 sealed interface ChannelSection<out T> {
@@ -220,6 +223,8 @@ data class ChannelUiState(
     val members: ChannelSection<List<ChannelVideo>> = ChannelSection.Loading,
     val membersNextKey: String? = null,
     val membersAppend: com.hhst.youtubelite.home.domain.AppendState = com.hhst.youtubelite.home.domain.AppendState.Idle,
+    /** The signed-in account is a member of this channel (its members-only videos play). */
+    val member: Boolean = false,
 ) {
     /** Whether the page shows Join: the header offers it, or the channel has members-only videos. */
     val joinable: Boolean

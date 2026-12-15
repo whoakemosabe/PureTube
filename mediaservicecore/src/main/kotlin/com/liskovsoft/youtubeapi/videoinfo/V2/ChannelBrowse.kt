@@ -8,6 +8,25 @@ data class ChannelPage(val id: String?, val title: String?, val description: Str
 /** Members-only uploads of channel `UC…` are the auto playlist `UUMO…`; null for any other id. */
 fun membersPlaylistId(channelId: String): String? =
     channelId.takeIf { it.startsWith("UC") && it.length > 2 && videoIdAccepted(it) }?.let { "UUMO" + it.substring(2) }
+/**
+ * Whether the signed-in account is a member: asks the account's TV player for one of the
+ * channel's members-only videos. True when it answers OK, false when it names the members
+ * wall, null when it can't tell (signed out, a network or sign-in failure, another refusal).
+ */
+fun membershipActive(videoId: String, context: RequestContext, http: HttpClient): Boolean? {
+    if (context.accessToken.isNullOrBlank()) return null
+    val query = playerQuery(PlayerClient.TV, videoId, context.visitor)
+    if (query.url.isEmpty()) return null
+    val root = requestObject(contextualQuery(query, context), http).value ?: return null
+    val answer = playerAnswer(root)
+    return membershipAnswer(answer.status, answer.reason)
+}
+
+internal fun membershipAnswer(status: String?, reason: String?): Boolean? = when {
+    status == "OK" -> true
+    playerAccessRestriction(status, reason) == PlayerAccessRestriction.MEMBERS_ONLY -> false
+    else -> null
+}
 fun channelPage(body: String, channelId: String? = null): ChannelPage = channelPage(jsonObject(body), channelId)
 
 internal fun channelPage(root: Json.Obj?, channelId: String?): ChannelPage {

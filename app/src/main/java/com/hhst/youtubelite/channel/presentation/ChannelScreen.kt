@@ -1,4 +1,7 @@
 package com.hhst.youtubelite.channel.presentation
+import com.hhst.youtubelite.ui.design.extendBelow
+import com.hhst.youtubelite.ui.design.navigationGlass
+import com.kyant.backdrop.backdrops.layerBackdrop
 import androidx.compose.ui.res.pluralStringResource
 import com.hhst.youtubelite.ui.design.labelResource
 import com.hhst.youtubelite.ui.design.CollapsingAppBar
@@ -159,7 +162,12 @@ fun ChannelScreen(
                     }
                 }
             }
-            Column(Modifier.fillMaxSize().then(if (state.overlay != ChannelOverlay.None) Modifier.clearAndSetSemantics {} else Modifier)) {
+            // The page is recorded and shown frosted behind the tab bar, as on Home; the page and
+            // the bar reach down behind the system navigation bar, so the glass meets the screen edge.
+            val glass = com.hhst.youtubelite.ui.design.rememberGlassBackdrop()
+            val navExtra = com.hhst.youtubelite.ui.design.navigationBarExtra()
+            Box(Modifier.fillMaxSize().extendBelow(navExtra).then(if (state.overlay != ChannelOverlay.None) Modifier.clearAndSetSemantics {} else Modifier)) {
+            Column(Modifier.fillMaxSize().layerBackdrop(glass)) {
                 CollapsingAppBar(appBar) {
                     ChannelTopBar(state, onBack, onAction)
 
@@ -175,7 +183,8 @@ fun ChannelScreen(
                     else -> false
                 }
                 CompositionLocalProvider(LocalChannelTabBarState provides tabBarState,
-                    LocalChannelExtras provides ChannelExtras(state.members is ChannelSection.Ready, state.joinable) { askJoin = true }) {
+                    LocalChannelBottomInset provides 24.dp + DesignTokens.BottomBarHeight + 1.dp + navExtra,
+                    LocalChannelExtras provides ChannelExtras(state.members is ChannelSection.Ready, state.joinable, state.member) { askJoin = true }) {
                     RefreshableContent(value = state,
                         refreshing = state.content == ChannelContent.Loading || state.content is ChannelContent.Ready && sectionLoading,
                         onRefresh = {
@@ -229,7 +238,9 @@ fun ChannelScreen(
                         }
                     }
                 }
-                ChannelNavigationBar(state.signedIn, onAction)
+            }
+                ChannelNavigationBar(state.signedIn, onAction, Modifier.align(Alignment.BottomCenter)
+                    .navigationGlass(glass).padding(bottom = navExtra))
             }
             if (state.overlay == ChannelOverlay.About && state.content is ChannelContent.Ready)
                 ChannelAboutPanel(state.content.page.profile, width, height, onAction, aboutScroll)
@@ -264,7 +275,7 @@ private fun ChannelPlaylistsTab(page: ChannelPage, width: Float, height: Float, 
         if (sort == ChannelPlaylistSort.LastVideo) rows.sortedBy { it.updatedDays ?: Int.MAX_VALUE } else rows
     }
     ObserveChannelPagination(state, canPage, append) { onAction(ChannelAction.LoadPlaylistsNext) }
-    LazyColumn(Modifier.fillMaxSize().testTag("channel-playlists-list"), state = state, contentPadding = PaddingValues(bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize().testTag("channel-playlists-list"), state = state, contentPadding = PaddingValues(bottom = LocalChannelBottomInset.current)) {
         item { ChannelHeader(page, viewport.value, onAction, subscribePending) }
         stickyHeader("channel-tabbar") { ChannelTabBar(ChannelTab.Playlists, onAction) }
         if (canSortByUpdate) item {
@@ -330,8 +341,8 @@ private fun ChannelTabStatus(tab: ChannelTab, section: ChannelSection<*>, onActi
 }
 
 @Composable
-private fun ChannelNavigationBar(signedIn: Boolean, onAction: (ChannelAction) -> Unit) {
-    BrowseNavigationBar("channel", signedIn) { destination ->
+private fun ChannelNavigationBar(signedIn: Boolean, onAction: (ChannelAction) -> Unit, modifier: Modifier = Modifier) {
+    BrowseNavigationBar("channel", signedIn, modifier, glass = true) { destination ->
         onAction(ChannelAction.SelectDestination(ChannelDestination.valueOf(destination.name)))
     }
 }
@@ -367,7 +378,10 @@ private class ChannelTabBarState(val scroll: ScrollState) {
 private val LocalChannelTabBarState = staticCompositionLocalOf<ChannelTabBarState?> { null }
 
 /** Page-wide facts the header and tab strip need on every tab: Members and Join. */
-private class ChannelExtras(val hasMembers: Boolean = false, val joinable: Boolean = false, val onJoin: () -> Unit = {})
+private class ChannelExtras(val hasMembers: Boolean = false, val joinable: Boolean = false, val member: Boolean = false, val onJoin: () -> Unit = {})
+
+/** Room under a tab's list for the glass tab bar (and the system bar behind it), so the last row can scroll clear. */
+internal val LocalChannelBottomInset = androidx.compose.runtime.compositionLocalOf { 24.dp }
 
 private val LocalChannelExtras = androidx.compose.runtime.compositionLocalOf { ChannelExtras() }
 
@@ -465,7 +479,7 @@ private fun ChannelHomeTab(
     LazyColumn(
         state = state,
         modifier = Modifier.fillMaxSize().testTag("channel-home-list"),
-        contentPadding = PaddingValues(bottom = 24.dp),
+        contentPadding = PaddingValues(bottom = LocalChannelBottomInset.current),
     ) {
         item { ChannelHeader(page, viewport.value, onAction, subscribePending) }
         // The sampled page scrolls the tab row with the channel header and pins it once
@@ -620,7 +634,7 @@ private fun ChannelMembersTab(
     val videos = (members as? ChannelSection.Ready)?.value.orEmpty()
     val rows = remember(videos, columns) { videos.chunked(columns) }
     LazyColumn(state = state, modifier = Modifier.fillMaxSize().testTag("channel-members-list"),
-        contentPadding = PaddingValues(bottom = 24.dp)) {
+        contentPadding = PaddingValues(bottom = LocalChannelBottomInset.current)) {
         item { ChannelHeader(page, viewport.value, onAction, subscribePending) }
         stickyHeader("channel-tabbar") { ChannelTabBar(ChannelTab.Members, onAction) }
         if (members !is ChannelSection.Ready) {
@@ -667,7 +681,7 @@ private fun ChannelVideosTab(
     LazyColumn(
         state = state,
         modifier = Modifier.fillMaxSize().testTag("channel-videos-list"),
-        contentPadding = PaddingValues(bottom = 24.dp),
+        contentPadding = PaddingValues(bottom = LocalChannelBottomInset.current),
     ) {
         item { ChannelHeader(page, viewport.value, onAction, subscribePending) }
         stickyHeader("channel-tabbar") { ChannelTabBar(ChannelTab.Videos, onAction) }
@@ -965,10 +979,11 @@ private fun ChannelActions(wide: Boolean, onAction: (ChannelAction) -> Unit, sub
             .clip(RoundedCornerShape(ChannelLayout.SubscribeRadius.dp))
             .background(DesignTokens.Surface)
             .border(1.dp, DesignTokens.Ghost, RoundedCornerShape(ChannelLayout.SubscribeRadius.dp))
-            .clickable(role = Role.Button) { extras.onJoin() }
-            .testTag("channel-join"),
+            .clickable(enabled = !extras.member, role = Role.Button) { extras.onJoin() }
+            .testTag(if (extras.member) "channel-member" else "channel-join"),
             contentAlignment = Alignment.Center) {
-            AppText(stringResource(R.string.channel_join), Modifier.padding(horizontal = 20.dp), size = 14, line = 18,
+            AppText(stringResource(if (extras.member) R.string.channel_member else R.string.channel_join),
+                Modifier.padding(horizontal = 20.dp), size = 14, line = 18,
                 weight = FontWeight.Medium, maxLines = 1)
         }
     }

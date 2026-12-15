@@ -433,6 +433,15 @@ internal class TvChannelModel(private val scope: CoroutineScope, private val sou
 
     fun selectTab(tab: TvChannelTab) = _state.update { it.copy(tab = tab) }
 
+    /** Whether this TV's account is a member, asked with one of the channel's members-only videos. */
+    suspend fun membership(membersVideoId: String): Boolean? = try {
+        reads?.membership(membersVideoId)
+    } catch (error: CancellationException) {
+        throw error
+    } catch (_: Exception) {
+        null
+    }
+
     /** The tab lists read so far. */
     fun openLists(): List<TvListModel> = tabs.values.toList()
 

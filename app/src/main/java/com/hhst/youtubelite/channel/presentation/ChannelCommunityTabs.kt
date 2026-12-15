@@ -75,7 +75,7 @@ fun ChannelShortsTab(
     LazyColumn(
         state = state,
         modifier = Modifier.fillMaxSize().testTag("channel-shorts-list"),
-        contentPadding = PaddingValues(bottom = 24.dp),
+        contentPadding = PaddingValues(bottom = LocalChannelBottomInset.current),
     ) {
         item { ChannelHeader(page, viewport.value, onAction, subscribePending) }
         stickyHeader("channel-tabbar") { ChannelTabBar(ChannelTab.Shorts, onAction) }
@@ -185,7 +185,7 @@ fun ChannelLiveTab(
     LazyColumn(
         state = state,
         modifier = Modifier.fillMaxSize().testTag("channel-live-list"),
-        contentPadding = PaddingValues(bottom = 24.dp),
+        contentPadding = PaddingValues(bottom = LocalChannelBottomInset.current),
     ) {
         item { ChannelHeader(page, viewport.value, onAction, subscribePending) }
         stickyHeader("channel-tabbar") { ChannelTabBar(ChannelTab.Live, onAction) }
@@ -312,7 +312,7 @@ fun ChannelPostsTab(
     LazyColumn(
         state = state,
         modifier = Modifier.fillMaxSize().testTag("channel-posts-list"),
-        contentPadding = PaddingValues(bottom = 24.dp),
+        contentPadding = PaddingValues(bottom = LocalChannelBottomInset.current),
     ) {
         item { ChannelHeader(page, viewport.value, onAction, subscribePending) }
         stickyHeader("channel-tabbar") { ChannelTabBar(ChannelTab.Posts, onAction) }

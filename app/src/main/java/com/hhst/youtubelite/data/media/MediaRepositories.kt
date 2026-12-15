@@ -247,6 +247,14 @@ class MediaChannelRepository(private val client: MediaClient, private val posts:
             page.nextKey)
     }
 
+    override suspend fun membership(membersVideoId: String): Boolean? = client.read { context, http ->
+        membershipActive(membersVideoId, context, http).also {
+            com.hhst.youtubelite.diagnostics.AppLog.event(com.hhst.youtubelite.diagnostics.AppLog.Category.NETWORK, "membership_check",
+                mapOf("signed_in" to context.signedIn.toString(), "page" to (context.onBehalfOfUser != null).toString(),
+                    "member" to it.toString()))
+        }
+    }
+
     override suspend fun shorts(channelId: String): ChannelShortsPage {
         return shortsPage(channelId, null)
     }

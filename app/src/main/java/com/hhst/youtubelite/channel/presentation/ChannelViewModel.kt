@@ -95,7 +95,7 @@ class ChannelViewModel(
         membersJob?.cancel()
         membersGeneration++
         _state.update { it.copy(subscribePending = false, shorts = ChannelSection.Loading,
-            members = ChannelSection.Loading, membersNextKey = null,
+            members = ChannelSection.Loading, membersNextKey = null, member = false,
             live = ChannelSection.Loading, posts = ChannelSection.Loading,
             videosTab = ChannelSection.Loading, playlists = ChannelSection.Loading,
             shortsNextKey = null, liveNextKey = null, postsNextKey = null, searchNextKey = null,
@@ -644,6 +644,19 @@ class ChannelViewModel(
      * Members-only videos, read after the page so they never hold up the header. A channel with
      * none (most of them) gets no Members tab; a failed first read hides the tab too.
      */
+    private fun checkMembership(videoId: String, requestGeneration: Int) {
+        viewModelScope.launch {
+            val member = try {
+                repository.membership(videoId)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+            if (requestGeneration == membersGeneration && member != null) _state.update { it.copy(member = member) }
+        }
+    }
+
     private fun loadMembers(next: Boolean) {
         val current = _state.value
         val cursor = if (next) current.membersNextKey ?: return else null
@@ -670,6 +683,7 @@ class ChannelViewModel(
                     }
                 }
                 if (cursor == null && page.videos.isEmpty() && _state.value.selectedTab == ChannelTab.Members) selectTab(ChannelTab.Home)
+                if (cursor == null) page.videos.firstOrNull()?.let { checkMembership(it.id, requestGeneration) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
