@@ -123,6 +123,7 @@ class ChannelActivity : com.hhst.youtubelite.ui.ContentActivity() {
                         is ChannelNavigationRequest.LiveStream -> launchNavigation(WatchActivity.intent(this@ChannelActivity, request.videoId))
                         is ChannelNavigationRequest.Share -> shareGateway.shareChannel(resolvedChannelId)
                         is ChannelNavigationRequest.OpenLink -> openContentLink(request.url)
+                        is ChannelNavigationRequest.Join -> MembershipJoin.open(this@ChannelActivity, request.channelId)
                         is ChannelNavigationRequest.OpenVerification -> verificationLauncher.launch(
                             android.content.Intent(this@ChannelActivity, com.hhst.youtubelite.core.TrafficVerificationActivity::class.java)
                                 .putExtra(com.hhst.youtubelite.core.TrafficVerificationActivity.EXTRA_CHALLENGE, request.challengeUrl))

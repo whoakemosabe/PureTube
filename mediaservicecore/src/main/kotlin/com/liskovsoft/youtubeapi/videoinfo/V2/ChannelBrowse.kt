@@ -1,7 +1,13 @@
 package com.liskovsoft.youtubeapi.videoinfo.V2
 
 data class ChannelPage(val id: String?, val title: String?, val description: String?, val thumbnail: String?, val subscriberCount: String?, val page: BrowsePage,
-    val handle: String? = null, val banner: String? = null, val videoCount: String? = null, val subscribed: Boolean? = null)
+    val handle: String? = null, val banner: String? = null, val videoCount: String? = null, val subscribed: Boolean? = null,
+    /** The header offers a channel membership (its Join button). False also means the page didn't say. */
+    val joinable: Boolean = false)
+
+/** Members-only uploads of channel `UC…` are the auto playlist `UUMO…`; null for any other id. */
+fun membersPlaylistId(channelId: String): String? =
+    channelId.takeIf { it.startsWith("UC") && it.length > 2 && videoIdAccepted(it) }?.let { "UUMO" + it.substring(2) }
 fun channelPage(body: String, channelId: String? = null): ChannelPage = channelPage(jsonObject(body), channelId)
 
 internal fun channelPage(root: Json.Obj?, channelId: String?): ChannelPage {
@@ -37,7 +43,16 @@ internal fun channelPage(root: Json.Obj?, channelId: String?): ChannelPage {
         header?.display("channelHandleText") ?: labels.firstOrNull { it.startsWith("@") },
         header?.thumbnail("banner") ?: channelHeader?.thumbnail("backgroundImage")
             ?: modern?.objects("imageBannerViewModel")?.firstOrNull()?.thumbnail("image"),
-        header?.display("videosCountText") ?: labels.firstOrNull { it.contains("video", true) }, subscribed)
+        header?.display("videosCountText") ?: labels.firstOrNull { it.contains("video", true) }, subscribed,
+        joinable(header, channelHeader, wrapped, modern))
+}
+
+/** A Join button in any header shape: the old sponsor button, or a header action titled Join. */
+private fun joinable(vararg headers: Json.Obj?): Boolean = headers.any { header ->
+    header != null && (header.objects("sponsorButton").isNotEmpty() ||
+        header.objects("sponsorshipsOfferEndpoint").isNotEmpty() ||
+        header.objects("buttonViewModel").any { it.text("title").equals("Join", true) } ||
+        header.objects("buttonRenderer").any { it.display("text").equals("Join", true) })
 }
 fun channelQuery(channelId: String, context: RequestContext = RequestContext(), params: String? = null,
     continuation: String? = null, search: String? = null): PlayerQuery {

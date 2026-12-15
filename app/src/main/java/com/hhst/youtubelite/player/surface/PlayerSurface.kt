@@ -47,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -513,13 +514,31 @@ fun PlayerSurface(
                     }
 
                     if (state.notice != null && !state.locked && !pip) {
-                        Text(
-                            text = stringResource(state.notice.textRes()),
-                            color = Color.White,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            modifier = Modifier.align(Alignment.Center).fillMaxWidth().padding(24.dp)
-                                .testTag("player-access-notice"),
-                        )
+                        val join = com.hhst.youtubelite.channel.LocalMembershipJoin.current
+                            .takeIf { state.notice == com.hhst.youtubelite.player.engine.PlaybackNotice.MEMBERS_ONLY }
+                        androidx.compose.foundation.layout.Column(
+                            Modifier.align(Alignment.Center).fillMaxWidth().padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                text = stringResource(state.notice.textRes()),
+                                color = Color.White,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth().testTag("player-access-notice"),
+                            )
+                            // Members-only: one tap to the channel's join page; payment is YouTube's.
+                            if (join != null) androidx.compose.foundation.layout.Box(
+                                Modifier.padding(top = 12.dp)
+                                    .clip(androidx.compose.foundation.shape.CircleShape)
+                                    .background(Color.White)
+                                    .clickable(role = androidx.compose.ui.semantics.Role.Button) { join() }
+                                    .padding(horizontal = 20.dp, vertical = 10.dp)
+                                    .testTag("player-join-to-watch"),
+                            ) {
+                                Text(stringResource(com.hhst.youtubelite.R.string.player_join_to_watch), color = Color(0xFF0F0F0F),
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+                            }
+                        }
                     }
 
                     if (state.error != null && !state.locked && !pip) {

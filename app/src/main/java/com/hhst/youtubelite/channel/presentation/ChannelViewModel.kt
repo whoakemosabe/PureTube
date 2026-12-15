@@ -65,6 +65,8 @@ class ChannelViewModel(
     private var searchJob: Job? = null
     private var searchNextJob: Job? = null
     private var appendJob: Job? = null
+    private var membersJob: Job? = null
+    private var membersGeneration = 0
     private var generation = 0
     private var searchGeneration = 0
     private val sectionJobs = mutableMapOf<ChannelTab, Job>()
@@ -90,7 +92,10 @@ class ChannelViewModel(
         continuations.clear()
         emptyAppends.clear()
         sectionGenerations.keys.toList().forEach { sectionGenerations[it] = sectionGenerations.getValue(it) + 1 }
+        membersJob?.cancel()
+        membersGeneration++
         _state.update { it.copy(subscribePending = false, shorts = ChannelSection.Loading,
+            members = ChannelSection.Loading, membersNextKey = null,
             live = ChannelSection.Loading, posts = ChannelSection.Loading,
             videosTab = ChannelSection.Loading, playlists = ChannelSection.Loading,
             shortsNextKey = null, liveNextKey = null, postsNextKey = null, searchNextKey = null,
@@ -203,6 +208,8 @@ class ChannelViewModel(
                 if (repository.serverSearch && query.isNotEmpty()) runSearch(query, keepContent = true)
             }
             ChannelAction.LoadVideosNext -> loadVideosNext()
+            ChannelAction.LoadMembersNext -> loadMembers(next = true)
+            ChannelAction.Join -> navigation.trySend(ChannelNavigationRequest.Join(uiState.value.channelId))
             ChannelAction.LoadShortsNext -> loadSectionNext(ChannelTab.Shorts)
             ChannelAction.LoadLiveNext -> loadSectionNext(ChannelTab.Live)
             ChannelAction.LoadPostsNext -> loadSectionNext(ChannelTab.Posts)
@@ -223,7 +230,7 @@ class ChannelViewModel(
                 savedState["liveSort"] = action.option.name
                 _state.update { it.copy(liveSort = action.option) }
             }
-            is ChannelAction.RetrySection -> loadSection(action.tab, keepContent = true)
+            is ChannelAction.RetrySection -> if (action.tab == ChannelTab.Members) loadMembers(next = false) else loadSection(action.tab, keepContent = true)
             ChannelAction.DismissVerification -> _state.update { it.copy(verification = null) }
             is ChannelAction.OpenVerification -> navigation.trySend(ChannelNavigationRequest.OpenVerification(action.challengeUrl))
             is ChannelAction.OpenShort -> navigation.trySend(
@@ -633,6 +640,48 @@ class ChannelViewModel(
         }
     }
 
+    /**
+     * Members-only videos, read after the page so they never hold up the header. A channel with
+     * none (most of them) gets no Members tab; a failed first read hides the tab too.
+     */
+    private fun loadMembers(next: Boolean) {
+        val current = _state.value
+        val cursor = if (next) current.membersNextKey ?: return else null
+        if (next && (membersJob?.isActive == true || current.members !is ChannelSection.Ready)) return
+        membersJob?.cancel()
+        val requestGeneration = ++membersGeneration
+        val channelId = current.channelId
+        if (next) _state.update { it.copy(membersAppend = AppendState.Loading) }
+        membersJob = viewModelScope.launch {
+            try {
+                val page = repository.members(channelId, cursor)
+                if (requestGeneration != membersGeneration) return@launch
+                _state.update { state ->
+                    if (cursor == null) {
+                        state.copy(members = if (page.videos.isEmpty()) ChannelSection.Empty else ChannelSection.Ready(page.videos),
+                            membersNextKey = page.nextKey?.takeIf { page.videos.isNotEmpty() }, membersAppend = AppendState.Idle)
+                    } else {
+                        val shown = (state.members as? ChannelSection.Ready)?.value.orEmpty()
+                        val merged = (shown + page.videos).distinctBy { it.id }
+                        state.copy(members = ChannelSection.Ready(merged),
+                            // A cursor that adds nothing new ends the list instead of asking forever.
+                            membersNextKey = page.nextKey?.takeIf { it != cursor && merged.size > shown.size },
+                            membersAppend = AppendState.Idle)
+                    }
+                }
+                if (cursor == null && page.videos.isEmpty() && _state.value.selectedTab == ChannelTab.Members) selectTab(ChannelTab.Home)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (requestGeneration != membersGeneration) return@launch
+                if (cursor == null) {
+                    _state.update { it.copy(members = ChannelSection.Empty) }
+                    if (_state.value.selectedTab == ChannelTab.Members) selectTab(ChannelTab.Home)
+                } else _state.update { it.copy(membersAppend = AppendState.Failed) }
+            }
+        }
+    }
+
     private fun setSectionLoading(tab: ChannelTab) {
         _state.update {
             when (tab) {
@@ -697,6 +746,7 @@ class ChannelViewModel(
                     playlists = if (page.playlistsDeferred) ChannelSection.Loading
                         else if (page.playlists.isEmpty()) ChannelSection.Empty else ChannelSection.Ready(page.playlists)) }
                 ensureSectionLoaded(_state.value.selectedTab)
+                if (_state.value.members !is ChannelSection.Ready) loadMembers(next = false)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: com.hhst.youtubelite.data.media.MediaException) {

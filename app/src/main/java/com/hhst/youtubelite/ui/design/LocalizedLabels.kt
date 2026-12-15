@@ -70,6 +70,7 @@ val ChannelTab.labelResource: Int
     get() = when (this) {
         ChannelTab.Home -> R.string.ui_home
         ChannelTab.Videos -> R.string.ui_videos
+        ChannelTab.Members -> R.string.channel_members
         ChannelTab.Shorts -> R.string.ui_shorts
         ChannelTab.Live -> R.string.ui_live
         ChannelTab.Playlists -> R.string.ui_playlists

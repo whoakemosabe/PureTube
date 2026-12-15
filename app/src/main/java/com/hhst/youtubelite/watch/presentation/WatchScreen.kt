@@ -84,6 +84,11 @@ fun WatchScreen(
     val compactRelatedScroll = rememberSaveable(state.videoId, saver = LazyListState.Saver) { LazyListState() }
     val wideRelatedScroll = rememberSaveable(state.videoId, saver = LazyListState.Saver) { LazyListState() }
     val hideRelated = com.hhst.youtubelite.ui.design.rememberHideRelated()
+    // The player's "Join to watch" on a members-only video opens this video's channel's join page.
+    val joinChannel = (state.content as? WatchContent.Ready)?.page?.video?.channelId?.takeIf { it.isNotBlank() }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val join = remember(joinChannel, context) { joinChannel?.let { id -> { com.hhst.youtubelite.channel.MembershipJoin.open(context, id) } } }
+    androidx.compose.runtime.CompositionLocalProvider(com.hhst.youtubelite.channel.LocalMembershipJoin provides join) {
     AppTheme {
         Box(modifier.fillMaxSize().then(if (drawBackground) Modifier.background(DesignTokens.Background) else Modifier).testTag("watch-screen")) {
             BoxWithConstraints(
@@ -158,6 +163,7 @@ fun WatchScreen(
             }
             menuContent()
         }
+    }
     }
 }
 

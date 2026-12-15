@@ -392,7 +392,7 @@ internal data class TvChannelState(
     val header: TvChannelHeader? = null,
     val loading: Boolean = true,
     val failed: Boolean = false,
-    val tab: TvChannelTab = TvChannelTab.Videos,
+    val tab: TvChannelTab = TvChannelTab.Home,
     /** Null until the page says; changes only after the server confirms. */
     val subscribed: Boolean? = null,
     val busy: Boolean = false,
@@ -423,7 +423,11 @@ internal class TvChannelModel(private val scope: CoroutineScope, private val sou
             }
             reads = opened
             tabs.clear()
-            _state.update { it.copy(header = opened.header, loading = false, subscribed = opened.header.subscribed) }
+            _state.update {
+                it.copy(header = opened.header, loading = false, subscribed = opened.header.subscribed,
+                    // Opens on the channel's Home when it has shelves, else straight on its videos.
+                    tab = if (it.tab == TvChannelTab.Home && !opened.header.hasHome) TvChannelTab.Videos else it.tab)
+            }
         }
     }
 

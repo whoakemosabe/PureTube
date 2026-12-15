@@ -73,7 +73,9 @@ enum class TvSection(val label: String, val needsAccount: Boolean = false, val e
 }
 
 /** The tabs of a channel page, as on YouTube TV. */
-enum class TvChannelTab(val label: String) { Videos("Videos"), Shorts("Shorts"), Live("Live"), Playlists("Playlists") }
+enum class TvChannelTab(val label: String) {
+    Home("Home"), Videos("Videos"), Members("Members"), Shorts("Shorts"), Live("Live"), Playlists("Playlists"),
+}
 
 /** The top of a channel page. [subscribed] is null when the page did not say. */
 data class TvChannelHeader(
@@ -86,6 +88,10 @@ data class TvChannelHeader(
     val videoCount: String = "",
     val description: String = "",
     val subscribed: Boolean? = null,
+    /** The header offers a channel membership (a Join button). */
+    val joinable: Boolean = false,
+    /** The channel's Home has shelves to show; otherwise the page opens on Videos. */
+    val hasHome: Boolean = false,
 )
 
 /** One opened channel: its header, and its tabs read against that same opened page. */
@@ -229,11 +235,21 @@ internal class RepositoryTvBrowseSource(
         val opened = repos.channel.channel(id)
         val profile = opened.profile
         val header = TvChannelHeader(id, profile.name, profile.handle, profile.avatar, profile.banner.orEmpty(),
-            profile.subscribers, profile.videoCount, profile.fullDescription.ifBlank { profile.description }, profile.subscribed)
+            profile.subscribers, profile.videoCount, profile.fullDescription.ifBlank { profile.description }, profile.subscribed,
+            joinable = profile.joinable, hasHome = opened.homeShelves.any { it.videos.isNotEmpty() || it.playlists.isNotEmpty() })
         val channels = repos.channel
         return object : TvChannelReads {
             override val header = header
             override suspend fun tab(tab: TvChannelTab, cursor: String?): TvPage = when (tab) {
+                // Home is the channel's own shelves, each tile carrying its shelf's name.
+                TvChannelTab.Home -> if (cursor != null) TvPage(emptyList()) else TvPage(opened.homeShelves.flatMapIndexed { index, shelf ->
+                    val name = shelf.title.ifBlank { if (index == 0) "Videos" else "More" }
+                    shelf.videos.map { channelVideoCard(it).copy(key = "h$index-${it.id}", group = name) } +
+                        shelf.playlists.map { playlistCard(it).copy(key = "h$index-p-${it.id}", group = name) }
+                })
+                TvChannelTab.Members -> channels.members(id, cursor).let { page ->
+                    TvPage(page.videos.map { channelVideoCard(it).copy(key = "m-${it.id}") }, page.nextKey)
+                }
                 TvChannelTab.Videos -> when {
                     cursor != null -> channels.videos(id, cursor).let { TvPage(it.videos.map(::channelVideoCard), it.nextKey) }
                     opened.videosDeferred -> channels.videos(id, opened).let { TvPage(it.videos.map(::channelVideoCard), it.nextKey) }

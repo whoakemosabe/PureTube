@@ -116,6 +116,13 @@ class TvBrowseModelsTest {
         assertEquals(listOf(TvChannelTab.Shorts to null), source.channelTabs)
     }
 
+    @Test fun aChannelWithoutHomeShelvesOpensOnVideos() = runTest {
+        val models = TvBrowseModels(listScope(), FakeSource())
+        models.openChannel("UC1"); advanceUntilIdle()
+        val channel = (models.opened.value.single() as TvOpen.Channel).model
+        assertEquals(TvChannelTab.Videos, channel.state.value.tab)
+    }
+
     @Test fun subscribeShowsOnlyAfterTheServerConfirms() = runTest {
         val source = FakeSource().apply { subscribeGate = CompletableDeferred() }
         val models = TvBrowseModels(listScope(), source)

@@ -66,6 +66,37 @@ class ChannelViewModelTest {
         assertEquals("UCcanonical", pagedId)
     }
 
+    @Test fun membersOnlyVideosAddTheMembersTabAndJoin() = runTest {
+        val base = FixtureChannelRepository()
+        val video = ChannelVideo("m1", "Members stream", "", "", "10:00", "")
+        val cursors = mutableListOf<String?>()
+        val repository = object : ChannelRepository by base {
+            override suspend fun members(channelId: String, cursor: String?): ChannelVideosPage {
+                cursors += cursor
+                return if (cursor == null) ChannelVideosPage(listOf(video), "more")
+                else ChannelVideosPage(listOf(video.copy(id = "m2")), "more")
+            }
+        }
+        val vm = ChannelViewModel(repository, SavedStateHandle(), "blender")
+        advanceUntilIdle()
+        assertEquals(listOf("m1"), (vm.uiState.value.members as ChannelSection.Ready).value.map { it.id })
+        assertTrue(vm.uiState.value.joinable)
+        vm.onAction(ChannelAction.LoadMembersNext)
+        advanceUntilIdle()
+        assertEquals(listOf("m1", "m2"), (vm.uiState.value.members as ChannelSection.Ready).value.map { it.id })
+        assertEquals(listOf(null, "more"), cursors)
+        vm.onAction(ChannelAction.Join)
+        assertEquals(ChannelNavigationRequest.Join(vm.uiState.value.channelId), vm.navigationRequests.first())
+    }
+
+    @Test fun aChannelWithoutMembersVideosHasNoMembersTab() = runTest {
+        val vm = ChannelViewModel(FixtureChannelRepository(), SavedStateHandle(mapOf("tab" to ChannelTab.Members.name)), "blender")
+        advanceUntilIdle()
+        assertEquals(ChannelSection.Empty, vm.uiState.value.members)
+        assertFalse(vm.uiState.value.joinable)
+        assertEquals(ChannelTab.Home, vm.uiState.value.selectedTab)
+    }
+
     private fun repository(block: suspend (String) -> ChannelPage) = object : ChannelRepository {
         override suspend fun channel(channelId: String) = block(channelId)
         override suspend fun shorts(channelId: String) = ChannelShortsPage(emptyList())

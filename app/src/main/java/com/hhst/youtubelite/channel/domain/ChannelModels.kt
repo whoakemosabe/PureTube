@@ -23,7 +23,12 @@ data class ChannelProfile(
     val canonicalUrl: String = "",
     /** Server-reported membership; null means the page did not expose it (guests, modern header). */
     val subscribed: Boolean? = null,
+    /** The channel's header offers a membership (a Join button). */
+    val joinable: Boolean = false,
 )
+
+/** YouTube's own page for buying a membership of [channelId]; payment never happens in Puretube. */
+fun membershipJoinUrl(channelId: String): String = "https://www.youtube.com/channel/$channelId/join"
 
 data class ChannelVideo(
     val id: String,
@@ -131,6 +136,9 @@ interface ChannelRepository {
     suspend fun videos(channelId: String, continuation: String?): ChannelVideosPage = ChannelVideosPage(emptyList(), null)
 
     suspend fun videos(channelId: String, opened: ChannelPage): ChannelVideosPage = videos(channelId, null as String?)
+
+    /** The channel's members-only videos; empty when it has none (or offers no membership). */
+    suspend fun members(channelId: String, cursor: String?): ChannelVideosPage = ChannelVideosPage(emptyList(), null)
 }
 
 sealed interface ChannelSection<out T> {
@@ -158,7 +166,7 @@ sealed interface ChannelContent {
 }
 
 enum class ChannelTab(val label: String) {
-    Home("Home"), Videos("Videos"), Shorts("Shorts"), Live("Live"), Playlists("Playlists"), Posts("Posts"), Search("Search"),
+    Home("Home"), Videos("Videos"), Members("Members"), Shorts("Shorts"), Live("Live"), Playlists("Playlists"), Posts("Posts"), Search("Search"),
 }
 
 sealed interface ChannelOverlay {
@@ -208,11 +216,20 @@ data class ChannelUiState(
     /** Set when a read came back as a `/sorry` traffic challenge; loaded rows stay visible. */
     val verification: com.hhst.youtubelite.core.VerificationRequired? = null,
     val signedIn: Boolean = false,
+    /** Members-only videos; the Members tab and the Join button show once this is Ready. */
+    val members: ChannelSection<List<ChannelVideo>> = ChannelSection.Loading,
+    val membersNextKey: String? = null,
+    val membersAppend: com.hhst.youtubelite.home.domain.AppendState = com.hhst.youtubelite.home.domain.AppendState.Idle,
 ) {
+    /** Whether the page shows Join: the header offers it, or the channel has members-only videos. */
+    val joinable: Boolean
+        get() = (content as? ChannelContent.Ready)?.page?.profile?.joinable == true || members is ChannelSection.Ready
+
     val isLocalTab: Boolean
         get() = selectedTab in listOf(
             ChannelTab.Home,
             ChannelTab.Videos,
+            ChannelTab.Members,
             ChannelTab.Shorts,
             ChannelTab.Live,
             ChannelTab.Playlists,
@@ -233,6 +250,7 @@ sealed interface ChannelNavigationRequest {
     data class Subscribe(val channelId: String) : ChannelNavigationRequest
     data class OpenLink(val url: String) : ChannelNavigationRequest
     data object Share : ChannelNavigationRequest
+    data class Join(val channelId: String) : ChannelNavigationRequest
     data object ChannelSearch : ChannelNavigationRequest
     data object FullDescription : ChannelNavigationRequest
     data object SectionMenu : ChannelNavigationRequest
@@ -271,6 +289,8 @@ sealed interface ChannelAction {
     data class OpenVerification(val challengeUrl: String) : ChannelAction
     data class SortPlaylists(val sort: ChannelPlaylistSort) : ChannelAction
     data object Subscribe : ChannelAction
+    data object Join : ChannelAction
+    data object LoadMembersNext : ChannelAction
     data object Share : ChannelAction
     data class QueryChanged(val query: String) : ChannelAction
     data object SubmitSearch : ChannelAction
@@ -339,6 +359,16 @@ object ChannelLayout {
     }
 
     fun menuSize(width: Float): Float = if (wide(width)) 40f else 48f
+
+    /** Home's featured video never grows past a comfortable width on tablets. */
+    const val FeaturedMaxWidth = 720f
+
+    /** A Home shelf card: about two and a third cards across a phone, so the row reads as scrollable. */
+    fun shelfCardWidth(width: Float): Float = when {
+        width < 600f -> ((width - PageInset) / 2.3f).coerceIn(150f, 200f)
+        width < IdentityLargeViewport -> 240f
+        else -> 280f
+    }
 
     const val VideoRowHeight = 102f
     const val ThumbnailWidth = 160f

@@ -14,6 +14,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -120,6 +121,8 @@ fun ChannelScreen(
             val shortsState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
             val liveState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
             val postsState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+            val membersState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+            var askJoin by rememberSaveable { mutableStateOf(false) }
             val postState = rememberSaveableStateHolder()
             // Every tab has its own list, but the tab strip is one continuous control.
             val tabBarState = rememberChannelTabBarState()
@@ -130,6 +133,7 @@ fun ChannelScreen(
                 ChannelTab.Shorts -> shortsState
                 ChannelTab.Live -> liveState
                 ChannelTab.Posts -> postsState
+                ChannelTab.Members -> membersState
                 else -> videosState
             }
             var previousTab by rememberSaveable { mutableStateOf(state.selectedTab) }
@@ -167,15 +171,18 @@ fun ChannelScreen(
                     ChannelTab.Live -> state.live is ChannelSection.Loading
                     ChannelTab.Posts -> state.posts is ChannelSection.Loading
                     ChannelTab.Search -> state.searchResults is ChannelSection.Loading
+                    ChannelTab.Members -> state.members is ChannelSection.Loading
                     else -> false
                 }
-                CompositionLocalProvider(LocalChannelTabBarState provides tabBarState) {
+                CompositionLocalProvider(LocalChannelTabBarState provides tabBarState,
+                    LocalChannelExtras provides ChannelExtras(state.members is ChannelSection.Ready, state.joinable) { askJoin = true }) {
                     RefreshableContent(value = state,
                         refreshing = state.content == ChannelContent.Loading || state.content is ChannelContent.Ready && sectionLoading,
                         onRefresh = {
                             onAction(when {
                                 state.content !is ChannelContent.Ready -> ChannelAction.Retry
                                 state.selectedTab == ChannelTab.Home -> ChannelAction.Retry
+                                state.selectedTab == ChannelTab.Members -> ChannelAction.Retry
                                 state.selectedTab == ChannelTab.Search -> if (state.searchResults != null && state.submittedQuery.isNotBlank())
                                     ChannelAction.RetrySearch else ChannelAction.Retry
                                 else -> ChannelAction.RetrySection(state.selectedTab)
@@ -208,6 +215,8 @@ fun ChannelScreen(
                                         production = state.production, canPage = state.postsNextKey != null, append = state.postsAppend, subscribePending = state.subscribePending,
                                         postInteractions = postInteractions)
                                 }
+                                ChannelTab.Members -> ChannelMembersTab(content.page, width, membersState, onAction, state.members,
+                                    canPage = state.membersNextKey != null, append = state.membersAppend, subscribePending = state.subscribePending)
                                 else -> ChannelVideosTab(content.page, width, videosState, onAction, state.videosAppend, state.videosTab, state.subscribePending)
                             }
                         }
@@ -227,6 +236,14 @@ fun ChannelScreen(
             if (state.overlay is ChannelOverlay.PlaylistMenu) com.hhst.youtubelite.playlist.presentation.PlaylistShareSheet(
                 { onAction(ChannelAction.CloseOverlay) }, { onAction(ChannelAction.SharePlaylist) })
             ChannelCommunityMenuSheets(state.overlay, onAction)
+            if (askJoin) com.hhst.youtubelite.channel.JoinChannelDialog(
+                (state.content as? ChannelContent.Ready)?.page?.profile?.name.orEmpty(),
+                onOpen = {
+                    askJoin = false
+                    onAction(ChannelAction.Join)
+                },
+                onDismiss = { askJoin = false },
+            )
         }
     }
 }
@@ -349,6 +366,11 @@ private class ChannelTabBarState(val scroll: ScrollState) {
 
 private val LocalChannelTabBarState = staticCompositionLocalOf<ChannelTabBarState?> { null }
 
+/** Page-wide facts the header and tab strip need on every tab: Members and Join. */
+private class ChannelExtras(val hasMembers: Boolean = false, val joinable: Boolean = false, val onJoin: () -> Unit = {})
+
+private val LocalChannelExtras = androidx.compose.runtime.compositionLocalOf { ChannelExtras() }
+
 @Composable
 private fun rememberChannelTabBarState(): ChannelTabBarState {
     val scroll = rememberScrollState()
@@ -395,7 +417,8 @@ internal fun ChannelTabBar(selected: ChannelTab, onAction: (ChannelAction) -> Un
             }
             Row(Modifier.height(ChannelLayout.TabBarHeight.dp), verticalAlignment = Alignment.CenterVertically) {
                 Spacer(Modifier.width(ChannelLayout.TabsStartInset.dp))
-                ChannelTab.entries.filterNot { LocalHideShorts.current && it == ChannelTab.Shorts }.forEach { tab ->
+                val hasMembers = LocalChannelExtras.current.hasMembers
+                ChannelTab.entries.filterNot { LocalHideShorts.current && it == ChannelTab.Shorts || it == ChannelTab.Members && !hasMembers }.forEach { tab ->
                     val isSelected = tab == selected
                     Box(Modifier.height(ChannelLayout.TabBarHeight.dp)
                         .widthIn(min = ChannelLayout.TabMinWidth.dp)
@@ -435,6 +458,9 @@ private fun ChannelHomeTab(
                 ?.let { listOf(com.hhst.youtubelite.channel.domain.ChannelHomeShelf("", videos = it)) }.orEmpty()
         }
     }
+    // The channel's first video leads the page as a big card, the way YouTube shows a channel's
+    // featured video; every shelf after it scrolls sideways instead of listing rows like search.
+    val featured = shelves.firstOrNull()?.videos?.firstOrNull()
     val viewport = rememberUpdatedState(width)
     LazyColumn(
         state = state,
@@ -447,25 +473,177 @@ private fun ChannelHomeTab(
         stickyHeader("channel-tabbar") { ChannelTabBar(ChannelTab.Home, onAction) }
         if (shelves.isEmpty()) {
             item { ChannelNoVideos() }
-        } else shelves.forEachIndexed { index, shelf ->
-            if (shelf.title.isNotBlank() || shelf.description.isNotBlank()) item("shelf-$index") {
-                Column(Modifier.padding(horizontal = ChannelLayout.PageInset.dp)) {
-                    Spacer(Modifier.height(12.dp))
-                    if (shelf.title.isNotBlank()) AppText(shelf.title, size = 16, line = 22, weight = FontWeight.Bold, maxLines = 1)
-                    if (shelf.description.isNotBlank()) AppText(shelf.description, Modifier.padding(top = 2.dp),
-                        size = 12, line = 18, color = DesignTokens.Secondary, maxLines = 1)
-                    Spacer(Modifier.height(8.dp))
-                }
+            return@LazyColumn
+        }
+        if (featured != null) item("featured") {
+            Box(Modifier.padding(start = ChannelLayout.PageInset.dp, end = ChannelLayout.PageInset.dp, top = 16.dp)
+                .widthIn(max = ChannelLayout.FeaturedMaxWidth.dp)) {
+                ChannelVideoCard(featured, onAction, Modifier.fillMaxWidth().testTag("channel-featured"))
             }
-            items(shelf.videos, key = { "$index:${it.id}" }) { video ->
-                Box(Modifier.padding(horizontal = ChannelLayout.ListRowInset.dp)) {
-                    ChannelVideoRow(video, ChannelLayout.menuSize(viewport.value).dp, onAction)
-                }
+        }
+        shelves.forEachIndexed { index, shelf ->
+            val videos = if (index == 0 && featured != null) shelf.videos.drop(1) else shelf.videos
+            if (videos.isEmpty() && shelf.playlists.isEmpty()) return@forEachIndexed
+            item("shelf-$index") {
+                ChannelShelf(shelf.title.ifBlank { if (index == 0) stringResource(R.string.ui_videos) else "" },
+                    shelf.description, videos, shelf.playlists, ChannelLayout.shelfCardWidth(viewport.value), onAction,
+                    Modifier.testTag("channel-shelf-$index"))
             }
-            items(shelf.playlists, key = { "$index:playlist:${it.id}" }) { playlist ->
-                com.hhst.youtubelite.playlist.presentation.ChannelPlaylistRow(playlist,
-                    { onAction(ChannelAction.OpenPlaylist(playlist.id)) },
-                    { onAction(ChannelAction.OpenPlaylistMenu(playlist.id)) }, ChannelLayout.menuSize(viewport.value))
+        }
+    }
+}
+
+/** One Home shelf: its title, then its videos and playlists in a sideways row. */
+@Composable
+private fun ChannelShelf(
+    title: String,
+    description: String,
+    videos: List<ChannelVideo>,
+    playlists: List<com.hhst.youtubelite.playlist.domain.PlaylistSummary>,
+    cardWidth: Float,
+    onAction: (ChannelAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxWidth().padding(top = 20.dp)) {
+        if (title.isNotBlank()) AppText(title, Modifier.padding(horizontal = ChannelLayout.PageInset.dp),
+            size = 18, line = 24, weight = FontWeight.Bold, maxLines = 1)
+        if (description.isNotBlank()) AppText(description, Modifier.padding(horizontal = ChannelLayout.PageInset.dp, vertical = 2.dp),
+            size = 12, line = 18, color = DesignTokens.Secondary, maxLines = 1)
+        Spacer(Modifier.height(10.dp))
+        androidx.compose.foundation.lazy.LazyRow(
+            contentPadding = PaddingValues(horizontal = ChannelLayout.PageInset.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            items(videos, key = { "v:${it.id}" }) { video ->
+                ChannelShelfVideo(video, cardWidth, onAction)
+            }
+            items(playlists, key = { "p:${it.id}" }) { playlist ->
+                ChannelShelfPlaylist(playlist, cardWidth, onAction)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChannelShelfVideo(video: ChannelVideo, width: Float, onAction: (ChannelAction) -> Unit) {
+    Column(Modifier.width(width.dp)
+        .clip(RoundedCornerShape(ChannelLayout.ThumbnailRadius.dp))
+        .clickable(role = Role.Button) { onAction(ChannelAction.OpenVideo(video.id)) }
+        .appDescription(R.string.a11y_title_duration, video.title, video.duration)
+        .testTag("channel-shelf-video-${video.id}")) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(ChannelLayout.ThumbnailRadius.dp))) {
+            VideoArtwork(video.id, video.artwork, Modifier.fillMaxSize())
+            DurationBadge(video, Modifier.align(Alignment.BottomEnd))
+        }
+        AppText(rememberDeArrowTitle(video.id, video.title), Modifier.fillMaxWidth().padding(top = 6.dp),
+            size = 13, line = 17, maxLines = 2, exactLineHeight = 17.sp)
+        val meta = listOf(video.views, video.age).filter { it.isNotBlank() }.joinToString(" • ")
+        if (meta.isNotBlank()) AppText(meta, Modifier.padding(top = 2.dp), size = 12, line = 16, maxLines = 1, color = DesignTokens.Secondary)
+    }
+}
+
+@Composable
+private fun ChannelShelfPlaylist(playlist: com.hhst.youtubelite.playlist.domain.PlaylistSummary, width: Float, onAction: (ChannelAction) -> Unit) {
+    Column(Modifier.width(width.dp)
+        .clip(RoundedCornerShape(ChannelLayout.ThumbnailRadius.dp))
+        .clickable(role = Role.Button) { onAction(ChannelAction.OpenPlaylist(playlist.id)) }
+        .testTag("channel-shelf-playlist-${playlist.id}")) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(ChannelLayout.ThumbnailRadius.dp))) {
+            Artwork(playlist.artwork, Modifier.fillMaxSize())
+            val count = playlist.videoCountText ?: playlist.videoCount?.toString()
+            if (!count.isNullOrBlank()) Box(Modifier.align(Alignment.BottomEnd).padding(ChannelLayout.DurationBadgeInset.dp)
+                .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp, vertical = 1.dp)) {
+                AppText(count, size = 12, line = 18, weight = FontWeight.Medium, color = Color.White, maxLines = 1)
+            }
+        }
+        AppText(playlist.title, Modifier.fillMaxWidth().padding(top = 6.dp), size = 13, line = 17, maxLines = 2, exactLineHeight = 17.sp)
+    }
+}
+
+@Composable
+private fun DurationBadge(video: ChannelVideo, modifier: Modifier = Modifier) {
+    if (video.duration.isBlank() && !video.live) return
+    Box(modifier.padding(ChannelLayout.DurationBadgeInset.dp)
+        .background(if (video.live) DesignTokens.Red else Color.Black.copy(alpha = 0.6f), RoundedCornerShape(4.dp))
+        .padding(horizontal = 4.dp, vertical = 1.dp)) {
+        AppText(if (video.live) "LIVE" else video.duration, size = 12, line = 18, weight = FontWeight.Medium, color = Color.White, maxLines = 1)
+    }
+}
+
+/** A big video card: the full-width picture, then the title, details and menu below it. */
+@Composable
+private fun ChannelVideoCard(video: ChannelVideo, onAction: (ChannelAction) -> Unit, modifier: Modifier = Modifier, members: Boolean = false) {
+    Column(modifier.testTag("channel-card-${video.id}")) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button) { onAction(ChannelAction.OpenVideo(video.id)) }
+            .appDescription(R.string.a11y_title_duration, video.title, video.duration)) {
+            VideoArtwork(video.id, video.artwork, Modifier.fillMaxSize())
+            DurationBadge(video, Modifier.align(Alignment.BottomEnd))
+            if (members) Box(Modifier.align(Alignment.TopStart).padding(8.dp)
+                .background(MembersGreen, CircleShape).padding(horizontal = 7.dp, vertical = 2.dp)) {
+                AppText(stringResource(R.string.channel_members_badge), size = 11, line = 14, weight = FontWeight.Bold,
+                    color = Color(0xFF0F0F0F), maxLines = 1)
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+            Column(Modifier.weight(1f).clickable(role = Role.Button) { onAction(ChannelAction.OpenVideo(video.id)) }) {
+                AppText(rememberDeArrowTitle(video.id, video.title), Modifier.fillMaxWidth(), size = 15, line = 20,
+                    weight = FontWeight.Medium, maxLines = 2)
+                val meta = listOf(video.views, video.age).filter { it.isNotBlank() }.joinToString(" • ")
+                if (meta.isNotBlank()) AppText(meta, Modifier.padding(top = 2.dp), size = 12, line = 16, maxLines = 1, color = DesignTokens.Secondary)
+            }
+            AppIconButton(AppIcon.More, stringResource(R.string.a11y_more_actions_for, video.title), diameter = 40.dp) {
+                onAction(ChannelAction.OpenItemMenu(video.id))
+            }
+        }
+    }
+}
+
+private val MembersGreen = Color(0xFF2BA640)
+
+/** Members-only videos: the channel's automatic members playlist, as big cards. */
+@Composable
+private fun ChannelMembersTab(
+    page: ChannelPage,
+    width: Float,
+    state: LazyListState,
+    onAction: (ChannelAction) -> Unit,
+    members: ChannelSection<List<ChannelVideo>>,
+    canPage: Boolean,
+    append: com.hhst.youtubelite.home.domain.AppendState,
+    subscribePending: Boolean = false,
+) {
+    val viewport = rememberUpdatedState(width)
+    ObserveChannelPagination(state, canPage, append) { onAction(ChannelAction.LoadMembersNext) }
+    val columns = ChannelLayout.gridColumns(width)
+    val videos = (members as? ChannelSection.Ready)?.value.orEmpty()
+    val rows = remember(videos, columns) { videos.chunked(columns) }
+    LazyColumn(state = state, modifier = Modifier.fillMaxSize().testTag("channel-members-list"),
+        contentPadding = PaddingValues(bottom = 24.dp)) {
+        item { ChannelHeader(page, viewport.value, onAction, subscribePending) }
+        stickyHeader("channel-tabbar") { ChannelTabBar(ChannelTab.Members, onAction) }
+        if (members !is ChannelSection.Ready) {
+            item { ChannelTabStatus(ChannelTab.Members, members, onAction) }
+            return@LazyColumn
+        }
+        items(rows, key = { row -> row.first().id }) { row ->
+            Row(Modifier.fillMaxWidth().padding(start = ChannelLayout.PageInset.dp, end = ChannelLayout.PageInset.dp, top = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(ChannelLayout.PageInset.dp)) {
+                row.forEach { video -> ChannelVideoCard(video, onAction, Modifier.weight(1f), members = true) }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+        if (canPage || append != com.hhst.youtubelite.home.domain.AppendState.Idle) item {
+            Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                when (append) {
+                    com.hhst.youtubelite.home.domain.AppendState.Loading -> AppText(stringResource(R.string.ui_loading), color = DesignTokens.Secondary)
+                    com.hhst.youtubelite.home.domain.AppendState.Failed ->
+                        AppText(stringResource(R.string.ui_couldn_t_load_more_videos_tap_to_retry),
+                            Modifier.clip(CircleShape).clickable { onAction(ChannelAction.LoadMembersNext) }.padding(8.dp),
+                            color = DesignTokens.Secondary)
+                    else -> Unit
+                }
             }
         }
     }
@@ -500,10 +678,10 @@ private fun ChannelVideosTab(
             item { ChannelNoVideos() }
         } else {
             if (columns == 1) {
+                // Phones show each upload as a big card, as YouTube's own channel page does.
                 items(page.videos, key = { it.id }, contentType = { "video" }) { video ->
-                    Box(Modifier.padding(horizontal = ChannelLayout.ListRowInset.dp)) {
-                        ChannelVideoRow(video, ChannelLayout.menuSize(viewport.value).dp, onAction)
-                    }
+                    ChannelVideoCard(video, onAction, Modifier.padding(start = ChannelLayout.PageInset.dp,
+                        end = ChannelLayout.PageInset.dp, top = 16.dp))
                 }
             } else {
                 items(
@@ -638,7 +816,7 @@ internal fun ChannelHeader(page: ChannelPage, width: Float, onAction: (ChannelAc
                     if (wide) {
                         ChannelDetails(profile, width, onAction)
                         Spacer(Modifier.height(ChannelLayout.linksSubscribeGap(width).dp))
-                        ChannelSubscribe(true, onAction, profile.subscribed == true, subscribePending, profile.channelId)
+                        ChannelActions(true, onAction, profile.subscribed == true, subscribePending, profile.channelId)
                     } else ChannelDescription(profile.description, width, onAction)
                 }
             }
@@ -648,7 +826,7 @@ internal fun ChannelHeader(page: ChannelPage, width: Float, onAction: (ChannelAc
             Column(Modifier.padding(horizontal = ChannelLayout.PageInset.dp)) {
                 ChannelDetails(profile, width, onAction)
                 Spacer(Modifier.height(ChannelLayout.linksSubscribeGap(width).dp))
-                ChannelSubscribe(false, onAction, profile.subscribed == true, subscribePending, profile.channelId)
+                ChannelActions(false, onAction, profile.subscribed == true, subscribePending, profile.channelId)
             }
         } else if (!wide) {
             Column(Modifier.padding(horizontal = ChannelLayout.PageInset.dp)) {
@@ -657,7 +835,7 @@ internal fun ChannelHeader(page: ChannelPage, width: Float, onAction: (ChannelAc
                     ChannelLinks(profile, width, onAction)
                 }
                 Spacer(Modifier.height(ChannelLayout.linksSubscribeGap(width).dp))
-                ChannelSubscribe(false, onAction, profile.subscribed == true, subscribePending, profile.channelId)
+                ChannelActions(false, onAction, profile.subscribed == true, subscribePending, profile.channelId)
             }
         }
         Spacer(Modifier.height(ChannelLayout.subscribeTabBarGap(width).dp))
@@ -767,6 +945,31 @@ private fun ChannelLinks(profile: ChannelProfile, width: Float, onAction: (Chann
             Spacer(Modifier.width(4.dp))
             AppText(pluralStringResource(R.plurals.channel_more_links, extra, extra),
                 size = fontSize, line = lineHeight, weight = FontWeight.Medium, maxLines = 1)
+        }
+    }
+}
+
+/** Subscribe, and Join beside it when the channel offers a membership. */
+@Composable
+private fun ChannelActions(wide: Boolean, onAction: (ChannelAction) -> Unit, subscribed: Boolean, pending: Boolean, channelId: String) {
+    val extras = LocalChannelExtras.current
+    if (!extras.joinable) {
+        ChannelSubscribe(wide, onAction, subscribed, pending, channelId)
+        return
+    }
+    Row(if (wide) Modifier else Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(if (wide) Modifier else Modifier.weight(1f)) { ChannelSubscribe(wide, onAction, subscribed, pending, channelId) }
+        Box(Modifier
+            .then(if (wide) Modifier else Modifier.weight(1f))
+            .height(ChannelLayout.SubscribeHeight.dp)
+            .clip(RoundedCornerShape(ChannelLayout.SubscribeRadius.dp))
+            .background(DesignTokens.Surface)
+            .border(1.dp, DesignTokens.Ghost, RoundedCornerShape(ChannelLayout.SubscribeRadius.dp))
+            .clickable(role = Role.Button) { extras.onJoin() }
+            .testTag("channel-join"),
+            contentAlignment = Alignment.Center) {
+            AppText(stringResource(R.string.channel_join), Modifier.padding(horizontal = 20.dp), size = 14, line = 18,
+                weight = FontWeight.Medium, maxLines = 1)
         }
     }
 }

@@ -173,7 +173,7 @@ class MediaChannelRepository(private val client: MediaClient, private val posts:
         val videosInline = videosTab == null || videosTab.selected
         AppChannelPage(ChannelProfile(resolved, page.title.orEmpty(), page.handle.orEmpty(), page.thumbnail.orEmpty(), page.banner,
             page.subscriberCount.orEmpty(), page.description.orEmpty(), videoCount = page.videoCount.orEmpty(),
-            canonicalUrl = "https://www.youtube.com/channel/$resolved", subscribed = page.subscribed),
+            canonicalUrl = "https://www.youtube.com/channel/$resolved", subscribed = page.subscribed, joinable = page.joinable),
             if (videosInline) page.page.items.filter { it.kind == "video" }.map { it.channelVideo() } else emptyList(),
             page.page.items.filter { it.kind == "playlist" }.map(MediaItem::playlistSummary),
             page.page.groups.mapNotNull { group ->
@@ -236,6 +236,15 @@ class MediaChannelRepository(private val client: MediaClient, private val posts:
             continuation = continuation, http = http).requireValue()
         else loadTab(channelId, "Videos", opened, context, http)!!
         ChannelVideosPage(page.page.items.filter { it.kind == "video" }.map { it.channelVideo() }, page.page.nextKey)
+    }
+
+    /** Members-only uploads: YouTube's automatic UUMO playlist of the channel, readable by anyone. */
+    override suspend fun members(channelId: String, cursor: String?): ChannelVideosPage = client.read { context, http ->
+        val playlist = membersPlaylistId(if (cursor == null) resolveChannel(channelId, context, http) else channelId)
+            ?: return@read ChannelVideosPage(emptyList(), null)
+        val page = loadPlaylist(playlist, context, cursor, http = http).requireValue()
+        ChannelVideosPage(page.videos.map { ChannelVideo(it.videoId, it.title.orEmpty(), "", "", it.length.orEmpty(), it.thumbnail.orEmpty()) },
+            page.nextKey)
     }
 
     override suspend fun shorts(channelId: String): ChannelShortsPage {

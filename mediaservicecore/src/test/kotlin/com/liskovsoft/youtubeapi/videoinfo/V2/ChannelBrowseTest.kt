@@ -35,4 +35,21 @@ class ChannelBrowseTest {
         assertEquals("10 videos", item.videoCountText); assertEquals("100K views", item.viewCount)
         assertEquals("https://i.ytimg.com/vi/a/webp", item.thumbnail)
     }
+
+    @Test fun readsTheJoinButtonFromTheModernHeader() {
+        val join = channelPage("""{"header":{"pageHeaderRenderer":{"pageTitle":"A","content":{"pageHeaderViewModel":{"actions":{"flexibleActionsViewModel":{"actionsRows":[{"actions":[{"buttonViewModel":{"title":"Subscribe"}},{"buttonViewModel":{"title":"Join"}}]}]}}}}}}}""")
+        assertTrue(join.joinable)
+        val plain = channelPage("""{"header":{"pageHeaderRenderer":{"pageTitle":"A","content":{"pageHeaderViewModel":{"actions":{"flexibleActionsViewModel":{"actionsRows":[{"actions":[{"buttonViewModel":{"title":"Subscribe"}}]}]}}}}}}}""")
+        assertFalse(plain.joinable)
+    }
+
+    @Test fun readsTheOldSponsorButton() {
+        assertTrue(channelPage("""{"header":{"c4TabbedHeaderRenderer":{"channelId":"UC1","title":"A","sponsorButton":{"buttonRenderer":{"text":{"simpleText":"Join"}}}}}}""").joinable)
+    }
+
+    @Test fun membersPlaylistIdSwapsTheChannelPrefix() {
+        assertEquals("UUMOXuqSBlHAE6Xw-yeJA0Tunw", membersPlaylistId("UCXuqSBlHAE6Xw-yeJA0Tunw"))
+        assertNull(membersPlaylistId("@handle"))
+        assertNull(membersPlaylistId("UC"))
+    }
 }
