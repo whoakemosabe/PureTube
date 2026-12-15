@@ -124,6 +124,7 @@ class HomeViewModel(
 
     private var sessionKey: Long? = null
     private var lastFeedLoadedAtMs = 0L
+    private var lastLoadFailedAtMs = 0L
     private var lastSeenReportSignal = -1L
     /** A progress signal arrived for a request still in flight; consumed once it completes. */
     private var pendingReportRevision = false
@@ -184,6 +185,12 @@ class HomeViewModel(
                     pendingReportRevision = false
                     load(append = false, keepEmpty = true)
                 }
+            // A Home that failed (the phone woke before its Wi-Fi did) reads again when it
+            // comes back, instead of waiting for a tap on Retry. Not straight after the
+            // failure, and not while a verification banner owns the retry.
+            is HomeContent.Failed ->
+                if (loadJob?.isActive != true && _state.value.verification == null &&
+                    now() - lastLoadFailedAtMs >= FAILED_RETRY_AFTER_MS) load(append = false)
             else -> {}
         }
     }
@@ -779,6 +786,7 @@ class HomeViewModel(
             } catch (error: com.hhst.youtubelite.data.media.MediaException) {
                 if (requestGeneration != generation) return@launch
                 liveResultReceived = true
+                lastLoadFailedAtMs = now()
                 val feed = _state.value.content as? HomeContent.Feed ?: feed
                 if (error.failure.isTrafficChallenge()) {
                     // Keep a working feed browsable and surface the challenge as a banner;
@@ -797,6 +805,7 @@ class HomeViewModel(
             } catch (_: Exception) {
                 if (requestGeneration != generation) return@launch
                 liveResultReceived = true
+                lastLoadFailedAtMs = now()
                 val feed = _state.value.content as? HomeContent.Feed ?: feed
                 _state.update { it.copy(content = if (feed != null) feed.copy(refreshing = false,
                     append = if (append) AppendState.Failed else AppendState.Idle, refreshFailed = !append) else HomeContent.Failed) }
@@ -820,5 +829,7 @@ class HomeViewModel(
     private companion object {
         /** A feed older than this refreshes quietly when the screen returns to front. */
         const val QUIET_REFRESH_AFTER_MS = 15 * 60 * 1000L
+        /** A failed Home retries on return once this long has passed since it failed. */
+        const val FAILED_RETRY_AFTER_MS = 30 * 1000L
     }
 }

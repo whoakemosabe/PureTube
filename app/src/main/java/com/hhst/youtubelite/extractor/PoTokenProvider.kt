@@ -53,6 +53,10 @@ class PoTokenProvider(
             return it
         }
         try {
+            // The idle reaper runs on a clock that stops in deep sleep, and Android may have
+            // killed the page while the app was away: after a long sleep start a fresh minter.
+            if (runtime != null && (runtime?.rendererGone == true ||
+                    System.currentTimeMillis() - lastUsed >= MINTER_IDLE_MS)) releaseMinter()
             if (runtime == null || scope != request.scope || System.currentTimeMillis() >= refreshAt) {
                 heavy.run(context) { initializeMinter(context, request.scope) }
             }

@@ -995,8 +995,23 @@ class PlaybackEngine(
             _snapshot.value.error != null -> retry()
             p.playbackState == Player.STATE_ENDED -> replayFromStart(p)
             p.playerError != null -> retry()
+            // Paused for hours (the phone or TV slept): the stream's signed URLs have
+            // expired, so playing on would run out of buffer and fail. Read it again first.
+            p === player && sourceExpiresSoon() -> {
+                playerLog("resume_expired_source", mapOf("position_ms" to player.currentPosition))
+                retry()
+            }
             else -> p.play()
         }
+    }
+
+    private fun sourceExpiresSoon(): Boolean {
+        if (currentMetadata?.isLive == true) return false
+        val formats = listOfNotNull(_snapshot.value.videoFormat, _snapshot.value.audioFormat)
+        val expiry = formats.mapNotNull { format ->
+            format.requestPlan?.expiresAtMillis?.takeIf { it != Long.MAX_VALUE } ?: format.expiresAtMillis
+        }.minOrNull() ?: return false
+        return expiry - System.currentTimeMillis() < RESUME_EXPIRY_MARGIN_MS
     }
 
     override fun pauseLocal() { player.pause() }
@@ -1526,6 +1541,8 @@ class PlaybackEngine(
         internal const val TAG = "PlaybackEngine"
         internal const val TICK_MS = 250L
         internal const val CAST_MAX_HEIGHT = 1080
+        /** A paused source re-reads before playing when its URLs expire within this. */
+        internal const val RESUME_EXPIRY_MARGIN_MS = 2 * 60 * 1000L
         internal val PROGRESS_TTL_MS = TimeUnit.DAYS.toMillis(3)
         internal const val KEY_SPEED = "player:speed"
         internal const val KEY_QUALITY = "player:quality"

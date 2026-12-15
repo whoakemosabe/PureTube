@@ -144,8 +144,13 @@ class TvActivity : ComponentActivity() {
         player.start()
         // The TV has no Home screen of the phone's, so it asks about updates here.
         UpdateWatch.onHomeShown(this)
+        if (stoppedAt != 0L) browse.cameBack(android.os.SystemClock.elapsedRealtime() - stoppedAt)
+        stoppedAt = 0L
         refreshHomeRows()
     }
+
+    /** When the TV last left Puretube (standby, another app); elapsedRealtime counts standby too. */
+    private var stoppedAt = 0L
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -186,6 +191,7 @@ class TvActivity : ComponentActivity() {
     override fun onStop() {
         // Leaving the app on a TV means someone else wants the screen: pause, and stop listening.
         engine.pause()
+        stoppedAt = android.os.SystemClock.elapsedRealtime()
         FrameRateMatch.apply(this, null)
         receiver.stop()
         player.stop()

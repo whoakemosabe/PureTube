@@ -241,6 +241,12 @@ internal class HiddenJavascriptRuntime(
     private val pending = ConcurrentHashMap<Long, SettableFuture<String>>()
     private val sequence = AtomicLong()
     private var view: WebView? = null
+    /**
+     * Android killed the page's renderer (memory pressure in the background). Its loaded
+     * scripts are gone; a later evaluate would run on a blank page, so owners start over.
+     */
+    @Volatile var rendererGone = false
+        private set
     override val version = "webview:${WebViewCompat.getCurrentWebViewPackage(app)?.versionName}"
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -262,6 +268,7 @@ internal class HiddenJavascriptRuntime(
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
                     override fun onPageFinished(view: WebView, url: String) { ready.set(Unit) }
                     override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                        rendererGone = true
                         pending.values.forEach { it.setException(IOException("JS_RENDERER_GONE")) }
                         close()
                         return true

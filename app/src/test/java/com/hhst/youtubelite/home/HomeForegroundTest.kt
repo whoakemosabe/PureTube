@@ -122,6 +122,24 @@ class HomeForegroundTest {
         assertEquals(1, loads)
     }
 
+    @Test fun aFailedHomeReadsAgainWhenTheAppComesBackLater() = runTest {
+        var fail = true
+        val vm = HomeViewModel(repository { _, _ ->
+            loads++
+            if (fail) throw java.io.IOException("offline")
+            FixtureHomeRepository.samplePage()
+        }, SavedStateHandle(), reportSignal = { signal }, now = { nowMs })
+        loadFeed(vm)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.content is HomeContent.Failed)
+        fail = false
+        nowMs += 31_000L
+        vm.onForeground()
+        advanceUntilIdle()
+        assertEquals(2, loads)
+        assertTrue(vm.uiState.value.content is HomeContent.Feed)
+    }
+
     @Test fun anActiveRefreshBlocksAnother() = runTest {
         var gated = false
         val gate = kotlinx.coroutines.CompletableDeferred<Unit>()

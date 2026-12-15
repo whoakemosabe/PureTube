@@ -70,6 +70,21 @@ internal class TvBrowseModels(private val scope: CoroutineScope, private val sou
         places.clear()
     }
 
+    /**
+     * The TV came back after [awayMs] in standby or in another app. After a long time every
+     * list is old: the section on screen reads again now, the others when next shown.
+     * After a short one, only lists whose read failed (Wi-Fi not up yet) try again.
+     */
+    fun cameBack(awayMs: Long) {
+        if (awayMs >= STALE_AFTER_MS) {
+            lists.values.forEach(TvListModel::markStale)
+            refresh(_section.value)
+            places.clear()
+        } else {
+            lists.values.filter { it.state.value.failed }.forEach(TvListModel::reload)
+        }
+    }
+
     /** Reads a section again from the top; Home also refreshes every shelf on it. */
     fun refresh(section: TvSection) {
         val sections = if (section == TvSection.Home) homeShelves(signedIn).map(TvHomeShelf::section) else listOf(section)
@@ -318,6 +333,8 @@ internal class TvBrowseModels(private val scope: CoroutineScope, private val sou
     private companion object {
         /** Channel to playlist to channel… stays this deep; older pages drop off. */
         const val MAX_OPEN = 8
+        /** Lists older than this read again when the TV comes back (the phone's Home uses 15 min). */
+        const val STALE_AFTER_MS = 30 * 60 * 1000L
     }
 }
 

@@ -59,7 +59,7 @@ internal class TvLinkServer(
     private val _state = MutableStateFlow(TvLinkUiState(tvName = tvName(), code = code.current, pairedPhones = pairedNames()))
     val state: StateFlow<TvLinkUiState> = _state.asStateFlow()
 
-    private var io: ExecutorService? = null
+    @Volatile private var io: ExecutorService? = null
     /**
      * One thread writes to the phone, in order: each frame's counter is sealed and written in
      * turn, so two messages at once (a state change and the tick) can't reach it out of order.
@@ -93,7 +93,10 @@ internal class TvLinkServer(
             main.post { if (io === pool) watchNetwork() }
             while (!socket.isClosed) {
                 val client = try { socket.accept() } catch (_: IOException) { break }
-                pool.execute { serve(client) }
+                // stop() can shut the pool between accept and here: drop the client, don't crash.
+                try { pool.execute { serve(client) } } catch (_: java.util.concurrent.RejectedExecutionException) {
+                    runCatching { client.close() }; break
+                }
             }
         }
     }
@@ -113,7 +116,10 @@ internal class TvLinkServer(
                 }
             }.getOrNull()
             if (socket != null) return socket
-            if (attempt < BIND_TRIES - 1) Thread.sleep(BIND_RETRY_MS)
+            if (attempt < BIND_TRIES - 1) {
+                // stop() interrupts this wait (the TV went to standby): give up quietly.
+                try { Thread.sleep(BIND_RETRY_MS) } catch (_: InterruptedException) { return null }
+            }
         }
         return try {
             ServerSocket(0)
@@ -151,7 +157,10 @@ internal class TvLinkServer(
 
     /** Only when the address really changed (or the announcement failed) is the TV announced again. */
     private fun reannounce() {
-        io?.execute {
+        // Called from the network thread; the pool may have just been shut down by stop().
+        val pool = io ?: return
+        if (pool.isShutdown) return
+        try { pool.execute {
             val before = _state.value.address
             refreshAddress()
             val changed = _state.value.address != before
@@ -162,7 +171,7 @@ internal class TvLinkServer(
                     register(socket.localPort)
                 }
             }
-        }
+        } } catch (_: java.util.concurrent.RejectedExecutionException) { }
     }
 
     fun stop() {
