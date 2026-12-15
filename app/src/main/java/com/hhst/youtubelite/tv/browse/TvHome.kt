@@ -422,7 +422,8 @@ private val HERO_HEIGHT = 186.dp
 /** The search bar and the mic beside it are the same height. */
 private val SEARCH_BAR_HEIGHT = 46.dp
 private val WIDE_TILE = 250.dp
-private val TALL_TILE = 136.dp
+/** Small enough that a Shorts row, title and text included, fits whole under the big picture. */
+private val TALL_TILE = 112.dp
 private const val HERO_FADE_MS = 250
 private const val SHELF_PREFETCH = 4
 private const val SHELF_MIN_TILES = 40

@@ -151,6 +151,13 @@ internal class TvBrowseModels(private val scope: CoroutineScope, private val sou
         places.remove(TvSection.Home.name)
     }
 
+    private val channelFeeds = mutableMapOf<String, TvListModel>()
+
+    /** One subscribed channel's videos, kept while Subscriptions moves between channels. */
+    fun channelFeed(channelId: String): TvListModel = channelFeeds.getOrPut(channelId) {
+        TvListModel(scope) { cursor -> source.channelFeed(channelId, cursor) }
+    }
+
     fun filterSubscriptions(filter: SubscriptionsFilter) {
         if (filter == _subscriptionsFilter.value) return
         _subscriptionsFilter.value = filter

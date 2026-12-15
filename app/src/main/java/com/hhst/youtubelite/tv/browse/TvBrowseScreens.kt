@@ -347,16 +347,7 @@ internal fun TvBrowse(
                             if (section.needsAccount && !browse.signedIn) {
                                 NeedsAccount(section, onSignIn)
                             } else if (section == TvSection.Subscriptions) {
-                                // The filters stay where they are while the list under them changes,
-                                // so the one just pressed keeps focus.
-                                Column(Modifier.fillMaxSize()) {
-                                    SectionTitle(section.label)
-                                    ChipRow(TV_SUBSCRIPTION_FILTERS, subscriptionsFilter, { it.label() }, browse::filterSubscriptions,
-                                        Modifier.padding(start = 40.dp, bottom = 4.dp))
-                                    key(list) {
-                                        CardGrid(null, list, onPlay = onPlay, onOpen = open, placeKey = section.name, enters = true)
-                                    }
-                                }
+                                SubscriptionsSection(browse, list, subscriptionsFilter, onPlay, open)
                             } else {
                                 key(list) {
                                     CardGrid(section.label, list, onPlay = onPlay, onOpen = open, tall = section == TvSection.Shorts,
@@ -540,10 +531,13 @@ internal fun CardGrid(
     placeKey: String? = null,
     /** A screen's main grid: entering the screen from the sidebar lands on its first tile. */
     enters: Boolean = false,
+    /** Tiles a row when the grid shares the screen (Subscriptions' channel list); null keeps the usual. */
+    columnCount: Int? = null,
+    startPadding: androidx.compose.ui.unit.Dp = 40.dp,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     LaunchedEffect(model) { model.loadFirst() }
-    val columns = if (tall) TALL_COLUMNS else COLUMNS
+    val columns = columnCount ?: if (tall) TALL_COLUMNS else COLUMNS
     val places = LocalTvPlaces.current
     val saved = remember(placeKey) { placeKey?.let { places[it] } }
     val grid = rememberLazyGridState(saved?.index ?: 0, saved?.offset ?: 0)
@@ -608,7 +602,7 @@ internal fun CardGrid(
             else -> LazyVerticalGrid(
                 columns = GridCells.Fixed(columns),
                 state = grid,
-                contentPadding = PaddingValues(start = 40.dp, end = 48.dp, top = 12.dp, bottom = 48.dp),
+                contentPadding = PaddingValues(start = startPadding, end = 48.dp, top = 12.dp, bottom = 48.dp),
                 horizontalArrangement = Arrangement.spacedBy(20.dp),
                 verticalArrangement = Arrangement.spacedBy(28.dp),
                 modifier = Modifier.fillMaxSize().focusRestorer().pageKeys(),

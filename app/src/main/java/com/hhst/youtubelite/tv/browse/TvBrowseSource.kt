@@ -123,6 +123,8 @@ internal interface TvBrowseSource {
     /** The Explore page for one category; its shelves come flattened into one grid. */
     suspend fun explore(category: String, cursor: String?): TvPage
     suspend fun channels(cursor: String?): TvPage
+    /** One subscribed channel's latest videos, for Subscriptions' channel list. */
+    suspend fun channelFeed(channelId: String, cursor: String?): TvPage = TvPage(emptyList())
     suspend fun channel(id: String): TvChannelReads
     /** Server-confirmed: returns only after the server took the change. */
     suspend fun subscribe(channelId: String, subscribed: Boolean)
@@ -225,8 +227,22 @@ internal class RepositoryTvBrowseSource(
         return TvPage(videos.filterNot { it.short }.map(::videoCard) + playlists.map(::playlistCard), page.nextKey)
     }
 
+    override suspend fun channelFeed(channelId: String, cursor: String?): TvPage {
+        val shows = visibility()
+        val channel = subscribedChannels[channelId]
+        if (channel != null) {
+            val page = repos.subscriptions.channelSubscriptions(channel, SubscriptionsFilter.All, cursor)
+            return TvPage(page.items.filterNot { it.short }.filter(shows::shows).map(::videoCard), page.nextKey)
+        }
+        // Not read from the directory yet: the channel's own uploads.
+        return channel(channelId).tab(TvChannelTab.Videos, cursor)
+    }
+
+    private val subscribedChannels = java.util.concurrent.ConcurrentHashMap<String, com.hhst.youtubelite.subscriptions.domain.SubscribedChannel>()
+
     override suspend fun channels(cursor: String?): TvPage {
         val page = repos.subscriptions.subscribedChannelsPage(cursor)
+        page.channels.forEach { subscribedChannels[it.channelId] = it }
         return TvPage(page.channels.map { channel ->
             TvCard("c-${channel.channelId}", channel.name, channel.metadata, channel.avatar, channelId = channel.channelId,
                 fresh = channel.hasNewContent)
