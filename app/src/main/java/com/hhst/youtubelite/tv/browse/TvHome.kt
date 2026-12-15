@@ -20,6 +20,8 @@ import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import com.hhst.youtubelite.ui.design.AppIcon
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +39,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -113,6 +116,7 @@ internal fun HomeSection(
     }
     val scope = rememberCoroutineScope()
     val firstTile = remember { FocusRequester() }
+    val rowScroll = LocalBringIntoViewSpec.current
     val recommendedRow = remember { FocusRequester() }
     // Picked in the sidebar: focus goes into Recommended, not the search bar, once it is on screen.
     // The row brings back the tile last focused in it, else its first.
@@ -155,7 +159,10 @@ internal fun HomeSection(
             when {
                 first.loading && first.cards.isEmpty() -> Message("Loading…")
                 first.failed && first.cards.isEmpty() -> RetryMessage("Couldn't load Home.", recommended::reload)
-                else -> LazyColumn(
+                // On a TV, Compose scrolls a focused tile to a pivot 30% down its list. Here that would
+                // drag the page up and down on every left or right press, against the row snap below,
+                // so the page itself never follows focus; each row still scrolls sideways as usual.
+                else -> CompositionLocalProvider(LocalBringIntoViewSpec provides HoldStill) { LazyColumn(
                     state = column,
                     modifier = Modifier.fillMaxSize().focusRestorer().pageKeys(),
                     contentPadding = PaddingValues(bottom = 48.dp),
@@ -163,10 +170,14 @@ internal fun HomeSection(
                 ) {
                     shelves.forEachIndexed { rowIndex, shelf ->
                         item(key = shelf.section.name) {
+                          CompositionLocalProvider(LocalBringIntoViewSpec provides rowScroll) {
                             Shelf(shelf, browse.list(shelf.section), onPlay, onOpen,
                                 // Remembered with its row: the same video can sit in two rows.
                                 onFocused = {
                                     focused = it; focusedRow = shelf.title; lastFocus.value = shelf.section.name + "|" + it.key
+                                    // A tall row can fill the space under the big picture, leaving the next row off
+                                    // screen and unread: read the next two now, so Down has tiles to land on.
+                                    shelves.drop(rowIndex + 1).take(2).forEach { next -> browse.list(next.section).loadFirst() }
                                     // A row takes the whole space under the big picture: its title and
                                     // every tile's text show, and the row above is gone, not half cut.
                                     if (column.firstVisibleItemIndex != rowIndex || column.firstVisibleItemScrollOffset != 0) {
@@ -181,9 +192,10 @@ internal fun HomeSection(
                                 rowFocus = recommendedRow.takeIf { shelf.section == TvSection.Home },
                                 // Recommended keeps YouTube's picks for you, without its general shelves.
                                 select = if (shelf.section == TvSection.Home) ::personalCards else { cards -> cards })
+                          }
                         }
                     }
-                }
+                } }
             }
         }
     }
@@ -415,6 +427,11 @@ internal fun minutesLeft(duration: String, progress: Float): String? {
     val seconds = parts.fold(0) { total, part -> total * 60 + part }
     val left = (seconds * (1f - progress.coerceIn(0f, 1f)) / 60f).toInt()
     return if (left < 1) "Less than a minute left" else "$left min left"
+}
+
+/** A list that never scrolls to follow focus: whoever owns it puts the focused row in place. */
+private val HoldStill = object : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = 0f
 }
 
 private val HERO_EYEBROW = Color(0xFFFF6B85)
