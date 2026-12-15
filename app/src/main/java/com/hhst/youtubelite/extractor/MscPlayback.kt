@@ -66,7 +66,8 @@ class MscPlayback(
             active.get()?.let { task ->
                 task.attempts += attempt
                 task.context.diagnostics.event("player-response", mapClient(attempt.client).name,
-                    "${attempt.status ?: "UNKNOWN"}:${attempt.error?.code ?: "PLAYABLE"}",
+                    "${attempt.status ?: "UNKNOWN"}:${attempt.error?.code ?: "PLAYABLE"}" +
+                        (attempt.error?.cause?.takeIf { attempt.status == "OK" }?.let { " ($it)" } ?: ""),
                     attempt.elapsedMs, attempt.error?.status ?: 0)
             }
         },

@@ -102,6 +102,7 @@ fun loadPlayer(videoId: String, context: RequestContext, http: HttpClient = JvmH
                 return@run rejected(RequestError(RequestFailure.VERIFICATION, "playability_bot_check"), fetched)
             }
             restriction = playerAccessRestriction(status, fetched.reason)
+            val raw = fetched
             fetched = openBoundFormats(fetched, script, solver) { activeScript }
             // Tokens decorate usable URLs; they cannot create a missing source or
             // satisfy an unsupported format preference. Reject before costly minting.
@@ -109,7 +110,8 @@ fun loadPlayer(videoId: String, context: RequestContext, http: HttpClient = JvmH
                 val status = fetched.status?.takeIf { it != "OK" && it.matches(Regex("[A-Z_]{1,48}")) }
                 return@run rejected(RequestError(RequestFailure.UNSUPPORTED,
                     status?.let { "playability_${it.lowercase(Locale.ROOT)}" } ?: "no_matching_format",
-                    detail = MEMBERS_ONLY_DETAIL.takeIf { restriction == PlayerAccessRestriction.MEMBERS_ONLY }),
+                    detail = MEMBERS_ONLY_DETAIL.takeIf { restriction == PlayerAccessRestriction.MEMBERS_ONLY },
+                    cause = formatShape(raw, fetched)),
                     fetched.copy(hasDirectUrl = false, hasHls = false, hasMuxed = false,
                         hlsUrl = null, dashUrl = null, sabrUrl = null))
             }
@@ -149,4 +151,15 @@ fun loadPlayer(videoId: String, context: RequestContext, http: HttpClient = JvmH
     if (result.client == null) return ReadResult(error = lastError?.takeIf { it.kind == RequestFailure.CANCELLED }
         ?: verification ?: lastError ?: RequestError(RequestFailure.UNSUPPORTED, "no_playable_source"))
     return ReadResult(PlayerLoad(result.form, result.client, answer))
+}
+
+/**
+ * What a refused answer carried, for the diagnostic log: formats as sent (with a plain URL, with a
+ * cipher), what survived opening, and the manifests. Counts and flags only, never a URL.
+ */
+internal fun formatShape(raw: PlayerAnswer, opened: PlayerAnswer): String {
+    val sent = raw.adaptiveFormats + raw.muxedFormats
+    val kept = (opened.adaptiveFormats + opened.muxedFormats).count { !it.url.isNullOrEmpty() }
+    return "formats=${sent.size} url=${sent.count { !it.url.isNullOrEmpty() }} cipher=${sent.count { !it.cipher.isNullOrEmpty() }} " +
+        "opened=$kept sabr=${raw.sabrUrl != null} hls=${raw.hlsUrl != null} dash=${raw.dashUrl != null}"
 }
