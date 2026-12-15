@@ -93,11 +93,21 @@ class PlayerDataSource private constructor(
 
         @Synchronized
         fun getCache(context: Context): SimpleCache {
-            return cache ?: SimpleCache(
-                cacheDirectory(context),
-                LeastRecentlyUsedCacheEvictor(CACHE_BYTES),
-                StandaloneDatabaseProvider(context),
-            ).also { cache = it }
+            cache?.let { return it }
+            val directory = cacheDirectory(context)
+            val database = StandaloneDatabaseProvider(context)
+            fun open() = SimpleCache(directory, LeastRecentlyUsedCacheEvictor(CACHE_BYTES), database)
+            var opened = open()
+            // A cache that failed to load (its index damaged by a kill mid-write, a full disk)
+            // fails the first read of every video. Start it over empty instead.
+            val broken = runCatching { opened.checkInitialization() }.exceptionOrNull()
+            if (broken != null) {
+                AppLog.event(AppLog.Category.PLAYER, "player_cache_reset", failure = broken)
+                runCatching { opened.release() }
+                runCatching { SimpleCache.delete(directory, database) }
+                opened = open()
+            }
+            return opened.also { cache = it }
         }
 
         internal fun cacheDirectory(context: Context): File {

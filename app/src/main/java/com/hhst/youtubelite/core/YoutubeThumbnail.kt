@@ -108,6 +108,12 @@ object YoutubeThumbnail {
     }
 
     /** Drops all decoded bitmaps (cache-clear "image memory" owner). */
+    /**
+     * Empties the thumbnail disk cache through OkHttp. Deleting its folder under a live
+     * cache unlinks the journal and leaves disk caching broken until the app restarts.
+     */
+    fun clearDisk() { runCatching { http.cache?.evictAll() } }
+
     fun clearMemory() = synchronized(requestLock) {
         generation.value++
         cache.clear()

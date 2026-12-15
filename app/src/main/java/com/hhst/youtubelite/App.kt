@@ -95,6 +95,8 @@ class App : Application(), Configuration.Provider {
         Promise.DEFAULT_SCOPE.launch {
             runCatching { (get<com.hhst.youtubelite.core.JsonCache>() as? com.hhst.youtubelite.core.PreferenceJsonCache)?.sweepExpired() }
             runCatching { com.hhst.youtubelite.update.Updater.cleanup(this@App) }
+            runCatching { com.hhst.youtubelite.gallery.GalleryImages.clean(this@App) }
+            runCatching { sweepCacheLeftovers() }
         }
         Promise.DEFAULT_SCOPE.launch {
             get<DownloadStartupReconciler>().reconcile()
@@ -102,6 +104,23 @@ class App : Application(), Configuration.Provider {
         get<DownloadNotificationWatcher>().start()
         DownloadNetworkRestore.start(this)
         mediaRuntimeStarted = true
+    }
+
+    /**
+     * Temp files a killed process never got to delete: script files from a solver run cut
+     * short (a few MB each on a TV low on memory) and download-sheet hand-offs.
+     */
+    private fun sweepCacheLeftovers() {
+        val now = System.currentTimeMillis()
+        cacheDir.listFiles().orEmpty().forEach { file ->
+            val age = now - file.lastModified()
+            val stale = when {
+                file.name.startsWith("ejs-") && file.name.endsWith(".js") -> age > 60 * 60 * 1000L
+                file.name.startsWith("download-snapshot-") -> age > 24 * 60 * 60 * 1000L
+                else -> false
+            }
+            if (stale && file.isFile) file.delete()
+        }
     }
 
     private fun userAgentStamp(): String? = runCatching {
