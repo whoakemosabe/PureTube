@@ -235,7 +235,7 @@ class MediaSourceResolver(
         val audioOnly = StreamSelection.preferPlayable(
             StreamSelection.audioCandidates(formats.filter { it.audioOnly }, audioTrackKey),
             allowVr,
-        ).maxByOrNull { it.bitrate }
+        ).let(StreamSelection::bestAudio)
         if (audioOnly != null) {
             return Resolved(
                 withSubtitles(singleFormatSource(audioOnly, durationMs, meta), subtitles),
@@ -279,8 +279,8 @@ class MediaSourceResolver(
         if (videos.isEmpty() || audios.isEmpty()) return null
         // Whole pool (deduped per height#fps) goes into one multi-representation
         // manifest so later quality picks are track selections, not rebuilds.
-        val videoPool = StreamSelection.filterBest(videos)
-        val audio = audios.maxByOrNull { it.bitrate } ?: return null
+        val videoPool = StreamSelection.adaptiveLadder(videos)
+        val audio = StreamSelection.bestAudio(audios) ?: return null
         // Never null for a non-empty pool (falls back to best).
         val video = StreamSelection.selectVideo(videoPool, preferredQuality) ?: return null
         return Resolved(

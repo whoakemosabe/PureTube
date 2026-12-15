@@ -278,7 +278,7 @@ class ShortsMediaPreloader(
             DefaultBandwidthMeter.getSingletonInstance(context).bitrateEstimate,
             parameters, PlaybackStartup.videoSupport(context))
         val video = selected?.let { pool.getOrNull(mediaFormats.indexOf(it)) }
-        val audio = audios.maxByOrNull { it.bitrate }
+        val audio = StreamSelection.bestAudio(audios)
         return listOfNotNull(audio, video).distinctBy { it.url }
     }
 

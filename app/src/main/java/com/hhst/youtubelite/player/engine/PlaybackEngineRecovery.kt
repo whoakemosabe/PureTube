@@ -6,6 +6,8 @@ import com.hhst.youtubelite.player.datasource.PlaybackRecovery
 import com.hhst.youtubelite.player.datasource.PlaybackRecovery.Reason as RecoveryReason
 import com.hhst.youtubelite.diagnostics.DiagnosticOutcome
 import android.net.Uri
+import androidx.media3.common.C
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlaybackException
@@ -59,6 +61,7 @@ internal fun PlaybackEngine.handleError(error: PlaybackException) {
         recoverFromTextError(error)
         return
     }
+    if (attempt != null && metadata != null && recoverFromDecoderError(error, attempt, metadata)) return
     // A live stream that buffered past the server's window (a long stall, a network
     // drop) cannot resume where it was; Media3's answer is to rejoin the live edge.
     // Without this every long live watch eventually ended in the error screen.
@@ -193,6 +196,54 @@ internal fun PlaybackEngine.handleError(error: PlaybackException) {
         failureReport = report,
     )
     playbackOperation?.finish(DiagnosticOutcome.FAILURE, reason?.name ?: "playback_error")
+}
+
+/**
+ * A video or audio decoder failed (could not start, the stream exceeds what it handles, or it
+ * broke mid-play). Re-extracting gives the same formats and the same failure, so rebuild
+ * without what failed: HDR first, then that codec (VP9 → H.264), then the muxed 360p stream.
+ * Without this, a video whose top format the TV over-reports ended on the error screen.
+ */
+internal fun PlaybackEngine.recoverFromDecoderError(
+    error: PlaybackException, attempt: PlaybackAttempt, metadata: Metadata,
+): Boolean {
+    val exo = error as? ExoPlaybackException ?: return false
+    if (exo.type != ExoPlaybackException.TYPE_RENDERER || metadata.isLive) return false
+    val stream = currentStream ?: return false
+    val failed = exo.rendererFormat
+    val mime = failed?.sampleMimeType.orEmpty()
+    val audio = MimeTypes.isAudio(mime)
+    if (!audio && !MimeTypes.isVideo(mime) && failed != null) return false
+    if (!attempt.tryDecoderFallback()) return false
+    val hdr = !audio && failed?.colorInfo?.colorTransfer.let {
+        it == C.COLOR_TRANSFER_ST2084 || it == C.COLOR_TRANSFER_HLG
+    }
+    val family = if (audio) null else StreamSelection.failedFamily(mime, failed?.codecs)
+    val audioKey = if (audio) (failed?.codecs ?: mime.substringAfter('/')).substringBefore('.').lowercase() else null
+    val kept = stream.formats.filter { f ->
+        when {
+            failed == null || StreamSelection.isMuxed(f) -> true
+            audio -> !f.audioOnly || f.codec?.substringBefore('.')?.lowercase() != audioKey
+            hdr -> !f.videoOnly || !StreamSelection.isHdr(f)
+            family != null -> !f.videoOnly || StreamSelection.codecPriority(f.codec) != family
+            else -> true
+        }
+    }
+    val narrowed = kept.size < stream.formats.size && kept.any { it.videoOnly } && kept.any { it.audioOnly }
+    playerLog("recovery_decoder_fallback", mapOf(
+        "error_name" to error.errorCodeName, "mime" to mime, "codecs" to failed?.codecs, "hdr" to hdr,
+        "height" to failed?.height, "narrowed" to narrowed, "attempt" to attempt.decoderFallbacks,
+    ))
+    attempt.recordRecovery(mapOf("reason" to "DECODER", "error_name" to error.errorCodeName, "mime" to mime, "codecs" to failed?.codecs))
+    if (narrowed) {
+        val safer = Stream().also { it.copyFrom(stream); it.formats = kept }
+        rebuildAtCurrentPosition(safer, metadata, startMs = player.currentPosition, reloadCast = true)
+        return true
+    }
+    if (muxedFallbackActive || stream.formats.none { StreamSelection.isMuxed(it) && !StreamSelection.isAndroidVr(it) }) return false
+    muxedFallbackActive = true
+    rebuildAtCurrentPosition(stream, metadata, forceMuxed = true, startMs = player.currentPosition, reloadCast = true)
+    return true
 }
 
 internal fun PlaybackEngine.recoveryReason(error: PlaybackException): RecoveryReason? = PlaybackRecovery.classify(error)

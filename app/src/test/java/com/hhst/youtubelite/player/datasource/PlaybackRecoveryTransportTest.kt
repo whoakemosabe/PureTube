@@ -39,4 +39,13 @@ class PlaybackRecoveryTransportTest {
         assertNull(PlaybackRecovery.classify(InterruptedIOException("cancelled")))
         assertNull(PlaybackRecovery.classify(SocketException("Socket closed")))
     }
+
+    @Test fun aDroppedConnectionMidVideoGetsTheTransportRefresh() {
+        for (failure in listOf(
+            SocketException("Connection reset"),
+            SocketException("Connection reset by peer"),
+            SocketException("Broken pipe"),
+            IOException("QUIC_READ_FAILED", IOException("net::ERR_QUIC_PROTOCOL_ERROR")),
+        )) assertEquals(PlaybackRecovery.Reason.TRANSPORT_FAILED, PlaybackRecovery.classify(IOException("load", failure)))
+    }
 }

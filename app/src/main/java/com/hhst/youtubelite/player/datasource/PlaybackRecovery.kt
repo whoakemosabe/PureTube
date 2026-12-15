@@ -45,11 +45,24 @@ internal object PlaybackRecovery {
                             "connection closed", "connection closed by peer", "connection reset",
                             "connection reset by peer", "remote host terminated the handshake")) transportFailure = true
                 }
-                is EOFException, is SocketException -> if (tlsHandshake) transportFailure = true
+                is EOFException, is SocketException -> if (tlsHandshake || isPeerReset(cause)) transportFailure = true
+                else -> if (cause is IOException && (cause.message == "QUIC_READ_FAILED" ||
+                        cause.javaClass.simpleName == "StreamResetException")) transportFailure = true
             }
             cause = cause.cause
         }
         return if (transportFailure) Reason.TRANSPORT_FAILED else null
+    }
+
+    /**
+     * The server or the Wi-Fi dropped a running download ("Connection reset", "Broken pipe",
+     * a TV waking from standby). That is the network, like a timeout, and gets the same
+     * refresh. A plain "Socket closed" is the player cancelling its own read and stays out.
+     */
+    private fun isPeerReset(cause: Throwable): Boolean {
+        if (cause !is SocketException) return false
+        val message = cause.message?.lowercase(java.util.Locale.ROOT) ?: return false
+        return "connection reset" in message || "broken pipe" in message || "connection abort" in message
     }
 
     internal fun classifyHttp(status: Int, url: String): Reason? {

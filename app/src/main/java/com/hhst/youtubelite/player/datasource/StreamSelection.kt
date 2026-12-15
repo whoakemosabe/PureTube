@@ -34,7 +34,58 @@ object StreamSelection {
     }
 
     fun selectAudio(formats: List<Format>, preferredKey: String? = null): Format? =
-        audioCandidates(formats, preferredKey).maxByOrNull { it.bitrate }
+        bestAudio(audioCandidates(formats, preferredKey))
+
+    /**
+     * Highest-bitrate audio among the codecs every Android device decodes (Opus, AAC).
+     * TV clients can also offer AC-3, E-AC-3 or IAMF at a higher bitrate; a box that can
+     * neither decode nor pass those through fails the whole video, so they are used only
+     * when nothing else is offered.
+     */
+    fun bestAudio(formats: List<Format>): Format? =
+        formats.filter(::isCommonAudio).ifEmpty { formats }.maxByOrNull { it.bitrate }
+
+    fun isCommonAudio(format: Format): Boolean {
+        val codec = format.codec?.lowercase() ?: return format.mimeType.contains("mp4") || format.mimeType.contains("webm")
+        return codec.startsWith("opus") || codec.startsWith("mp4a") || codec.startsWith("aac") || codec.startsWith("vorbis")
+    }
+
+    /**
+     * The Auto-quality ladder for one adaptive manifest. [filterBest] picks the best codec
+     * per height, which on most 1440p/4K videos gives H.264 (mp4) up to 1080p and VP9 (webm)
+     * above it. The manifest puts each container in its own set and the player only adapts
+     * within one set, so a 4K screen that picked the VP9 set could only switch between
+     * 1440p and 2160p and stalled whenever Wi-Fi dipped. When the top rung's codec also
+     * covers the low heights, the ladder is that codec's alone, from top to bottom.
+     */
+    fun adaptiveLadder(formats: List<Format>): List<Format> {
+        val best = filterBest(formats)
+        val top = best.firstOrNull() ?: return best
+        val family = codecPriority(top.codec)
+        if (best.all { codecPriority(it.codec) == family }) return best
+        val ladder = filterBest(formats.filter { codecPriority(it.codec) == family })
+        val lowest = ladder.lastOrNull()?.height ?: return best
+        return if (lowest in 1..LADDER_FLOOR_HEIGHT) ladder else best
+    }
+
+    /** A single-codec ladder must reach at least this low to replace a mixed one. */
+    private const val LADDER_FLOOR_HEIGHT = 480
+
+    /**
+     * Codec family a decoder failure names, as matched by [codecPriority]: "video/x-vnd.on2.vp9"
+     * and "vp09.00.40.08" both give the VP9 family. Null for anything unrecognised.
+     */
+    fun failedFamily(sampleMime: String?, codecs: String?): Int? {
+        codecs?.let(::codecPriority)?.takeIf { it > 0 }?.let { return it }
+        val mime = sampleMime?.lowercase() ?: return null
+        return when {
+            mime.contains("avc") -> 4
+            mime.contains("vp9") || mime.contains("vp8") -> 3
+            mime.contains("hevc") -> 2
+            mime.contains("av01") -> 1
+            else -> null
+        }
+    }
 
     /**
      * Set where the screen shows HDR (a TV with an HDR picture): HDR streams then win

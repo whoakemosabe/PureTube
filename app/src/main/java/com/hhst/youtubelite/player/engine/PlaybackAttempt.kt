@@ -21,6 +21,9 @@ internal class PlaybackAttempt(val videoId: String) {
         private set
     var liveRejoins = 0
         private set
+    /** Rebuilds without a codec the device failed to decode; never given back, a decoder stays broken. */
+    var decoderFallbacks = 0
+        private set
 
     /** Played time still needed before a recovered source counts as healthy again. */
     private var healthyNeededMs = 0L
@@ -70,6 +73,13 @@ internal class PlaybackAttempt(val videoId: String) {
         return true
     }
 
+    fun tryDecoderFallback(): Boolean {
+        if (decoderFallbacks >= MAX_DECODER_FALLBACKS) return false
+        decoderFallbacks++
+        recovering()
+        return true
+    }
+
     /** Muxed fallback is a stopgap: grant one return to adaptive quality per attempt. */
     fun tryRestoreAdaptive(): Boolean {
         if (adaptiveRestoreAttempted) return false
@@ -111,5 +121,6 @@ internal class PlaybackAttempt(val videoId: String) {
         const val MAX_HISTORY = 6
         const val HEALTHY_SPAN_MS = 60_000L
         const val MAX_LIVE_REJOINS = 3
+        const val MAX_DECODER_FALLBACKS = 2
     }
 }
