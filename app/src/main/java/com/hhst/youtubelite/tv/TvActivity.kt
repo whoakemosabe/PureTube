@@ -123,6 +123,20 @@ class TvActivity : ComponentActivity() {
                 }
         }
         lifecycleScope.launch {
+            // Watching is using the TV: when a video stops, the screensaver waits its full time.
+            receiver.snapshot.map { it.isPlaying }.distinctUntilChanged().drop(1).collect { playing ->
+                if (!playing) TvIdle.active()
+            }
+        }
+        lifecycleScope.launch {
+            // Back goes to the back callbacks, never to dispatchKeyEvent, so the screensaver
+            // takes Back with a callback of its own, added last so it comes before every screen's.
+            TvIdle.showing.collect { showing ->
+                screensaverBack.remove()
+                if (showing) onBackPressedDispatcher.addCallback(this@TvActivity, screensaverBack)
+            }
+        }
+        lifecycleScope.launch {
             MediaSession.changes.collect { identity ->
                 browse.identityChanged(identity.generation)
                 chat.updateSession(identity.signedIn, identity.generation)
@@ -177,6 +191,10 @@ class TvActivity : ComponentActivity() {
             // The browse screen opens the sign-in itself.
             com.hhst.youtubelite.tv.browse.TvAccountPick.AnotherGoogleAccount -> Unit
         }
+    }
+
+    private val screensaverBack = object : androidx.activity.OnBackPressedCallback(true) {
+        override fun handleOnBackPressed() = TvIdle.wokenByBack()
     }
 
     /** Every key goes past the screensaver first: a key that wakes it does nothing else. */

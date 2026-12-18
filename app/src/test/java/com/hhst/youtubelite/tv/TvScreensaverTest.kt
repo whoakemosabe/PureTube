@@ -55,4 +55,18 @@ class TvScreensaverTest {
         assertEquals(setOf("a", "c"), picked.map { it.videoId }.toSet())
         assertEquals(2, picked.size)
     }
+
+    @Test fun aVideoThatJustStoppedRestartsTheWait() {
+        // A long video with no keys pressed: the last key is far in the past.
+        TvIdle.active(now = 2 * 60 * 60_000L)
+        assertEquals(SCREENSAVER_IDLE_MS, TvIdle.untilDue(now = 2 * 60 * 60_000L))
+        assertTrue(keepScreenOn(playing = false, screensaver = true, lastInput = TvIdle.lastInput.value, now = 2 * 60 * 60_000L + 1))
+    }
+
+    @Test fun backWakesItAndRestartsTheWait() {
+        TvIdle.show()
+        TvIdle.wokenByBack(now = 7_000L)
+        assertFalse(TvIdle.showing.value)
+        assertEquals(SCREENSAVER_IDLE_MS, TvIdle.untilDue(now = 7_000L))
+    }
 }

@@ -61,6 +61,16 @@ internal object TvIdle {
         _showing.value = false
     }
 
+    /**
+     * Something that isn't a key counts as use too: a video that just stopped playing. The
+     * wait starts again from here, so leaving a long video doesn't bring the screensaver up
+     * at once.
+     */
+    fun active(now: Long = SystemClock.elapsedRealtime()) { _lastInput.value = now }
+
+    /** Back woke it. Back never reaches [onKey] (Android hands it to the back callbacks), so the activity calls this. */
+    fun wokenByBack(now: Long = SystemClock.elapsedRealtime()) = touch(now)
+
     fun show() { _showing.value = true }
     fun hide() { _showing.value = false }
 
