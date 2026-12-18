@@ -1,0 +1,59 @@
+name: Startup profile
+
+# Run by hand (Actions > Startup profile > Run workflow). Records which code Puretube runs at
+# start-up and on Home on an emulator, and uploads it as the startup-profile artifact. It never
+# commits or releases anything: put the file in app/src/main/baseline-prof.txt to use it.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    name: Record the startup profile
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Let the emulator use hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Record
+        shell: bash
+        run: |
+          chmod +x gradlew
+          ./gradlew :baselineprofile:pixel6Api34BenchmarkAndroidTest \
+            -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect \
+            -Pandroid.experimental.testOptions.managedDevices.setupTimeoutMinutes=20 \
+            --max-workers=4 "-Dorg.gradle.jvmargs=-Xmx5g -Dfile.encoding=UTF-8"
+
+      - name: Collect the profile
+        shell: bash
+        run: |
+          mkdir -p profile
+          # Keep only Puretube's own rules: AndroidX libraries ship their own profiles.
+          f=$(find baselineprofile/build -name '*-baseline-prof.txt' | grep -v startup-prof | head -1)
+          [ -n "$f" ] || { echo "::error::No profile was recorded"; exit 1; }
+          { echo "# Puretube's startup profile, recorded by the Startup profile workflow on $(date -u +%F)."
+            echo "# Sideloaded APKs get no profile from the Play Store; Android compiles these ahead of time."
+            grep -E '^[HSPL]*L(com/hhst/youtubelite|com/liskovsoft)/' "$f"; } > profile/baseline-prof.txt
+          echo "::notice title=Startup profile::$(grep -vc '^#' profile/baseline-prof.txt) rules recorded"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: startup-profile
+          path: |
+            profile/baseline-prof.txt
+            baselineprofile/build/outputs/
