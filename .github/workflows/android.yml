@@ -29,13 +29,44 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
+        with:
+          # History and tags, to see what changed since the last release.
+          fetch-depth: 0
+
+      - name: Pick tests
+        # Only the tests whose code changed since the last release run, not all ~2,100.
+        # Build files, test data or the picker itself changing runs them all, and so does
+        # starting the workflow by hand. See .github/scripts/pick-tests.py.
+        id: pick
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            base=""
+          elif [ "$GITHUB_REF" = "refs/heads/master" ]; then
+            base=$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD^ 2>/dev/null || true)
+          else
+            base=$(git merge-base origin/master HEAD 2>/dev/null || true)
+          fi
+          picked=$(python3 .github/scripts/pick-tests.py "$base")
+          total=$(git ls-files 'app/src/test/java/*Test.kt' 'app/src/test/java/*Test.java' | wc -l)
+          case "$picked" in
+            ALL)  echo "mode=all" >> "$GITHUB_OUTPUT"; msg="Running all $total test classes" ;;
+            NONE) echo "mode=none" >> "$GITHUB_OUTPUT"; msg="No test can be affected by the changes since ${base}: no tests run" ;;
+            *)    echo "mode=some" >> "$GITHUB_OUTPUT"
+                  echo "$picked" | tr ' ' '\n' > picked-tests.txt
+                  msg="Running $(wc -l < picked-tests.txt) of $total test classes, the ones whose code changed since ${base}" ;;
+          esac
+          echo "::notice::$msg"
+          { echo "### Unit tests"; echo "$msg"; [ -f picked-tests.txt ] && sed 's/^/- /' picked-tests.txt; } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/setup-java@v6
+        if: steps.pick.outputs.mode != 'none'
         with:
           distribution: temurin
           java-version: '21'
 
       - uses: gradle/actions/setup-gradle@v6
+        if: steps.pick.outputs.mode != 'none'
         with:
           # Reuse compiled pieces from earlier runs on every branch, not just master.
           cache-read-only: false
@@ -44,6 +75,7 @@ jobs:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       - name: Last build's compiled Kotlin
+        if: steps.pick.outputs.mode != 'none'
         # Kotlin then only recompiles the files that changed (about 1 min less). Gradle still
         # checks every file; a clean build gives the same APK byte for byte.
         uses: actions/cache@v6
@@ -60,12 +92,17 @@ jobs:
           restore-keys: kotlin-debug-
 
       - name: Unit tests
+        if: steps.pick.outputs.mode != 'none'
         shell: bash
         run: |
           chmod +x gradlew
           set -o pipefail
+          filters=()
+          if [ -f picked-tests.txt ]; then
+            while IFS= read -r t; do filters+=(--tests "$t"); done < picked-tests.txt
+          fi
           # The runner has 4 cores and 16 GB; use all of them.
-          ./gradlew :app:testDebugUnitTest \
+          ./gradlew :app:testDebugUnitTest "${filters[@]}" \
             --max-workers=4 -Pkotlin.compiler.execution.strategy=in-process \
             "-Dorg.gradle.jvmargs=-Xmx5g -Dfile.encoding=UTF-8" 2>&1 | tee build.log
 
