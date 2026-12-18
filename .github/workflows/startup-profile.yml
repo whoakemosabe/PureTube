@@ -54,7 +54,9 @@ jobs:
         run: |
           mkdir -p profile
           # Keep only Puretube's own rules: AndroidX libraries ship their own profiles.
-          f=$(find recorded -name '*-baseline-prof.txt' | grep -v startup-prof | head -1)
+          # A startup recording writes only its -startup-prof.txt; it holds the same rules.
+          f=$(find recorded -maxdepth 1 -name '*-baseline-prof.txt' | head -1)
+          [ -n "$f" ] || f=$(find recorded -maxdepth 1 -name '*-startup-prof.txt' | head -1)
           [ -n "$f" ] || { echo "::error::No profile was recorded"; exit 1; }
           { echo "# Puretube's startup profile, recorded by the Startup profile workflow on $(date -u +%F)."
             echo "# Sideloaded APKs get no profile from the Play Store; Android compiles these ahead of time."
