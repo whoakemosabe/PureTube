@@ -1,7 +1,7 @@
 import com.android.build.api.dsl.ManagedVirtualDevice
 
 // Records which of Puretube's classes and methods run at start-up and on Home, so Android can
-// compile them ahead of time. Run by hand (see README.md); the result replaces
+// compile them ahead of time, and times start-up and scrolling (ScrollBenchmark). Run by hand (see README.md); the result replaces
 // app/src/main/baseline-prof.txt.
 plugins {
     alias(libs.plugins.android.test)
@@ -15,6 +15,8 @@ android {
         minSdk = 28
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // The timings run on CI's emulator, which the benchmark library refuses by default.
+        testInstrumentationRunnerArguments["androidx.benchmark.suppressErrors"] = "EMULATOR,DEBUGGABLE"
     }
 
     compileOptions {

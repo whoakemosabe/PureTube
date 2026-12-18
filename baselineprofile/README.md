@@ -10,3 +10,6 @@ fresh one on an emulator:
 
 Locally (needs an emulator-capable machine):
 `./gradlew :baselineprofile:pixel6Api34BenchmarkAndroidTest -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect`
+
+The same run times cold start and Home scrolling on the emulator (`ScrollBenchmark`), with and
+without the profile, and lists the numbers on the run's summary page.

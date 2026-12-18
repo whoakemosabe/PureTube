@@ -1,8 +1,10 @@
 name: Startup profile
 
 # Run by hand (Actions > Startup profile > Run workflow). Records which code Puretube runs at
-# start-up and on Home on an emulator, and uploads it as the startup-profile artifact. It never
-# commits or releases anything: put the file in app/src/main/baseline-prof.txt to use it.
+# start-up and on Home on an emulator, and uploads it as the startup-profile artifact. It also
+# times cold start and Home scrolling (ScrollBenchmark) and writes the numbers on the run's
+# summary page. It never commits or releases anything: put the file in
+# app/src/main/baseline-prof.txt to use it.
 on:
   workflow_dispatch:
 
@@ -13,7 +15,7 @@ jobs:
   record:
     name: Record the startup profile
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v6
 
@@ -35,25 +37,67 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew :baselineprofile:pixel6Api34BenchmarkAndroidTest \
+            -Pandroid.testInstrumentationRunnerArguments.class=com.whoakemosabe.puretube.baselineprofile.StartupProfileGenerator \
             -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect \
             -Pandroid.experimental.testOptions.managedDevices.setupTimeoutMinutes=20 \
             --max-workers=4 "-Dorg.gradle.jvmargs=-Xmx5g -Dfile.encoding=UTF-8"
+          # The managed device clears its outputs on the next run: keep the profile.
+          mkdir -p recorded && find baselineprofile/build -name '*-baseline-prof.txt' -exec cp {} recorded/ \;
 
       - name: Collect the profile
         shell: bash
         run: |
           mkdir -p profile
           # Keep only Puretube's own rules: AndroidX libraries ship their own profiles.
-          f=$(find baselineprofile/build -name '*-baseline-prof.txt' | grep -v startup-prof | head -1)
+          f=$(find recorded -name '*-baseline-prof.txt' | grep -v startup-prof | head -1)
           [ -n "$f" ] || { echo "::error::No profile was recorded"; exit 1; }
           { echo "# Puretube's startup profile, recorded by the Startup profile workflow on $(date -u +%F)."
             echo "# Sideloaded APKs get no profile from the Play Store; Android compiles these ahead of time."
             grep -E '^[HSPL]*L(com/hhst/youtubelite|com/liskovsoft)/' "$f"; } > profile/baseline-prof.txt
           echo "::notice title=Startup profile::$(grep -vc '^#' profile/baseline-prof.txt) rules recorded"
 
+      - name: Time start-up and scrolling
+        # The profile above is the main result; a failed timing run doesn't lose it.
+        continue-on-error: true
+        shell: bash
+        run: |
+          ./gradlew :baselineprofile:pixel6Api34BenchmarkAndroidTest \
+            -Pandroid.testInstrumentationRunnerArguments.class=com.whoakemosabe.puretube.baselineprofile.ScrollBenchmark \
+            -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect \
+            -Pandroid.experimental.testOptions.managedDevices.setupTimeoutMinutes=20 \
+            --max-workers=4 "-Dorg.gradle.jvmargs=-Xmx5g -Dfile.encoding=UTF-8"
+
+      - name: Timings
+        if: always()
+        shell: bash
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import glob, json
+          files = glob.glob("baselineprofile/build/**/*benchmarkData.json", recursive=True)
+          if not files:
+              print("No timings were recorded.")
+              raise SystemExit
+          print("## Puretube on the emulator\n")
+          print("Emulator numbers run slower than a phone's: compare runs with each other.\n")
+          print("| Test | Measure | Typical (P50) | Slow (P90) | Slowest (P99) |")
+          print("|---|---|---|---|---|")
+          for path in files:
+              for bench in json.load(open(path)).get("benchmarks", []):
+                  name = bench.get("name", "?")
+                  for group in ("metrics", "sampledMetrics"):
+                      for metric, values in bench.get(group, {}).items():
+                          if not isinstance(values, dict): continue
+                          p50 = values.get("P50", values.get("median"))
+                          p90 = values.get("P90", values.get("maximum"))
+                          p99 = values.get("P99", values.get("maximum"))
+                          fmt = lambda v: "-" if v is None else f"{v:.1f} ms"
+                          print(f"| {name} | {metric} | {fmt(p50)} | {fmt(p90)} | {fmt(p99)} |")
+          PY
+
       - uses: actions/upload-artifact@v4
         with:
           name: startup-profile
           path: |
             profile/baseline-prof.txt
+            recorded/
             baselineprofile/build/outputs/
