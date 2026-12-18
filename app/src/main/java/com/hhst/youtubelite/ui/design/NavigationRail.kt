@@ -54,7 +54,9 @@ fun NavigationTabStrip(rail: Boolean, modifier: Modifier = Modifier, divider: @C
         Column(modifier.fillMaxHeight().width(NavigationRail.Width),
             verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            tabs(Modifier.fillMaxWidth().height(NavigationRail.ItemHeight))
+            androidx.compose.runtime.CompositionLocalProvider(LocalTabGlowFromSide provides true) {
+                tabs(Modifier.fillMaxWidth().height(NavigationRail.ItemHeight))
+            }
         }
     } else {
         Column(modifier.fillMaxWidth()) {
