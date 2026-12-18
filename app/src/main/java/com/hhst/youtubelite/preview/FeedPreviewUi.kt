@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
+import com.hhst.youtubelite.ui.design.sharedState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -166,8 +167,9 @@ fun FeedPreviewHost(focusDriven: Boolean = false, content: @Composable () -> Uni
 @Composable
 fun BoxScope.PreviewLayer(videoId: String?, slots: PreviewSlots?, showSound: Boolean = true) {
     if (slots == null || videoId == null) return
-    val target by slots.preview.target.collectAsState()
-    val playing by slots.preview.playing.collectAsState()
+    // Shared state: every card watches these, and a collector each made scrolling start two coroutines per card.
+    val target by slots.preview.target.sharedState()
+    val playing by slots.preview.playing.sharedState()
     DisposableEffect(videoId) { onDispose { slots.remove(videoId) } }
     if (target != videoId) return
     val muted by slots.preview.muted.collectAsState()

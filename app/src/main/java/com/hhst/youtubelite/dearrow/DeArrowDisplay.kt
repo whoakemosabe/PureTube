@@ -2,7 +2,7 @@ package com.hhst.youtubelite.dearrow
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import com.hhst.youtubelite.ui.design.sharedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,11 +23,12 @@ fun rememberDeArrowTitle(videoId: String?, original: String): String {
     // Previews and screenshot tests have no app services or network: show YouTube's own.
     if (videoId.isNullOrBlank() || LocalInspectionMode.current) return original
     val service = remember { get<DeArrowService>(DeArrowService::class.java) }
-    val enabled by service.titlesEnabled.collectAsState()
+    val enabled by service.titlesEnabled.sharedState()
+    // Switched off (the default): a card holds no state and starts no lookup for it.
+    if (!enabled) return original
     var replaced by remember(videoId, original) { mutableStateOf<String?>(null) }
-    LaunchedEffect(videoId, original, enabled) {
+    LaunchedEffect(videoId, original) {
         replaced = null
-        if (!enabled) return@LaunchedEffect
         val branding = service.branding(videoId) ?: return@LaunchedEffect
         // The toggle may have flipped while the bucket was in flight.
         if (service.titlesEnabled.value) replaced = branding.title
@@ -40,11 +41,11 @@ fun rememberDeArrowArtwork(videoId: String?, original: String): String {
     // Previews and screenshot tests have no app services or network: show YouTube's own.
     if (videoId.isNullOrBlank() || LocalInspectionMode.current) return original
     val service = remember { get<DeArrowService>(DeArrowService::class.java) }
-    val enabled by service.thumbnailsEnabled.collectAsState()
+    val enabled by service.thumbnailsEnabled.sharedState()
+    if (!enabled) return original
     var replaced by remember(videoId, original) { mutableStateOf<String?>(null) }
-    LaunchedEffect(videoId, original, enabled) {
+    LaunchedEffect(videoId, original) {
         replaced = null
-        if (!enabled) return@LaunchedEffect
         val branding = service.branding(videoId) ?: return@LaunchedEffect
         if (service.thumbnailsEnabled.value) replaced = deArrowThumbnailUrl(videoId, branding.thumbTime)
     }
@@ -55,21 +56,19 @@ fun rememberDeArrowArtwork(videoId: String?, original: String): String {
 fun VideoArtwork(videoId: String?, original: String, modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier) {
     val view = androidx.compose.ui.platform.LocalView.current
     val displayed = rememberDeArrowArtwork(videoId, original)
-    var bounds by remember(videoId) { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
-    androidx.compose.runtime.SideEffect {
-        bounds?.let { rect ->
-            if (videoId != null) com.hhst.youtubelite.navigation.WatchTransition.artwork(view, videoId,
-                rect)
-        }
-    }
     val label = com.hhst.youtubelite.player.sponsor.rememberSponsorLabel(videoId)
     val slots = com.hhst.youtubelite.preview.LocalPreviewSlots.current
     androidx.compose.foundation.layout.Box(modifier) {
         com.hhst.youtubelite.ui.design.Artwork(displayed,
             androidx.compose.ui.Modifier.matchParentSize().onGloballyPositioned { coordinates ->
-                bounds = coordinates.boundsInWindow()
+                if (videoId == null) return@onGloballyPositioned
+                // This runs for every card on every scrolled frame: it writes no state, so
+                // nothing recomposes, and the opening animation starts from where the
+                // picture is now.
+                val bounds = coordinates.boundsInWindow()
+                com.hhst.youtubelite.navigation.WatchTransition.artwork(view, videoId, bounds)
                 // In a feed, where the card sits decides whether its preview plays.
-                if (videoId != null) slots?.report(videoId, coordinates.boundsInWindow())
+                slots?.report(videoId, bounds)
             }, fallback = original)
         PreviewLayer(videoId, slots)
         // SponsorBlock: the whole video is an ad, self promotion or members-only.

@@ -1,5 +1,6 @@
 package com.hhst.youtubelite.player.sponsor
 
+import com.hhst.youtubelite.ui.design.sharedState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -150,11 +151,10 @@ fun rememberSponsorLabel(videoId: String?): String? {
     // Previews and screenshot tests have no app services or network.
     if (videoId.isNullOrBlank() || androidx.compose.ui.platform.LocalInspectionMode.current) return null
     val service = remember { get<SponsorLabels>(SponsorLabels::class.java) }
-    val enabled by service.enabled.collectAsState()
+    val enabled by service.enabled.sharedState()
+    if (!enabled) return null
     var label by remember(videoId) { mutableStateOf<String?>(null) }
-    LaunchedEffect(videoId, enabled) {
-        label = if (enabled) service.label(videoId) else null
-    }
+    LaunchedEffect(videoId) { label = service.label(videoId) }
     return label
 }
 

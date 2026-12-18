@@ -56,6 +56,7 @@ class App : Application(), Configuration.Provider {
         // Home card warm-up still prepares the web fallback while browsing. A direct VOD
         // cold-open must not start an unused JS runtime alongside its first media requests.
         registerActivityLifecycleCallbacks(com.hhst.youtubelite.player.PlaybackLifecycle())
+        registerActivityLifecycleCallbacks(com.hhst.youtubelite.ui.ThumbRetry)
         // HTTP/3 for media reads; the engine itself is built on the first video read.
         com.hhst.youtubelite.player.datasource.QuicMedia.install(this) {
             get<com.hhst.youtubelite.extension.ExtensionManager>()

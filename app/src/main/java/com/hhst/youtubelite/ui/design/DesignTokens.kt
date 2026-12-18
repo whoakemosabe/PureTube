@@ -206,26 +206,42 @@ fun Modifier.appPaneTitle(@StringRes id: Int, vararg args: Any): Modifier {
     return semantics { paneTitle = title }
 }
 
-@Composable
-fun AppIcon(icon: AppIcon, modifier: Modifier = Modifier, color: Color = DesignTokens.Ink) {
-    val paths = remember(icon) { icon.paths.map { raw ->
-        val path = PathParser().parsePathString(raw).toPath().asAndroidPath()
-        if (icon.sourceUnit != 24f) {
-            // Map a non-24 source viewport (e.g. viewBox "0 -960 960 960") into 24 units:
-            val matrix = android.graphics.Matrix()
-            matrix.postScale(24f / icon.sourceUnit, 24f / icon.sourceUnit)
-            matrix.postTranslate(0f, -icon.sourceTop * 24f / icon.sourceUnit)
-            path.transform(matrix)
+/**
+ * Icons drawn once and shared. A feed shows the same few icons on every card (the menu dots,
+ * most of all), so each icon, size and colour is parsed and rastered a single time instead of
+ * again for every card that scrolls into view.
+ */
+internal object AppIconRaster {
+    private val paths = HashMap<AppIcon, List<android.graphics.Path>>()
+    private data class Key(val icon: AppIcon, val width: Int, val height: Int, val argb: Int)
+    private val images = object : android.util.LruCache<Key, androidx.compose.ui.graphics.ImageBitmap>(4 * 1024 * 1024) {
+        override fun sizeOf(key: Key, value: androidx.compose.ui.graphics.ImageBitmap) = value.width * value.height * 4
+    }
+
+    private fun paths(icon: AppIcon): List<android.graphics.Path> = synchronized(paths) {
+        paths.getOrPut(icon) {
+            icon.paths.map { raw ->
+                val path = PathParser().parsePathString(raw).toPath().asAndroidPath()
+                if (icon.sourceUnit != 24f) {
+                    // Map a non-24 source viewport (e.g. viewBox "0 -960 960 960") into 24 units:
+                    val matrix = android.graphics.Matrix()
+                    matrix.postScale(24f / icon.sourceUnit, 24f / icon.sourceUnit)
+                    matrix.postTranslate(0f, -icon.sourceTop * 24f / icon.sourceUnit)
+                    path.transform(matrix)
+                }
+                path
+            }
         }
-        path
-    } }
-    val mirrored = icon.mirrorsInRtl && LocalLayoutDirection.current == LayoutDirection.Rtl
-    Spacer(modifier.size(24.dp).drawWithCache {
+    }
+
+    /** The icon at [width] x [height] pixels in [color]. The image is shared: never draw into it. */
+    fun image(icon: AppIcon, width: Float, height: Float, color: Color): androidx.compose.ui.graphics.ImageBitmap {
+        val key = Key(icon, ceil(width).toInt().coerceAtLeast(1), ceil(height).toInt().coerceAtLeast(1), color.toArgb())
+        images.get(key)?.let { return it }
         // Cache at the displayed pixel size so vector edges retain anti-aliasing on every renderer.
-        val bitmap = android.graphics.Bitmap.createBitmap(ceil(size.width).toInt().coerceAtLeast(1),
-            ceil(size.height).toInt().coerceAtLeast(1), android.graphics.Bitmap.Config.ARGB_8888)
+        val bitmap = android.graphics.Bitmap.createBitmap(key.width, key.height, android.graphics.Bitmap.Config.ARGB_8888)
         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = color.toArgb()
+            this.color = key.argb
             if (icon.strokeWidth > 0f) {
                 style = android.graphics.Paint.Style.STROKE
                 strokeWidth = icon.strokeWidth
@@ -233,9 +249,17 @@ fun AppIcon(icon: AppIcon, modifier: Modifier = Modifier, color: Color = DesignT
                 strokeJoin = android.graphics.Paint.Join.ROUND
             }
         }
-        val canvas = android.graphics.Canvas(bitmap).apply { scale(size.width / 24f, size.height / 24f) }
-        paths.forEach { canvas.drawPath(it, paint) }
-        val raster = bitmap.asImageBitmap()
+        val canvas = android.graphics.Canvas(bitmap).apply { scale(width / 24f, height / 24f) }
+        paths(icon).forEach { canvas.drawPath(it, paint) }
+        return bitmap.asImageBitmap().also { images.put(key, it) }
+    }
+}
+
+@Composable
+fun AppIcon(icon: AppIcon, modifier: Modifier = Modifier, color: Color = DesignTokens.Ink) {
+    val mirrored = icon.mirrorsInRtl && LocalLayoutDirection.current == LayoutDirection.Rtl
+    Spacer(modifier.size(24.dp).drawWithCache {
+        val raster = AppIconRaster.image(icon, size.width, size.height, color)
         onDrawBehind {
             if (mirrored) scale(scaleX = -1f, scaleY = 1f) { drawImage(raster) } else drawImage(raster)
         }

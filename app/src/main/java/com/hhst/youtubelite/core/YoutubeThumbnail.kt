@@ -94,17 +94,35 @@ object YoutubeThumbnail {
     }
     private val generation = MutableStateFlow(0L)
     val version = generation.asStateFlow()
+    private val cacheGeneration = androidx.compose.runtime.mutableLongStateOf(0L)
+    /** [version] for composables: every picture on screen reads it, without a collector each. */
+    val versionState: androidx.compose.runtime.LongState get() = cacheGeneration
 
     fun cached(url: String?, maxDim: Int = MAX_DECODE_DIM): Bitmap? =
         url?.let { (cache[MemoryCache.Key(cacheKey(it, artworkDecodeDimension(maxDim)))]?.image as? BitmapImage)?.bitmap }
             ?.takeUnless { it.isRecycled }
 
+    /**
+     * The decode sizes held for each picture, so [cachedForDisplay] is one lookup. Every card
+     * that scrolls into view asks, on the main thread; walking the whole cache for each one
+     * cost more the more pictures were kept. Sizes the cache has since dropped are pruned
+     * when they are next asked for.
+     */
+    private val decodedSizes = object : LinkedHashMap<String, MutableSet<Int>>(256, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, MutableSet<Int>>) = size > 4096
+    }
+
     /** Reuse an already visible image while another display size is loading. */
     fun cachedForDisplay(url: String?): Bitmap? = url?.let {
-        val prefix = "$it@"
-        cache.keys.asSequence().filter { key -> key.key.startsWith(prefix) }
-            .mapNotNull { key -> (cache[key]?.image as? BitmapImage)?.bitmap }.filterNot { image -> image.isRecycled }
-            .maxByOrNull { image -> image.width * image.height }
+        val sizes = synchronized(decodedSizes) { decodedSizes[it]?.toIntArray() } ?: return null
+        var best: Bitmap? = null
+        for (size in sizes) {
+            val image = (cache[MemoryCache.Key(cacheKey(it, size))]?.image as? BitmapImage)?.bitmap?.takeUnless { held -> held.isRecycled }
+            if (image == null) synchronized(decodedSizes) {
+                decodedSizes[it]?.let { held -> held.remove(size); if (held.isEmpty()) decodedSizes.remove(it) }
+            } else if (best == null || image.width * image.height > best.width * best.height) best = image
+        }
+        best
     }
 
     /** Drops all decoded bitmaps (cache-clear "image memory" owner). */
@@ -116,7 +134,9 @@ object YoutubeThumbnail {
 
     fun clearMemory() = synchronized(requestLock) {
         generation.value++
+        cacheGeneration.longValue = generation.value
         cache.clear()
+        synchronized(decodedSizes) { decodedSizes.clear() }
         misses.clear()
         requests.clear()
     }
@@ -188,6 +208,7 @@ object YoutubeThumbnail {
                             synchronized(requestLock) {
                                 if (generation.value == requestGeneration) {
                                     cache[MemoryCache.Key(cacheKey(url, maxDim))] = MemoryCache.Value(it.asImage())
+                                    synchronized(decodedSizes) { decodedSizes.getOrPut(url) { HashSet(2) }.add(maxDim) }
                                 }
                             }
                             success = true

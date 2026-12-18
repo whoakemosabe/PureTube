@@ -141,7 +141,6 @@ fun HomeScreen(state: HomeUiState, onAction: (HomeAction) -> Unit, modifier: Mod
             val pullMotion = rememberPullRefreshState(userRefreshing,
                 enabled = state.overlay == HomeOverlay.None && state.content != HomeContent.Loading,
                 canPull = { feed == null || !grid.canScrollBackward }) { onAction(HomeAction.Refresh) }
-            val pull = pullMotion.offset
             val chromeConnection = remember(pullMotion) { object : NestedScrollConnection {
                 override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                     if (source == NestedScrollSource.UserInput && available.y > 0f) chromeHidden = false
@@ -182,11 +181,11 @@ fun HomeScreen(state: HomeUiState, onAction: (HomeAction) -> Unit, modifier: Mod
                 Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().nestedScroll(chromeConnection)
                     .pullRefreshGesture(pullMotion)) {
                     when (val content = state.content) {
-                        is HomeContent.Empty -> Box(Modifier.fillMaxSize().graphicsLayer { translationY = pull }) {
+                        is HomeContent.Empty -> Box(Modifier.fillMaxSize().graphicsLayer { translationY = pullMotion.offset }) {
                             EmptyHome(content, showTools = !searchOpen && !catalogMode, wide = width >= 528,
                                 onAction = onAction, showMessage = !catalogMode)
                         }
-                        HomeContent.Failed -> Box(Modifier.fillMaxSize().graphicsLayer { translationY = pull }) {
+                        HomeContent.Failed -> Box(Modifier.fillMaxSize().graphicsLayer { translationY = pullMotion.offset }) {
                             if (state.verification != null) VerificationCard(
                                 state.verification,
                                 onVerify = { onAction(HomeAction.Navigate(HomeNavigationRequest.OpenVerification(state.verification!!.challengeUrl))) },
@@ -204,7 +203,7 @@ fun HomeScreen(state: HomeUiState, onAction: (HomeAction) -> Unit, modifier: Mod
                         }
                         is HomeContent.Feed -> Box(Modifier.fillMaxSize()) {
                             // Pull moves the feed rows only; the chrome stack keeps its place.
-                            Column(Modifier.fillMaxSize().layerBackdrop(glass).graphicsLayer { translationY = pull }) {
+                            Column(Modifier.fillMaxSize().layerBackdrop(glass).graphicsLayer { translationY = pullMotion.offset }) {
                             if (content.refreshFailed) Box(Modifier.graphicsLayer { translationY = (96f + chipExtraHeight.value - chromeTravel * chromeOffset) * density }) {
                                 RetryRow(stringResource(R.string.ui_couldn_t_refresh_try_again)) { onAction(HomeAction.Refresh) }
                             }
@@ -254,9 +253,12 @@ fun HomeScreen(state: HomeUiState, onAction: (HomeAction) -> Unit, modifier: Mod
                             Box(Modifier.graphicsLayer { translationY = -topBarHeight * chromeOffset * density }) { HomeTopBar(onAction) }
                         }
                     }
-                    val refreshAnchor = if (state.content is HomeContent.Feed)
-                        (96f + chipExtraHeight.value - chromeTravel * chromeOffset).dp else 0.dp
-                    PullRefreshIndicator(pullMotion, "home-refresh-indicator", refreshAnchor)
+                    // The sliding header's position is read inside the indicator, so each frame of
+                    // the slide recomposes that alone and not the whole screen.
+                    val overFeed = state.content is HomeContent.Feed
+                    HomeRefreshIndicator(pullMotion) {
+                        if (overFeed) (96f + chipExtraHeight.value - chromeTravel * chromeOffset).dp else 0.dp
+                    }
                 }
                 // Without a feed there is nothing to scroll under the tab bar: keep its space.
                 if (feed == null) Spacer(Modifier.height(bottomBarSpace + navExtra))
@@ -325,6 +327,11 @@ fun HomeScreen(state: HomeUiState, onAction: (HomeAction) -> Unit, modifier: Mod
     }
 }
 
+@Composable
+private fun BoxScope.HomeRefreshIndicator(pullMotion: PullRefreshState, anchor: () -> Dp) {
+    PullRefreshIndicator(pullMotion, "home-refresh-indicator", anchor())
+}
+
 private val homeSavePlaylists: List<SavePlaylist> =
     FixturePlaylistRepository.personalLists()
         .filter { it.id != FixturePlaylistRepository.WATCH_LATER }
@@ -334,7 +341,7 @@ private fun LazyGridScope.homeCards(items: List<FeedItem>, width: Float, live: B
     postInteractions: com.hhst.youtubelite.post.presentation.PostCardInteractions?, layout: FeedLayout = FeedLayout.Cards) {
     items(items, key = { it.id }, span = {
         if (it is FeedItem.Shorts || it is FeedItem.Post) GridItemSpan(maxLineSpan) else GridItemSpan(1)
-    }, contentType = { it.javaClass.simpleName }) { item ->
+    }, contentType = { it.javaClass }) { item ->
         val rows = layout == FeedLayout.List && item is FeedItem.Video
         Box((if (LocalMotionScale.current > 0f) Modifier.animateItem() else Modifier)
             .padding(bottom = if (item is FeedItem.Post) 16.dp else if (rows) 14.dp else if (layout == FeedLayout.Grid) 18.dp else 24.dp)) {
