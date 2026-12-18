@@ -135,7 +135,8 @@ internal fun TvApp(receiver: TvReceiver, engine: PlaybackApi, browse: TvBrowseMo
         queueSource = browse.sourceOf(list).takeIf { queue.isNotEmpty() }
         queueShorts = card.short
         playNext = playNext.filterNot { it.videoId == card.videoId }
-        card.videoId?.let { receiver.playLocal(it, card.title, card.author) }
+        // OK on a tile whose preview plays carries on from the preview's spot.
+        card.videoId?.let { receiver.playLocal(it, card.title, card.author, com.hhst.youtubelite.preview.FeedPreview.startFor(it)) }
     }
     val currentQueue: () -> List<TvCard> = {
         queueSource?.state?.value?.cards?.let { cards -> playQueue(cards.firstOrNull { it.short == queueShorts } ?: return@let null, cards) }

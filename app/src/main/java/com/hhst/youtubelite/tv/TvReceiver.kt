@@ -93,11 +93,12 @@ internal class TvReceiver(context: Context, private val engine: PlaybackApi, sto
     }
 
     /** A video picked on the TV itself, from a row or a search. */
-    fun playLocal(videoId: String, title: String, author: String?) {
+    fun playLocal(videoId: String, title: String, author: String?, startMs: Long? = null) {
         _nowPlaying.value = TvNowPlaying(videoId, title, author)
-        pendingStart = null
+        pendingStart = startMs?.let { PendingStart(videoId, it, autoplay = true) }
         engine.setVideoVisible(true)
         engine.play(videoId)
+        if (startMs != null) applyPendingStart(engine.snapshot.value)
     }
 
     /** Next or previous on the TV: the phone's queue decides what comes next. */

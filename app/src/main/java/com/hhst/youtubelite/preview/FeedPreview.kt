@@ -188,6 +188,8 @@ class FeedPreview(
 
     /** Stops the preview; the player is kept for the next card. */
     fun stop() {
+        // A tap on the card stops the preview as the video opens: keep where it got to.
+        _playing.value?.let { id -> position(id)?.let { handoff = Handoff(id, it, SystemClock.elapsedRealtime()) } }
         job?.cancel()
         job = null
         owner = null
@@ -248,6 +250,20 @@ class FeedPreview(
         target.setTransform(Matrix().apply { setScale(scale.first, scale.second, target.width / 2f, target.height / 2f) })
     }
 
+    private class Handoff(val videoId: String, val positionMs: Long, val at: Long)
+    private var handoff: Handoff? = null
+
+    /**
+     * Where the full video should start when it opens from its card's preview, in ms:
+     * the preview's spot while it still plays, or where it stopped a moment ago. Read once.
+     */
+    fun takeStart(videoId: String): Long? {
+        position(videoId)?.let { handoff = null; return it }
+        val last = handoff ?: return null
+        handoff = null
+        return last.positionMs.takeIf { last.videoId == videoId && SystemClock.elapsedRealtime() - last.at < HANDOFF_MS }
+    }
+
     /** Where a tap on the playing card should start the full video, in ms. */
     fun position(videoId: String): Long? =
         player?.takeIf { _playing.value == videoId }?.currentPosition?.takeIf { it > 1_000 }
@@ -282,8 +298,15 @@ class FeedPreview(
     }
 
     companion object {
+        /** [takeStart] from the app's one preview player; null where there is none (tests, fixtures). */
+        fun startFor(videoId: String): Long? = runCatching {
+            org.koin.java.KoinJavaComponent.getOrNull<FeedPreview>(FeedPreview::class.java)?.takeStart(videoId)
+        }.getOrNull()
+
         private val DEMAND = PlaybackDemand(360, null, false, setOf("avc", "vp9", "vp09"))
         private const val MAX_PLAY_MS = 60_000L
+        /** A tap opens the video well within this of the preview stopping. */
+        private const val HANDOFF_MS = 10_000L
         private const val RETRY_MS = 1_500L
 
         /**

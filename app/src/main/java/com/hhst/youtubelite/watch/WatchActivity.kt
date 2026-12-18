@@ -326,8 +326,9 @@ class WatchActivity : com.hhst.youtubelite.player.PlaybackActivity(), com.hhst.y
         }
         if (!fixtures) {
             (application as com.hhst.youtubelite.App).startMediaRuntime()
-            playerViewModel.openVideo(watchViewModel.uiState.value.videoId,
-                if (savedInstanceState == null) intent.startSecondsExtra() else null)
+            val openId = watchViewModel.uiState.value.videoId
+            playerViewModel.openVideo(openId,
+                if (savedInstanceState == null) intent.startSecondsExtra() ?: previewStartSeconds(openId) else null)
             lifecycleScope.launch {
                 repeatOnLifecycle(Lifecycle.State.STARTED) {
                     // Let initial media IO settle before optional page/comments/vote reads.
@@ -680,8 +681,12 @@ class WatchActivity : com.hhst.youtubelite.player.PlaybackActivity(), com.hhst.y
         val provisional = com.hhst.youtubelite.watch.domain.WatchProvisionalStore.consume(id)
         watchViewModel.selectVideo(id, provisional)
         commentsViewModel.selectVideo(id)
-        if (!fixtures) playerViewModel.openVideo(id, intent.startSecondsExtra())
+        if (!fixtures) playerViewModel.openVideo(id, intent.startSecondsExtra() ?: previewStartSeconds(id))
     }
+
+    /** Opened by tapping a card whose preview was playing: carry on from the preview's spot. */
+    private fun previewStartSeconds(videoId: String?): Long? =
+        videoId?.let { com.hhst.youtubelite.preview.FeedPreview.startFor(it) }?.let { it / 1000 }
 
     override fun onResume() {
         super.onResume()
