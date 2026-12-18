@@ -6,3 +6,4 @@
 -keep class com.hhst.youtubelite.extension.SettingsBackup { public *; }
 -keepclassmembers class com.hhst.youtubelite.extension.SettingsBackupData { public <methods>; }
 -keepclassmembers class com.hhst.youtubelite.extension.DownloadBackupData { public <methods>; }
+-keep class com.hhst.youtubelite.cast.LocalStreamProxy$Companion { *** asHeadResponse(...); *** nanoContentLength(...); }

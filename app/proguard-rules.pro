@@ -5,12 +5,14 @@
     @android.webkit.JavascriptInterface <methods>;
 }
 
-# Gson reflection requires model classes, fields, and generic signatures.
+# Reflection-based readers (settings backup, JavascriptInterface) need these attributes.
 -keepattributes Signature
 -keepattributes InnerClasses,EnclosingMethod
 -keepattributes *Annotation*
--keep class com.google.gson.reflect.TypeToken { *; }
--keep class * extends com.google.gson.reflect.TypeToken
+
+# The cast proxy's HEAD reply reads NanoHTTPD's private Response.header and .contentLength by
+# name (LocalStreamProxy.nanoField). Without this, R8 renames them and every HEAD answers 500.
+-keepclassmembers class fi.iki.elonen.NanoHTTPD$Response { <fields>; }
 
 -keep class com.hhst.youtubelite.player.QueueItem { <init>(...); <fields>; }
 -keep class com.hhst.youtubelite.player.QueueState { <init>(...); <fields>; }

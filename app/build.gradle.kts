@@ -103,7 +103,9 @@ android {
     if (testBuildType == "minifiedDebug") {
         defaultConfig.testInstrumentationRunner = "com.hhst.youtubelite.player.sponsor.R8VerificationRunner"
         // Release-like verification must not depend on debug-only test activities.
+        // With AGP 9's built-in Kotlin, .kt files are read from the kotlin dirs, so both must change.
         sourceSets.getByName("androidTest").java.setSrcDirs(listOf("src/r8AndroidTest/java"))
+        sourceSets.getByName("androidTest").kotlin.setSrcDirs(listOf("src/r8AndroidTest/java"))
     }
 
     compileOptions {
