@@ -101,7 +101,18 @@ object HeaderGlass {
 fun Modifier.headerGlass(backdrop: LayerBackdrop): Modifier =
     clearGlass(backdrop, HeaderGlass.Shape, rim = GlassRim.Bottom)
 
-enum class GlassRim { Top, Bottom }
+/**
+ * The rail's glass, the side-on twin of [navigationGlass]: the same tint and blur, running the
+ * full height of the window, with its lit rim along the end edge that faces the page.
+ */
+@Composable
+fun Modifier.railGlass(backdrop: LayerBackdrop): Modifier =
+    // Square corners, but a corner-based shape: Kyant's lens throws on RectangleShape.
+    clearGlass(backdrop, RailShape, rim = GlassRim.End)
+
+private val RailShape = androidx.compose.foundation.shape.RoundedCornerShape(0.dp)
+
+enum class GlassRim { Top, Bottom, End }
 
 @Composable
 private fun Modifier.clearGlass(backdrop: LayerBackdrop, shape: androidx.compose.ui.graphics.Shape, rim: GlassRim): Modifier {
@@ -130,8 +141,19 @@ private fun Modifier.clearGlass(backdrop: LayerBackdrop, shape: androidx.compose
                 GlassRim.Bottom -> drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(
                     0f to Color.Transparent, 1f to light.copy(alpha = light.alpha * 0.5f),
                     startY = size.height - band, endY = size.height))
+                GlassRim.End -> {
+                    val rtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
+                    val rimX = if (rtl) 0f else size.width
+                    drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(
+                        0f to light.copy(alpha = light.alpha * 0.5f), 1f to Color.Transparent,
+                        startX = rimX, endX = if (rtl) band else size.width - band))
+                }
             }
-            drawOutline(shape.createOutline(size, layoutDirection, this), edge,
+            // The rail's other edges are the window's own, so only its end edge gets a line.
+            if (rim == GlassRim.End) {
+                val x = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) 0.5.dp.toPx() else size.width - 0.5.dp.toPx()
+                drawLine(edge, androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height), 1.dp.toPx())
+            } else drawOutline(shape.createOutline(size, layoutDirection, this), edge,
                 style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
         },
     )

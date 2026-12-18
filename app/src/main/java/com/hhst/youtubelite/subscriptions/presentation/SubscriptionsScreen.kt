@@ -6,6 +6,7 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.hhst.youtubelite.ui.design.rememberGlassBackdrop
 import com.hhst.youtubelite.ui.design.extendBelow
 import com.hhst.youtubelite.ui.design.navigationGlass
+import com.hhst.youtubelite.ui.design.railGlass
 import com.hhst.youtubelite.ui.design.labelResource
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -85,7 +86,9 @@ import kotlin.math.roundToInt
 @Composable
 fun SubscriptionsScreen(state: SubscriptionsUiState, onAction: (SubscriptionsAction) -> Unit, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier.fillMaxSize().background(DesignTokens.Background).testTag("subscriptions-screen")) {
-        val width = maxWidth.value
+        // Wide windows move the tabs into a rail at the start edge; the page lays out in what is left.
+        val rail = com.hhst.youtubelite.ui.design.navigationRailShown()
+        val width = maxWidth.value - com.hhst.youtubelite.ui.design.NavigationRail.startSpace(rail).value
         val gridState = rememberLazyGridState()
         val channelListState = rememberLazyListState()
         val channelStripState = rememberLazyListState()
@@ -140,7 +143,7 @@ fun SubscriptionsScreen(state: SubscriptionsUiState, onAction: (SubscriptionsAct
         val glass = rememberGlassBackdrop()
         // The page and tab bar reach down behind the system navigation bar, so the glass meets the screen edge.
         val navExtra = com.hhst.youtubelite.ui.design.navigationBarExtra()
-        Box(Modifier.fillMaxSize().extendBelow(navExtra).then(if (state.overlay != SubscriptionsOverlay.None && !showingChannels) Modifier.clearAndSetSemantics {} else Modifier)) {
+        Box(Modifier.fillMaxSize().padding(start = com.hhst.youtubelite.ui.design.NavigationRail.startSpace(rail)).extendBelow(navExtra).then(if (state.overlay != SubscriptionsOverlay.None && !showingChannels) Modifier.clearAndSetSemantics {} else Modifier)) {
         Column(Modifier.fillMaxSize().layerBackdrop(glass)) {
             if (showingChannels) {
                 ChannelsOverlay(state.channels, channelListState, onAction, Modifier.weight(1f))
@@ -190,9 +193,12 @@ fun SubscriptionsScreen(state: SubscriptionsUiState, onAction: (SubscriptionsAct
                 }
             }
         }
-        MainNavigationBar("main", state.signedIn, null, selected = MainTab.Subscriptions,
+        if (!rail) MainNavigationBar("main", state.signedIn, null, selected = MainTab.Subscriptions,
             modifier = Modifier.align(Alignment.BottomCenter).navigationGlass(glass).padding(bottom = navExtra)) { tab -> onAction(SubscriptionsAction.Destination(tab)) }
         }
+        // The rail runs the window's full height and down behind the system navigation bar.
+        if (rail) MainNavigationBar("main", state.signedIn, null, selected = MainTab.Subscriptions,
+            modifier = Modifier.align(Alignment.TopStart).extendBelow(navExtra).railGlass(glass).padding(bottom = navExtra), rail = true) { tab -> onAction(SubscriptionsAction.Destination(tab)) }
     }
 }
 
@@ -321,7 +327,7 @@ private fun SubscriptionsFeed(content: SubscriptionsContent.Feed, width: Float, 
             modifier = Modifier.fillMaxSize().testTag("subscriptions-feed"),
             contentPadding = PaddingValues(start = sidePadding, end = sidePadding,
                 // The tab bar floats over the feed, so the last row can scroll clear of it.
-                bottom = 24.dp + DesignTokens.BottomBarHeight + 1.dp + com.hhst.youtubelite.ui.design.navigationBarExtra()),
+                bottom = 24.dp + com.hhst.youtubelite.ui.design.tabBarBottomSpace() + com.hhst.youtubelite.ui.design.navigationBarExtra()),
             horizontalArrangement = Arrangement.spacedBy(layout.columnGap(DesignTokens.GridGap.value).dp),
         ) {
             items(visibleItems, key = { it.id }, contentType = { "video" }) { item ->
@@ -511,7 +517,7 @@ private fun ChannelsOverlay(channels: SubscriptionsChannels, listState: LazyList
                             onAction(SubscriptionsAction.LoadMoreChannels)
                     }
                     LazyColumn(Modifier.fillMaxSize().testTag("channels-list"), state = listState,
-                    contentPadding = PaddingValues(top = 13.dp, bottom = 24.dp + DesignTokens.BottomBarHeight + 1.dp + com.hhst.youtubelite.ui.design.navigationBarExtra())) {
+                    contentPadding = PaddingValues(top = 13.dp, bottom = 24.dp + com.hhst.youtubelite.ui.design.tabBarBottomSpace() + com.hhst.youtubelite.ui.design.navigationBarExtra())) {
                     if (channels.channels.isEmpty()) {
                         item {
                             Box(Modifier.fillMaxWidth().padding(top = 96.dp), contentAlignment = Alignment.Center) {

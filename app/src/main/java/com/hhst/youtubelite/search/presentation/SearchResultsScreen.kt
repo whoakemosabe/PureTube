@@ -77,7 +77,9 @@ fun SearchResultsScreen(
             if (hideShorts && state.filters.type == SearchResultType.Shorts) onAction(SearchAction.SelectResultType(SearchResultType.All))
         }
         BoxWithConstraints(modifier.fillMaxSize().nestedScroll(appBar.connection).background(DesignTokens.Background).testTag("search-results")) {
-            val width = maxWidth.value
+            // Wide windows move the tabs into a rail at the start edge; the results lay out in what is left.
+            val rail = com.hhst.youtubelite.ui.design.navigationRailShown()
+            val width = maxWidth.value - com.hhst.youtubelite.ui.design.NavigationRail.startSpace(rail).value
             val height = maxHeight.value
             val listState = rememberLazyListState()
             val shortsState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
@@ -128,7 +130,9 @@ fun SearchResultsScreen(
                 }
             } else null
             val backgroundHidden = state.searchOpen || state.overlay is SearchOverlay.ItemMenu || state.overlay is SearchOverlay.PlaylistMenu
-            Column(Modifier.fillMaxSize().then(if (backgroundHidden) Modifier.clearAndSetSemantics {} else Modifier)) {
+            Row(Modifier.fillMaxSize().then(if (backgroundHidden) Modifier.clearAndSetSemantics {} else Modifier)) {
+            if (rail) SearchNavigationBar(state.signedInPreview, onAction, rail = true)
+            Column(Modifier.weight(1f).fillMaxHeight()) {
                 CollapsingAppBar(appBar) {
                     SearchTopBar(state.query, onAction, onBack)
                 }
@@ -170,7 +174,8 @@ fun SearchResultsScreen(
                                 .testTag("search-verification-banner"))
                     }
                 }
-                SearchNavigationBar(state.signedInPreview, onAction)
+                if (!rail) SearchNavigationBar(state.signedInPreview, onAction)
+            }
             }
             if (state.searchOpen) SearchPanel(
                 query = state.draftQuery,
@@ -343,15 +348,16 @@ private fun SearchTopBar(query: String, onAction: (SearchAction) -> Unit, onBack
 }
 
 @Composable
-private fun SearchNavigationBar(signedIn: Boolean, onAction: (SearchAction) -> Unit) {
+private fun SearchNavigationBar(signedIn: Boolean, onAction: (SearchAction) -> Unit, rail: Boolean = false) {
     val destinations = if (signedIn) SearchDestination.entries else listOf(
         SearchDestination.Home, SearchDestination.Shorts, SearchDestination.You,
     )
-    Column(Modifier.fillMaxWidth().testTag("search-navigation")) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(DesignTokens.NavigationDivider))
-        Row(Modifier.fillMaxWidth().height(SearchResultsLayout.NavigationHeight.dp)) {
+    // Search has no glass: a divider parts the tabs from the results, along the top or down the end edge.
+    Row(Modifier.testTag("search-navigation")) {
+        com.hhst.youtubelite.ui.design.NavigationTabStrip(rail,
+            divider = { Box(Modifier.fillMaxWidth().height(1.dp).background(DesignTokens.NavigationDivider)) }) { item ->
             destinations.filterNot { LocalHideShorts.current && it == SearchDestination.Shorts }.forEach { destination ->
-                Column(Modifier.weight(1f).fillMaxHeight()
+                Column(item
                     .clickable(role = Role.Tab) { onAction(SearchAction.SelectDestination(destination)) }
                     .testTag("search-nav-${destination.name}"),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -365,6 +371,7 @@ private fun SearchNavigationBar(signedIn: Boolean, onAction: (SearchAction) -> U
                 }
             }
         }
+        if (rail) Box(Modifier.fillMaxHeight().width(1.dp).background(DesignTokens.NavigationDivider))
     }
 }
 

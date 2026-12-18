@@ -66,14 +66,13 @@ object MainTabs {
 }
 
 @Composable
-fun MainNavigationBar(tag: String, signedIn: Boolean, avatarAsset: String?, selected: MainTab = MainTab.You, modifier: Modifier = Modifier, onSelect: (MainTab) -> Unit) {
+fun MainNavigationBar(tag: String, signedIn: Boolean, avatarAsset: String?, selected: MainTab = MainTab.You, modifier: Modifier = Modifier,
+    rail: Boolean = false, onSelect: (MainTab) -> Unit) {
     val haptic = com.hhst.youtubelite.ui.design.rememberHapticAction(com.hhst.youtubelite.core.HapticsController.Event.TAB)
-    // No divider: the glass draws its own lit rim (see navigationGlass).
-    Column(modifier.fillMaxWidth().testTag("$tag-navigation")) {
-        Spacer(Modifier.height(1.dp))
-        Row(Modifier.fillMaxWidth().height(DesignTokens.BottomBarHeight)) {
+    // No divider: the glass draws its own lit rim (see navigationGlass and railGlass).
+    com.hhst.youtubelite.ui.design.NavigationTabStrip(rail, modifier.testTag("$tag-navigation")) { item ->
             MainTabs.tabs(signedIn, com.hhst.youtubelite.ui.design.LocalHideShorts.current).forEach { tab ->
-                Column(Modifier.weight(1f).fillMaxHeight()
+                Column(item
                     .clickable(role = Role.Tab) { haptic(); onSelect(tab) }
                     .testTag("$tag-nav-${tab.name}").semantics { this.selected = tab == selected },
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -86,7 +85,6 @@ fun MainNavigationBar(tag: String, signedIn: Boolean, avatarAsset: String?, sele
                     }, current = tab == selected, avatar = avatarAsset.takeIf { signedIn && tab == MainTab.You })
                 }
             }
-        }
     }
 }
 

@@ -4,6 +4,7 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.hhst.youtubelite.ui.design.rememberGlassBackdrop
 import com.hhst.youtubelite.ui.design.extendBelow
 import com.hhst.youtubelite.ui.design.navigationGlass
+import com.hhst.youtubelite.ui.design.railGlass
 import com.hhst.youtubelite.ui.design.CollapsingAppBar
 import com.hhst.youtubelite.ui.design.rememberAppBarCollapseState
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -44,13 +45,15 @@ import com.hhst.youtubelite.R
 fun YouScreen(state: LibraryUiState, onAction: (LibraryAction) -> Unit, modifier: Modifier = Modifier) {
     val appBar = rememberAppBarCollapseState(enabled = state.overlay == LibraryOverlay.None && state.content is LibraryContent.Ready)
     BoxWithConstraints(modifier.fillMaxSize().background(DesignTokens.Background).testTag("you-screen").nestedScroll(appBar.connection)) {
-        val width = maxWidth.value
+        // Wide windows move the tabs into a rail at the start edge; the page lays out in what is left.
+        val rail = com.hhst.youtubelite.ui.design.navigationRailShown()
+        val width = maxWidth.value - com.hhst.youtubelite.ui.design.NavigationRail.startSpace(rail).value
         val listState = rememberLibraryListState()
         // The page is recorded here and shown frosted behind the tab bar, as on Home.
         val glass = rememberGlassBackdrop()
         // The page and tab bar reach down behind the system navigation bar, so the glass meets the screen edge.
         val navExtra = com.hhst.youtubelite.ui.design.navigationBarExtra()
-        Box(Modifier.fillMaxSize().extendBelow(navExtra).then(if (state.overlay != LibraryOverlay.None) Modifier.clearAndSetSemantics {} else Modifier)) {
+        Box(Modifier.fillMaxSize().padding(start = com.hhst.youtubelite.ui.design.NavigationRail.startSpace(rail)).extendBelow(navExtra).then(if (state.overlay != LibraryOverlay.None) Modifier.clearAndSetSemantics {} else Modifier)) {
         Column(Modifier.fillMaxSize().layerBackdrop(glass)) {
             CollapsingAppBar(appBar) {
                 YouTopBar(state.signedIn, onAction)
@@ -76,14 +79,20 @@ fun YouScreen(state: LibraryUiState, onAction: (LibraryAction) -> Unit, modifier
                 }
             }
         }
-        MainNavigationBar("main", state.signedIn, accountAvatar(state),
+        if (!rail) MainNavigationBar("main", state.signedIn, accountAvatar(state),
             modifier = Modifier.align(Alignment.BottomCenter).navigationGlass(glass).padding(bottom = navExtra)) { tab ->
             onAction(LibraryAction.Destination(tab))
         }
         }
+        // The rail runs the window's full height and down behind the system navigation bar.
+        if (rail) MainNavigationBar("main", state.signedIn, accountAvatar(state),
+            modifier = Modifier.align(Alignment.TopStart).extendBelow(navExtra).railGlass(glass).padding(bottom = navExtra), rail = true) { tab ->
+            onAction(LibraryAction.Destination(tab))
+        }
         state.undo?.let { removed ->
             HistoryUndoBanner(removed,
-                Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 12.dp),
+                Modifier.align(Alignment.BottomCenter).padding(start = com.hhst.youtubelite.ui.design.NavigationRail.startSpace(rail))
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 onUndo = { onAction(LibraryAction.UndoHistoryRemove) },
                 onDismiss = { onAction(LibraryAction.DismissUndo) })
         }
@@ -121,7 +130,7 @@ private fun LibraryList(listState: LazyListState, content: LibraryContent.Ready,
     val page = content.page
     LazyColumn(Modifier.fillMaxSize().testTag("you-library"), state = listState,
         // The tab bar floats over the list, so the last row can scroll clear of it.
-        contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp + DesignTokens.BottomBarHeight + 1.dp + com.hhst.youtubelite.ui.design.navigationBarExtra())) {
+        contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp + com.hhst.youtubelite.ui.design.tabBarBottomSpace() + com.hhst.youtubelite.ui.design.navigationBarExtra())) {
         item(key = "account") {
             Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { onAction(LibraryAction.OpenAccountMenu) }
                 .testTag("you-account").padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {

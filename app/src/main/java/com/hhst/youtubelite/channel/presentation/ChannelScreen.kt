@@ -1,4 +1,5 @@
 package com.hhst.youtubelite.channel.presentation
+import com.hhst.youtubelite.ui.design.railGlass
 import com.hhst.youtubelite.ui.design.extendBelow
 import com.hhst.youtubelite.ui.design.navigationGlass
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -114,7 +115,9 @@ fun ChannelScreen(
             if (hideShorts && state.selectedTab == ChannelTab.Shorts) onAction(ChannelAction.SelectTab(ChannelTab.Home))
         }
         BoxWithConstraints(modifier.fillMaxSize().nestedScroll(appBar.connection).background(DesignTokens.Background).testTag("channel-page")) {
-            val width = maxWidth.value
+            // Wide windows move the tabs into a rail at the start edge; the page lays out in what is left.
+            val rail = com.hhst.youtubelite.ui.design.navigationRailShown()
+            val width = maxWidth.value - com.hhst.youtubelite.ui.design.NavigationRail.startSpace(rail).value
             val height = maxHeight.value
             val homeState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
             val videosState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
@@ -166,7 +169,7 @@ fun ChannelScreen(
             // the bar reach down behind the system navigation bar, so the glass meets the screen edge.
             val glass = com.hhst.youtubelite.ui.design.rememberGlassBackdrop()
             val navExtra = com.hhst.youtubelite.ui.design.navigationBarExtra()
-            Box(Modifier.fillMaxSize().extendBelow(navExtra).then(if (state.overlay != ChannelOverlay.None) Modifier.clearAndSetSemantics {} else Modifier)) {
+            Box(Modifier.fillMaxSize().padding(start = com.hhst.youtubelite.ui.design.NavigationRail.startSpace(rail)).extendBelow(navExtra).then(if (state.overlay != ChannelOverlay.None) Modifier.clearAndSetSemantics {} else Modifier)) {
             Column(Modifier.fillMaxSize().layerBackdrop(glass)) {
                 CollapsingAppBar(appBar) {
                     ChannelTopBar(state, onBack, onAction)
@@ -183,7 +186,7 @@ fun ChannelScreen(
                     else -> false
                 }
                 CompositionLocalProvider(LocalChannelTabBarState provides tabBarState,
-                    LocalChannelBottomInset provides 24.dp + DesignTokens.BottomBarHeight + 1.dp + navExtra,
+                    LocalChannelBottomInset provides 24.dp + com.hhst.youtubelite.ui.design.NavigationRail.bottomSpace(rail) + navExtra,
                     LocalChannelExtras provides ChannelExtras(state.members is ChannelSection.Ready, state.joinable, state.member) { askJoin = true }) {
                     RefreshableContent(value = state,
                         refreshing = state.content == ChannelContent.Loading || state.content is ChannelContent.Ready && sectionLoading,
@@ -239,9 +242,12 @@ fun ChannelScreen(
                     }
                 }
             }
-                ChannelNavigationBar(state.signedIn, onAction, Modifier.align(Alignment.BottomCenter)
+                if (!rail) ChannelNavigationBar(state.signedIn, onAction, Modifier.align(Alignment.BottomCenter)
                     .navigationGlass(glass).padding(bottom = navExtra))
             }
+            // The rail runs the window's full height and down behind the system navigation bar.
+            if (rail) ChannelNavigationBar(state.signedIn, onAction, Modifier.align(Alignment.TopStart)
+                .extendBelow(navExtra).railGlass(glass).padding(bottom = navExtra), rail = true)
             if (state.overlay == ChannelOverlay.About && state.content is ChannelContent.Ready)
                 ChannelAboutPanel(state.content.page.profile, width, height, onAction, aboutScroll)
             if (state.overlay is ChannelOverlay.PlaylistMenu) com.hhst.youtubelite.playlist.presentation.PlaylistShareSheet(
@@ -341,8 +347,8 @@ private fun ChannelTabStatus(tab: ChannelTab, section: ChannelSection<*>, onActi
 }
 
 @Composable
-private fun ChannelNavigationBar(signedIn: Boolean, onAction: (ChannelAction) -> Unit, modifier: Modifier = Modifier) {
-    BrowseNavigationBar("channel", signedIn, modifier, glass = true) { destination ->
+private fun ChannelNavigationBar(signedIn: Boolean, onAction: (ChannelAction) -> Unit, modifier: Modifier = Modifier, rail: Boolean = false) {
+    BrowseNavigationBar("channel", signedIn, modifier, glass = true, rail = rail) { destination ->
         onAction(ChannelAction.SelectDestination(ChannelDestination.valueOf(destination.name)))
     }
 }

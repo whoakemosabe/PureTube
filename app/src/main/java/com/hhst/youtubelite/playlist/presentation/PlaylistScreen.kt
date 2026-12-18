@@ -53,7 +53,9 @@ fun PlaylistScreen(state: PlaylistUiState, onAction: (PlaylistAction) -> Unit, o
     val appBar = rememberAppBarCollapseState(state.playlistId, enabled = state.overlay == PlaylistOverlay.None && state.content is PlaylistContent.Ready)
     AppTheme {
         BoxWithConstraints(modifier.fillMaxSize().nestedScroll(appBar.connection).background(DesignTokens.Background).testTag("playlist-page")) {
-            val width = maxWidth.value
+            // Wide windows move the tabs into a rail at the start edge; the page lays out in what is left.
+            val rail = com.hhst.youtubelite.ui.design.navigationRailShown()
+            val width = maxWidth.value - com.hhst.youtubelite.ui.design.NavigationRail.startSpace(rail).value
             val viewport = rememberUpdatedState(width)
             val listState = rememberLazyListState()
             val headerScrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
@@ -66,7 +68,9 @@ fun PlaylistScreen(state: PlaylistUiState, onAction: (PlaylistAction) -> Unit, o
             // Device-stored lists have no server artwork for the toolbar; an empty one
             // shows the neutral compact header instead of the accent hero.
             val neutralToolbar = page == null || (local && emptyList)
-            Column(Modifier.fillMaxSize().then(if (state.overlay != PlaylistOverlay.None) Modifier.clearAndSetSemantics {} else Modifier)) {
+            Row(Modifier.fillMaxSize().then(if (state.overlay != PlaylistOverlay.None) Modifier.clearAndSetSemantics {} else Modifier)) {
+            if (rail) PlaylistNavigation(state.signedIn, onAction, rail = true)
+            Column(Modifier.weight(1f).fillMaxHeight()) {
                 CollapsingAppBar(appBar) {
 Row(Modifier.fillMaxWidth().height(48.dp).background(if (neutralToolbar) DesignTokens.Background else page?.summary?.accent?.let(::Color) ?: DesignTokens.Background)
                     .testTag("playlist-toolbar"), verticalAlignment = Alignment.CenterVertically) {
@@ -138,7 +142,8 @@ Row(Modifier.fillMaxWidth().height(48.dp).background(if (neutralToolbar) DesignT
                         }
                     }
                 }
-                PlaylistNavigation(state.signedIn, onAction)
+                if (!rail) PlaylistNavigation(state.signedIn, onAction)
+            }
             }
             when (state.overlay) {
                 PlaylistOverlay.None -> Unit
@@ -360,8 +365,8 @@ private fun PlaylistAppendRow(state: PlaylistUiState, onAction: (PlaylistAction)
 }
 
 @Composable
-private fun PlaylistNavigation(signedIn: Boolean, onAction: (PlaylistAction) -> Unit) {
-    BrowseNavigationBar("playlist", signedIn) { destination ->
+private fun PlaylistNavigation(signedIn: Boolean, onAction: (PlaylistAction) -> Unit, rail: Boolean = false) {
+    BrowseNavigationBar("playlist", signedIn, rail = rail) { destination ->
         onAction(PlaylistAction.Destination(PlaylistDestination.valueOf(destination.name)))
     }
 }

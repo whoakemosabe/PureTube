@@ -57,9 +57,13 @@ fun PostDetailScreen(
     val commentsListState = rememberLazyListState()
     AppTheme {
         Box(modifier.fillMaxSize().background(DesignTokens.Background).testTag("post-detail-page")) {
-            Column(Modifier.fillMaxSize().then(
+            // Wide windows move the tabs into a rail at the start edge.
+            val rail = com.hhst.youtubelite.ui.design.navigationRailShown()
+            Row(Modifier.fillMaxSize().then(
                 if (state.overlay != PostDetailOverlay.None || state.commentsOpen) Modifier.clearAndSetSemantics {} else Modifier,
             )) {
+            if (rail) BrowseNavigationBar("post-detail", state.signedIn, rail = true) { onAction(PostDetailAction.SelectDestination(PostDestination.valueOf(it.name))) }
+            Column(Modifier.weight(1f).fillMaxHeight()) {
                 PostDetailTopBar(state, onAction, onBack)
                 when (val content = state.content) {
                     PostDetailContent.Loading -> Box(
@@ -73,7 +77,8 @@ fun PostDetailScreen(
                         PostDetailContentColumn(state, onAction)
                     }
                 }
-                BrowseNavigationBar("post-detail", state.signedIn) { onAction(PostDetailAction.SelectDestination(PostDestination.valueOf(it.name))) }
+                if (!rail) BrowseNavigationBar("post-detail", state.signedIn) { onAction(PostDetailAction.SelectDestination(PostDestination.valueOf(it.name))) }
+            }
             }
             when (val overlay = state.overlay) {
                 PostDetailOverlay.None -> Unit

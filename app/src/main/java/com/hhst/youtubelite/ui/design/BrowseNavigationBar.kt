@@ -18,15 +18,19 @@ enum class BrowseDestination(val label: String) { Home("Home"), Shorts("Shorts")
 @Composable
 fun BrowseNavigationBar(tag: String, signedIn: Boolean = false, modifier: Modifier = Modifier,
     /** On glass (see navigationGlass): the glass draws its own lit rim, so no divider. */
-    glass: Boolean = false, onSelect: (BrowseDestination) -> Unit) {
+    glass: Boolean = false,
+    /** Down the start edge instead of along the bottom (see [NavigationRail]). */
+    rail: Boolean = false, onSelect: (BrowseDestination) -> Unit) {
     val haptic = com.hhst.youtubelite.ui.design.rememberHapticAction(com.hhst.youtubelite.core.HapticsController.Event.TAB)
-    Column(modifier.fillMaxWidth().testTag("$tag-navigation")) {
-        if (glass) Spacer(Modifier.height(1.dp))
-        else Box(Modifier.fillMaxWidth().height(1.dp).background(DesignTokens.NavigationDivider))
-        Row(Modifier.fillMaxWidth().height(56.dp)) {
+    // Off glass, a divider parts the tabs from the page: along the top, or down the rail's end edge.
+    Row(modifier.testTag("$tag-navigation")) {
+        NavigationTabStrip(rail, divider = {
+            if (glass) Spacer(Modifier.height(1.dp))
+            else Box(Modifier.fillMaxWidth().height(1.dp).background(DesignTokens.NavigationDivider))
+        }) { item ->
             com.hhst.youtubelite.ui.components.MainTabs.tabs(signedIn, LocalHideShorts.current).forEach { tab ->
                 val destination = BrowseDestination.valueOf(tab.name)
-                Column(Modifier.weight(1f).fillMaxHeight()
+                Column(item
                     .clickable(role = Role.Tab) { haptic(); onSelect(destination) }
                     .testTag("$tag-nav-${destination.name}"),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -41,5 +45,6 @@ fun BrowseNavigationBar(tag: String, signedIn: Boolean = false, modifier: Modifi
                 }
             }
         }
+        if (rail && !glass) Box(Modifier.fillMaxHeight().width(1.dp).background(DesignTokens.NavigationDivider))
     }
 }

@@ -5,6 +5,9 @@ import com.hhst.youtubelite.ui.design.labelResource
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import com.hhst.youtubelite.ui.design.headerGlass
+import com.hhst.youtubelite.ui.design.NavigationRail
+import com.hhst.youtubelite.ui.design.NavigationTabStrip
+import com.hhst.youtubelite.ui.design.railGlass
 import com.hhst.youtubelite.ui.design.HeaderGlass
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -76,7 +79,10 @@ fun HomeScreen(state: HomeUiState, onAction: (HomeAction) -> Unit, modifier: Mod
     AppTheme {
         val hideShorts = state.hideShorts || LocalHideShorts.current
         BoxWithConstraints(modifier.fillMaxSize().background(DesignTokens.Background).testTag("home-screen")) {
-            val width = maxWidth.value
+            // Wide windows move the tabs into a rail at the start edge; the feed lays out in what is left.
+            val rail = com.hhst.youtubelite.ui.design.navigationRailShown()
+            val width = maxWidth.value - NavigationRail.startSpace(rail).value
+            val bottomBarSpace = NavigationRail.bottomSpace(rail)
             val currentWidth by rememberUpdatedState(width)
             val chipExtraHeight = with(LocalDensity.current) { (20.sp.toDp() - 20.dp).coerceAtLeast(0.dp) }
             val feedTopInset = (if (width < 528f) 98.dp else 110.dp) + chipExtraHeight
@@ -167,7 +173,7 @@ fun HomeScreen(state: HomeUiState, onAction: (HomeAction) -> Unit, modifier: Mod
             val glass = rememberGlassBackdrop()
             // The feed and tab bar reach down behind the system navigation bar, so the glass meets the screen edge.
             val navExtra = com.hhst.youtubelite.ui.design.navigationBarExtra()
-            Box(Modifier.fillMaxSize().extendBelow(navExtra).then(if (state.overlay != HomeOverlay.None) Modifier.clearAndSetSemantics {} else Modifier)) {
+            Box(Modifier.fillMaxSize().padding(start = NavigationRail.startSpace(rail)).extendBelow(navExtra).then(if (state.overlay != HomeOverlay.None) Modifier.clearAndSetSemantics {} else Modifier)) {
             Column(Modifier.fillMaxSize()) {
                 if (feed == null && state.content != HomeContent.Loading) {
                     HomeTopBar(onAction)
@@ -209,7 +215,7 @@ fun HomeScreen(state: HomeUiState, onAction: (HomeAction) -> Unit, modifier: Mod
                                 modifier = Modifier.fillMaxSize().testTag("home-feed"),
                                 contentPadding = PaddingValues(start = sidePadding, end = sidePadding, top = feedTopInset,
                                     // The tab bar floats over the feed, so the last row can scroll clear of it.
-                                    bottom = 24.dp + DesignTokens.BottomBarHeight + 1.dp + navExtra),
+                                    bottom = 24.dp + bottomBarSpace + navExtra),
                                 horizontalArrangement = Arrangement.spacedBy(layout.columnGap(DesignTokens.GridGap.value).dp),
                             ) {
                                 // A newer PureTube shows at the top of the feed until it's installed or hidden.
@@ -253,11 +259,14 @@ fun HomeScreen(state: HomeUiState, onAction: (HomeAction) -> Unit, modifier: Mod
                     PullRefreshIndicator(pullMotion, "home-refresh-indicator", refreshAnchor)
                 }
                 // Without a feed there is nothing to scroll under the tab bar: keep its space.
-                if (feed == null) Spacer(Modifier.height(DesignTokens.BottomBarHeight + 1.dp + navExtra))
+                if (feed == null) Spacer(Modifier.height(bottomBarSpace + navExtra))
             }
-            HomeBottomBar(state.signedInPreview, onAction, state.avatar,
+            if (!rail) HomeBottomBar(state.signedInPreview, onAction, state.avatar, rail = false,
                 Modifier.align(Alignment.BottomCenter).navigationGlass(glass).padding(bottom = navExtra))
             }
+            // The rail runs the window's full height and down behind the system navigation bar.
+            if (rail) HomeBottomBar(state.signedInPreview, onAction, state.avatar, rail = true,
+                Modifier.align(Alignment.TopStart).extendBelow(navExtra).railGlass(glass).padding(bottom = navExtra))
             when (val overlay = state.overlay) {
                 HomeOverlay.None -> Unit
                 HomeOverlay.Search -> SearchOverlay(state, onAction, searchRows)
@@ -308,7 +317,7 @@ fun HomeScreen(state: HomeUiState, onAction: (HomeAction) -> Unit, modifier: Mod
                     onVerify = { onAction(HomeAction.Navigate(HomeNavigationRequest.OpenVerification(verification.challengeUrl))) },
                     onDismiss = { onAction(HomeAction.DismissVerification) },
                     modifier = Modifier.align(Alignment.BottomCenter)
-                        .padding(start = 16.dp, end = 16.dp, bottom = DesignTokens.BottomBarHeight + 16.dp)
+                        .padding(start = 16.dp + NavigationRail.startSpace(rail), end = 16.dp, bottom = NavigationRail.bottomSpace(rail) + 15.dp)
                         .testTag("home-verification-banner"),
                 )
             }
@@ -351,25 +360,22 @@ private fun HomeTopBar(onAction: (HomeAction) -> Unit) {
 }
 
 @Composable
-private fun HomeBottomBar(signedIn: Boolean, onAction: (HomeAction) -> Unit, avatar: String? = null, modifier: Modifier = Modifier) {
+private fun HomeBottomBar(signedIn: Boolean, onAction: (HomeAction) -> Unit, avatar: String? = null, rail: Boolean = false, modifier: Modifier = Modifier) {
     val haptic = rememberHapticAction(com.hhst.youtubelite.core.HapticsController.Event.TAB)
-    // No divider: the glass draws its own lit rim (see navigationGlass).
-    Column(modifier.fillMaxWidth().testTag("home-navigation")) {
-        Spacer(Modifier.height(1.dp))
-        Row(Modifier.fillMaxWidth().height(DesignTokens.BottomBarHeight)) {
-            val destinations = if (signedIn) HomeDestination.entries else listOf(HomeDestination.Home, HomeDestination.Shorts, HomeDestination.You)
-            destinations.filterNot { LocalHideShorts.current && it == HomeDestination.Shorts }.forEach { destination ->
-                Column(Modifier.weight(1f).fillMaxHeight()
-                    .selectable(destination == HomeDestination.Home, role = Role.Tab) {
-                        haptic()
-                        onAction(HomeAction.Navigate(HomeNavigationRequest.Destination(destination)))
-                    }.testTag("nav-${destination.name}"),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    com.hhst.youtubelite.ui.design.NavigationTabContent(stringResource(destination.labelResource), when (destination) {
-                        HomeDestination.Home -> AppIcon.HomeOutline; HomeDestination.Shorts -> AppIcon.Shorts
-                        HomeDestination.Subscriptions -> AppIcon.Subscriptions; HomeDestination.You -> AppIcon.You
-                    }, current = destination == HomeDestination.Home, avatar = avatar.takeIf { signedIn && destination == HomeDestination.You })
-                }
+    // No divider: the glass draws its own lit rim (see navigationGlass and railGlass).
+    NavigationTabStrip(rail, modifier.testTag("home-navigation")) { item ->
+        val destinations = if (signedIn) HomeDestination.entries else listOf(HomeDestination.Home, HomeDestination.Shorts, HomeDestination.You)
+        destinations.filterNot { LocalHideShorts.current && it == HomeDestination.Shorts }.forEach { destination ->
+            Column(item
+                .selectable(destination == HomeDestination.Home, role = Role.Tab) {
+                    haptic()
+                    onAction(HomeAction.Navigate(HomeNavigationRequest.Destination(destination)))
+                }.testTag("nav-${destination.name}"),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                com.hhst.youtubelite.ui.design.NavigationTabContent(stringResource(destination.labelResource), when (destination) {
+                    HomeDestination.Home -> AppIcon.HomeOutline; HomeDestination.Shorts -> AppIcon.Shorts
+                    HomeDestination.Subscriptions -> AppIcon.Subscriptions; HomeDestination.You -> AppIcon.You
+                }, current = destination == HomeDestination.Home, avatar = avatar.takeIf { signedIn && destination == HomeDestination.You })
             }
         }
     }
