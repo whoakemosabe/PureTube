@@ -22,7 +22,11 @@ class ContentLinkActivity : Activity() {
                     .putExtra(HomeActivity.EXTRA_DEFER_HOME, true), destination))
             } else startActivity(destination)
         } else {
-            startActivity(Intent(intent).setClass(this, HomeActivity::class.java))
+            // Pass on only the link, never the other app's extras, flags or grants.
+            val forward = Intent(this, HomeActivity::class.java).setAction(intent.action)
+            intent.dataString?.let { forward.data = android.net.Uri.parse(it) }
+            intent.getStringExtra(Intent.EXTRA_TEXT)?.let { forward.putExtra(Intent.EXTRA_TEXT, it) }
+            startActivity(forward)
         }
         finish()
     }
