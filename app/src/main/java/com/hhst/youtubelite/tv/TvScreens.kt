@@ -993,8 +993,15 @@ private fun VideoInfo(
 ) {
     val page = video.video
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Medium,
-            color = TvColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // A members-only video gets YouTube's green star right before its title.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (page?.membersOnly == true) {
+                com.hhst.youtubelite.ui.design.MembersStar(size = 16)
+                Spacer(Modifier.width(10.dp))
+            }
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Medium,
+                color = TvColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
         Row(Modifier.fillMaxWidth().height(28.dp), verticalAlignment = Alignment.CenterVertically) {
             val soft = TvColors.Text.copy(alpha = 0.85f)
             val channel = page?.channel?.takeIf(String::isNotBlank) ?: author.orEmpty()
@@ -1014,8 +1021,13 @@ private fun VideoInfo(
             val meta = listOfNotNull(page?.views, page?.age).filter(String::isNotBlank).joinToString("  •  ")
             // The numbers take the rest of the row, so the stream badges sit at its right edge.
             Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                if (meta.isNotEmpty()) {
+                if (page?.membersOnly == true) {
                     Spacer(Modifier.width(14.dp))
+                    Text("Members only" + if (meta.isNotEmpty()) "  •" else "", style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium, color = com.hhst.youtubelite.ui.design.MembersGreen, maxLines = 1)
+                }
+                if (meta.isNotEmpty()) {
+                    Spacer(Modifier.width(if (page?.membersOnly == true) 8.dp else 14.dp))
                     Text(meta, style = MaterialTheme.typography.bodyMedium, color = soft, maxLines = 1,
                         overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 }

@@ -762,8 +762,11 @@ internal fun VideoTile(card: TvCard, onClick: () -> Unit, onFocused: () -> Unit 
                             .padding(horizontal = 5.dp, vertical = 1.dp),
                     )
                 }
-                com.hhst.youtubelite.player.sponsor.rememberSponsorLabel(card.videoId)?.let {
-                    com.hhst.youtubelite.player.sponsor.SponsorLabelBadge(it, Modifier.align(Alignment.TopStart), tv = true)
+                // YouTube's "Members only" first, then SponsorBlock's whole-video label under it.
+                val sponsor = com.hhst.youtubelite.player.sponsor.rememberSponsorLabel(card.videoId)
+                if (card.membersOnly || sponsor != null) Column(Modifier.align(Alignment.TopStart)) {
+                    if (card.membersOnly) com.hhst.youtubelite.ui.design.MembersBadge(tv = true)
+                    sponsor?.let { com.hhst.youtubelite.player.sponsor.SponsorLabelBadge(it, tv = true) }
                 }
                 // How far you got on this device wins: YouTube reports it for only some videos.
                 val local = com.hhst.youtubelite.ui.design.LocalWatchProgress.current

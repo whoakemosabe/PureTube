@@ -96,7 +96,7 @@ private fun VideoCard(item: FeedItem.Video, compact: Boolean, onAction: (HomeAct
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9).clip(RoundedCornerShape(if (compact) 0.dp else 12.dp))
             .tapOrHold(openWatch) { onAction(HomeAction.OpenMenu(item.id)) }
             .semanticsLabel("${item.title}, ${item.duration}")) {
-            VideoArtwork(item.id, item.artwork, Modifier.fillMaxSize())
+            VideoArtwork(item.id, item.artwork, Modifier.fillMaxSize(), item.membersOnly)
             FeedDurationBadge(item, Modifier.align(Alignment.BottomEnd).padding(if (small) 6.dp else 8.dp))
             FeedProgressBar(item.progress, Modifier.align(Alignment.BottomStart))
         }

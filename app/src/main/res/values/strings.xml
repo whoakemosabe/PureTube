@@ -546,7 +546,8 @@
     <string name="channel_join_later">Not now</string>
     <string name="channel_join_failed">Couldn\'t open the join page.</string>
     <string name="player_join_to_watch">Join to watch</string>
-    <string name="channel_members_badge">MEMBERS</string>
+    <string name="members_only_badge">★ Members</string>
+    <string name="members_only_meta">Members only</string>
     <string name="channel_featured">Featured</string>
     <string name="channel_see_all">See all</string>
     <string name="player_members_only">This video is for the channel\'s members only.</string>

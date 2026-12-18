@@ -50,7 +50,7 @@ internal fun FeedVideoRow(item: FeedItem.Video, testTag: String, onOpen: () -> U
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
         Box(Modifier.width(160.dp).aspectRatio(16f / 9).clip(RoundedCornerShape(8.dp))
             .semantics { contentDescription = "${item.title}, ${item.duration}" }) {
-            VideoArtwork(item.id, item.artwork, Modifier.fillMaxSize())
+            VideoArtwork(item.id, item.artwork, Modifier.fillMaxSize(), item.membersOnly)
             FeedDurationBadge(item, Modifier.align(Alignment.BottomEnd).padding(6.dp))
             FeedProgressBar(item.progress, Modifier.align(Alignment.BottomStart))
         }

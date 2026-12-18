@@ -45,6 +45,8 @@ data class TvCard(
     val ownerId: String? = null,
     /** The YouTube Home shelf this came in, so TV Home can show YouTube's shelves by name. */
     val group: String? = null,
+    /** YouTube badged it "Members only". */
+    val membersOnly: Boolean = false,
 )
 
 /** One page of tiles and the cursor for the next, if the list goes on. */
@@ -297,6 +299,7 @@ internal class RepositoryTvBrowseSource(
             private fun channelVideoCard(video: ChannelVideo) = TvCard(
                 "v-${video.id}", video.title, listOf(video.views, video.age).filter(String::isNotBlank).joinToString(" • "), video.artwork,
                 videoId = video.id, author = profile.name, duration = video.duration, live = video.live, progress = video.progress,
+                membersOnly = video.membersOnly,
             )
         }
     }
@@ -365,14 +368,14 @@ internal class RepositoryTvBrowseSource(
             subtitle = listOf(video.author, video.metadata).filter(String::isNotBlank).joinToString(" • "),
             artwork = video.artwork, videoId = video.id, author = video.author, duration = video.duration,
             progress = video.progress, live = video.live, ownerId = video.channelId.ifBlank { null },
-            group = video.group,
+            group = video.group, membersOnly = video.membersOnly,
         )
 
         internal fun searchCard(result: SearchResult) = TvCard(
             key = "v-${result.id}", title = result.title,
             subtitle = listOf(result.channel, result.views, result.age).filter(String::isNotBlank).joinToString(" • "),
             artwork = result.artwork, videoId = result.id, author = result.channel, duration = result.duration,
-            progress = result.progress, ownerId = result.channelId.ifBlank { null },
+            progress = result.progress, ownerId = result.channelId.ifBlank { null }, membersOnly = result.membersOnly,
         )
 
         internal fun historyCard(entry: HistoryEntry) = TvCard(
@@ -392,13 +395,14 @@ internal class RepositoryTvBrowseSource(
             key = "e-${entry.id}", title = entry.title,
             subtitle = listOf(entry.channel, entry.views).filter(String::isNotBlank).joinToString(" • "),
             artwork = entry.artwork, videoId = entry.videoId, author = entry.channel, duration = entry.duration,
+            membersOnly = entry.membersOnly,
         )
 
         internal fun relatedCard(related: WatchRelated) = TvCard(
             key = "r-${related.id}", title = related.title,
             subtitle = listOf(related.channel, related.views, related.age).filter(String::isNotBlank).joinToString(" • "),
             artwork = related.artwork, videoId = related.id, author = related.channel, duration = related.duration,
-            progress = related.progress, ownerId = related.channelId.ifBlank { null },
+            progress = related.progress, ownerId = related.channelId.ifBlank { null }, membersOnly = related.membersOnly,
         )
     }
 }

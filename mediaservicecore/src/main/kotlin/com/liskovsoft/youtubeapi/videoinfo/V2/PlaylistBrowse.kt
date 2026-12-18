@@ -18,6 +18,8 @@ data class PlaylistVideo(
     val published: String? = null,
     /** How far the signed-in account got, 0 to 100, when the list said. */
     val progressPercent: Int? = null,
+    /** YouTube badged it "Members only". */
+    val membersOnly: Boolean = false,
 )
 
 data class PlaylistPage(
@@ -90,7 +92,7 @@ private fun collectVideos(node: Json, videos: ArrayList<PlaylistVideo>) {
                 val item = contentItems(Json.Obj(mapOf("tileRenderer" to tile))).firstOrNull { it.kind == "video" }
                 if (id != null && item != null) videos.add(PlaylistVideo(id, item.title, item.author, item.duration,
                     watch?.int("index")?.plus(1)?.toString(), item.thumbnail,
-                    watch?.text("playlistSetVideoId") ?: tile.text("setVideoId"), item.viewCount, item.published, item.progressPercent))
+                    watch?.text("playlistSetVideoId") ?: tile.text("setVideoId"), item.viewCount, item.published, item.progressPercent, item.membersOnly))
                 return
             }
             node.obj("lockupViewModel")?.let { modern ->
@@ -101,7 +103,7 @@ private fun collectVideos(node: Json, videos: ArrayList<PlaylistVideo>) {
                     val item = contentItems(Json.Obj(mapOf("lockupViewModel" to modern))).firstOrNull()
                     if (item != null) videos.add(PlaylistVideo(id, item.title, item.author, item.duration,
                         watch?.int("index")?.plus(1)?.toString(), item.thumbnail,
-                        watch?.text("playlistSetVideoId") ?: modern.text("setVideoId"), item.viewCount, item.published, item.progressPercent))
+                        watch?.text("playlistSetVideoId") ?: modern.text("setVideoId"), item.viewCount, item.published, item.progressPercent, item.membersOnly))
                 }
                 return
             }
@@ -130,6 +132,7 @@ private fun playlistVideo(renderer: Json.Obj, videoId: String): PlaylistVideo {
         views,
         info.lastOrNull { it != views },
         renderer.objects("thumbnailOverlayResumePlaybackRenderer").firstOrNull()?.int("percentDurationWatched"),
+        renderer.membersOnlyBadge(),
     )
 }
 

@@ -23,6 +23,7 @@ data class WatchProvisional(
     val duration: String = "",
     val live: Boolean = false,
     val progress: Float? = null,
+    val membersOnly: Boolean = false,
 )
 
 /**
@@ -46,7 +47,7 @@ object WatchProvisionalStore {
 fun FeedItem.Video.toProvisional() = WatchProvisional(
     videoId = id, title = title, channel = author, channelId = channelId, avatar = avatar,
     artwork = artwork, views = metadata, age = age.orEmpty(), duration = duration,
-    live = live, progress = progress,
+    live = live, progress = progress, membersOnly = membersOnly,
 )
 
 fun FeedItem.Mix.toProvisional() = WatchProvisional(
@@ -55,17 +56,17 @@ fun FeedItem.Mix.toProvisional() = WatchProvisional(
 
 fun SearchResult.toProvisional() = WatchProvisional(
     videoId = id, title = title, channel = channel, channelId = channelId, avatar = avatar,
-    artwork = artwork, views = views, age = age, duration = duration, progress = progress,
+    artwork = artwork, views = views, age = age, duration = duration, progress = progress, membersOnly = membersOnly,
 )
 
 fun ChannelVideo.toProvisional(channel: String, channelId: String, avatar: String?) = WatchProvisional(
     videoId = id, title = title, channel = channel, channelId = channelId, avatar = avatar,
-    artwork = artwork, views = views, age = age, duration = duration, live = live,
+    artwork = artwork, views = views, age = age, duration = duration, live = live, membersOnly = membersOnly,
 )
 
 fun PlaylistEntry.toProvisional() = WatchProvisional(
     videoId = videoId, title = title, channel = channel, channelId = channelId,
-    artwork = artwork, views = views, age = age, duration = duration,
+    artwork = artwork, views = views, age = age, duration = duration, membersOnly = membersOnly,
 )
 
 fun HistoryEntry.toProvisional() = WatchProvisional(
@@ -75,5 +76,5 @@ fun HistoryEntry.toProvisional() = WatchProvisional(
 
 fun WatchRelated.toProvisional() = WatchProvisional(
     videoId = id, title = title, channel = channel, channelId = channelId, avatar = avatar,
-    artwork = artwork, views = views, age = age, duration = duration, progress = progress,
+    artwork = artwork, views = views, age = age, duration = duration, progress = progress, membersOnly = membersOnly,
 )

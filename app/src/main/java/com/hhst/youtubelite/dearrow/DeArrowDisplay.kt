@@ -53,7 +53,8 @@ fun rememberDeArrowArtwork(videoId: String?, original: String): String {
 }
 
 @Composable
-fun VideoArtwork(videoId: String?, original: String, modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier) {
+fun VideoArtwork(videoId: String?, original: String, modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier,
+    membersOnly: Boolean = false) {
     val view = androidx.compose.ui.platform.LocalView.current
     val displayed = rememberDeArrowArtwork(videoId, original)
     val label = com.hhst.youtubelite.player.sponsor.rememberSponsorLabel(videoId)
@@ -71,10 +72,11 @@ fun VideoArtwork(videoId: String?, original: String, modifier: androidx.compose.
                 slots?.report(videoId, bounds)
             }, fallback = original)
         PreviewLayer(videoId, slots)
-        // SponsorBlock: the whole video is an ad, self promotion or members-only.
-        label?.let {
-            com.hhst.youtubelite.player.sponsor.SponsorLabelBadge(it,
-                androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopStart))
+        // YouTube's "Members only" badge first, then SponsorBlock's whole-video label under it.
+        if (membersOnly || label != null) androidx.compose.foundation.layout.Column(
+            androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopStart)) {
+            if (membersOnly) com.hhst.youtubelite.ui.design.MembersBadge()
+            label?.let { com.hhst.youtubelite.player.sponsor.SponsorLabelBadge(it) }
         }
     }
 }

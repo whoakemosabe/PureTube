@@ -419,7 +419,7 @@ internal fun SubscriptionsVideoCard(item: FeedItem.Video, compact: Boolean, onAc
                     onAction(SubscriptionsAction.OpenVideo(item.id))
                 }) { onAction(SubscriptionsAction.OpenMenu(item.id)) }
             .appDescription(R.string.a11y_title_duration, item.title, item.duration)) {
-            VideoArtwork(item.id, item.artwork, Modifier.fillMaxSize())
+            VideoArtwork(item.id, item.artwork, Modifier.fillMaxSize(), item.membersOnly)
             com.hhst.youtubelite.home.presentation.FeedDurationBadge(item, Modifier.align(Alignment.BottomEnd).padding(if (small) 6.dp else 8.dp))
             com.hhst.youtubelite.home.presentation.FeedProgressBar(item.progress, Modifier.align(Alignment.BottomStart))
         }

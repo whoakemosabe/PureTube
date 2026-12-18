@@ -336,7 +336,7 @@ private fun WatchProvisionalHeader(known: WatchProvisional) {
     Column(Modifier.fillMaxWidth().testTag("watch-provisional")) {
         Column(Modifier.padding(horizontal = 3.dp)) {
             Column(Modifier.padding(start = 13.dp, end = 13.dp, top = 12.dp, bottom = 5.dp)) {
-                WatchTitle(rememberDeArrowTitle(known.videoId, known.title))
+                WatchTitle(rememberDeArrowTitle(known.videoId, known.title), membersOnly = known.membersOnly)
                 Spacer(Modifier.height(6.dp))
                 Row(Modifier.fillMaxWidth().heightIn(min = 18.dp).testTag("watch-meta"),
                     verticalAlignment = Alignment.CenterVertically) {
@@ -346,6 +346,8 @@ private fun WatchProvisionalHeader(known: WatchProvisional) {
                             AppText(stringResource(R.string.player_live), size = 12, line = 18, weight = FontWeight.Medium, color = Color.White)
                         }
                     }
+                    if (known.membersOnly) AppText(stringResource(R.string.members_only_meta) + " ·", Modifier.padding(end = 8.dp),
+                        size = 12, line = 18, weight = FontWeight.Medium, color = com.hhst.youtubelite.ui.design.MembersGreen)
                     if (known.views.isNotBlank()) AppText(known.views, Modifier.padding(end = 8.dp), size = 12, line = 18, color = DesignTokens.Secondary)
                     if (!known.live && known.age.isNotBlank()) AppText(known.age, size = 12, line = 18, color = DesignTokens.Secondary)
                 }
@@ -463,7 +465,7 @@ private fun WatchMetadata(video: WatchVideo, state: WatchUiState, onAction: (Wat
             ) {
                 // The title is one faded line; opening the description shows all of it (LiTube #406).
                 WatchTitle(rememberDeArrowTitle(video.id, video.title), expanded = state.descriptionExpanded,
-                    onClick = { onAction(WatchAction.ToggleDescription) })
+                    onClick = { onAction(WatchAction.ToggleDescription) }, membersOnly = video.membersOnly)
                 Spacer(Modifier.height(6.dp))
                 WatchMetaRow(video, state, onAction)
                 androidx.compose.animation.AnimatedVisibility(state.descriptionExpanded,
@@ -487,7 +489,15 @@ private fun WatchMetadata(video: WatchVideo, state: WatchUiState, onAction: (Wat
 }
 
 @Composable
-private fun WatchTitle(title: String, expanded: Boolean = false, onClick: (() -> Unit)? = null) {
+private fun WatchTitle(title: String, expanded: Boolean = false, onClick: (() -> Unit)? = null, membersOnly: Boolean = false) {
+    // A members-only video gets YouTube's green star right before its title.
+    if (membersOnly) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            com.hhst.youtubelite.ui.design.MembersStar(Modifier.padding(top = 3.dp, end = 8.dp).testTag("watch-members-star"), size = 14)
+            Box(Modifier.weight(1f)) { WatchTitle(title, expanded, onClick) }
+        }
+        return
+    }
     val base = Modifier.fillMaxWidth().testTag("watch-title")
         .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
     BasicText(
@@ -517,6 +527,8 @@ private fun WatchMetaRow(video: WatchVideo, state: WatchUiState, onAction: (Watc
                 AppText(stringResource(R.string.player_live), size = 12, line = 18, weight = FontWeight.Medium, color = Color.White)
             }
         }
+        if (video.membersOnly) AppText(stringResource(R.string.members_only_meta) + " ·", Modifier.padding(end = 8.dp).testTag("watch-members-meta"),
+            size = 12, line = 18, weight = FontWeight.Medium, color = com.hhst.youtubelite.ui.design.MembersGreen)
         if (video.handle.isNotBlank()) AppText(video.handle, Modifier.padding(end = 8.dp), size = 12, line = 18, weight = FontWeight.Medium)
         if (video.views.isNotBlank()) AppText(video.views, Modifier.padding(end = 8.dp), size = 12, line = 18, color = DesignTokens.Secondary)
         if (!video.live && video.age.isNotBlank()) AppText(video.age, Modifier.padding(end = 8.dp), size = 12, line = 18, color = DesignTokens.Secondary)
@@ -922,7 +934,7 @@ private fun RelatedThumb(
             .appDescription(R.string.a11y_title_duration, item.title, item.duration)
             .testTag("watch-thumb-${item.id}"),
     ) {
-        VideoArtwork(item.id, item.artwork, Modifier.fillMaxSize())
+        VideoArtwork(item.id, item.artwork, Modifier.fillMaxSize(), item.membersOnly)
         item.progress?.let { progress ->
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0xFF909090))) {
                 Box(Modifier.fillMaxHeight().fillMaxWidth(progress.coerceIn(0f, 1f)).background(DesignTokens.Accent))

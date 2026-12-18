@@ -30,6 +30,22 @@ private fun Json.Obj.isContentPublished(): Boolean =
     listOfNotNull(contentText("text"), text("accessibilityLabel"), obj("text")?.text("accessibilityLabel"))
         .any { it.isContentAge() }
 
+/**
+ * YouTube marks a members-only (or members-first) video with a badge: WEB lockups carry
+ * badgeViewModel.badgeStyle BADGE_MEMBERS_ONLY, TV tiles and /next metadata carry
+ * metadataBadgeRenderer.style BADGE_STYLE_TYPE_MEMBERS_ONLY. Menus are skipped.
+ */
+internal fun Json.membersOnlyBadge(): Boolean = when (this) {
+    is Json.Obj -> fields.any { (name, value) ->
+        if (name == "menu" || name == "menuButton") false
+        else if ((name == "badgeStyle" || name == "style") && value is Json.Str)
+            value.value.contains("MEMBERS_ONLY") || value.value.contains("MEMBERS_FIRST")
+        else value.membersOnlyBadge()
+    }
+    is Json.Arr -> items.any { it.membersOnlyBadge() }
+    else -> false
+}
+
 internal fun contentItems(root: Json): List<MediaItem> {
     val result = ArrayList<MediaItem>()
     fun visit(node: Json) {
@@ -59,6 +75,7 @@ internal fun contentItems(root: Json): List<MediaItem> {
             authorThumbnail = first.authorThumbnail?.takeIf(String::isNotBlank) ?: item.authorThumbnail,
             viewCount = first.viewCount?.takeIf(String::isNotBlank) ?: item.viewCount,
             published = first.published?.takeIf(String::isNotBlank) ?: item.published,
+            membersOnly = first.membersOnly || item.membersOnly,
         )
     }
     return unique.values.toList()
@@ -169,7 +186,8 @@ private fun contentItem(type: String, item: Json.Obj): MediaItem? {
             val tag = panel.path("identifier")?.text("tag")
             val params = panel.path("globalConfiguration")?.text("params")
             if (tag.isNullOrBlank() || params.isNullOrBlank()) null else MenuEndpoint(tag, params)
-        } else null)
+        } else null,
+        membersOnly = kind in setOf("video", "short") && item.membersOnlyBadge())
 }
 
 internal fun pageGroups(root: Json): List<MediaGroup> {

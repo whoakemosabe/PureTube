@@ -41,6 +41,8 @@ data class ChannelVideo(
     val homeShelf: Boolean = false,
     /** How far the account got in it, 0 to 1, when YouTube said. */
     val progress: Float? = null,
+    /** YouTube badged it "Members only". */
+    val membersOnly: Boolean = false,
 )
 
 data class ChannelPage(

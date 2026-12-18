@@ -28,6 +28,8 @@ data class PlaylistEntry(
     val duration: String,
     val views: String,
     val age: String,
+    /** YouTube badged it "Members only". */
+    val membersOnly: Boolean = false,
 )
 
 data class PlaylistPage(val summary: PlaylistSummary, val description: String, val entries: List<PlaylistEntry>,

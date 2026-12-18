@@ -552,7 +552,7 @@ private fun ChannelShelfVideo(video: ChannelVideo, width: Float, onAction: (Chan
         .appDescription(R.string.a11y_title_duration, video.title, video.duration)
         .testTag("channel-shelf-video-${video.id}")) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(ChannelLayout.ThumbnailRadius.dp))) {
-            VideoArtwork(video.id, video.artwork, Modifier.fillMaxSize())
+            VideoArtwork(video.id, video.artwork, Modifier.fillMaxSize(), video.membersOnly)
             ChannelWatchedBar(video, Modifier.align(Alignment.BottomStart))
             DurationBadge(video, Modifier.align(Alignment.BottomEnd))
         }
@@ -593,20 +593,15 @@ private fun DurationBadge(video: ChannelVideo, modifier: Modifier = Modifier) {
 
 /** A big video card: the full-width picture, then the title, details and menu below it. */
 @Composable
-private fun ChannelVideoCard(video: ChannelVideo, onAction: (ChannelAction) -> Unit, modifier: Modifier = Modifier, members: Boolean = false) {
+private fun ChannelVideoCard(video: ChannelVideo, onAction: (ChannelAction) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.testTag("channel-card-${video.id}")) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)
             .clip(RoundedCornerShape(12.dp))
             .clickable(role = Role.Button) { onAction(ChannelAction.OpenVideo(video.id)) }
             .appDescription(R.string.a11y_title_duration, video.title, video.duration)) {
-            VideoArtwork(video.id, video.artwork, Modifier.fillMaxSize())
+            VideoArtwork(video.id, video.artwork, Modifier.fillMaxSize(), video.membersOnly)
             ChannelWatchedBar(video, Modifier.align(Alignment.BottomStart))
             DurationBadge(video, Modifier.align(Alignment.BottomEnd))
-            if (members) Box(Modifier.align(Alignment.TopStart).padding(8.dp)
-                .background(MembersGreen, CircleShape).padding(horizontal = 7.dp, vertical = 2.dp)) {
-                AppText(stringResource(R.string.channel_members_badge), size = 11, line = 14, weight = FontWeight.Bold,
-                    color = Color(0xFF0F0F0F), maxLines = 1)
-            }
         }
         Row(Modifier.fillMaxWidth().padding(top = 10.dp)) {
             Column(Modifier.weight(1f).clickable(role = Role.Button) { onAction(ChannelAction.OpenVideo(video.id)) }) {
@@ -621,8 +616,6 @@ private fun ChannelVideoCard(video: ChannelVideo, onAction: (ChannelAction) -> U
         }
     }
 }
-
-private val MembersGreen = Color(0xFF2BA640)
 
 /** How far you got, along the bottom of the thumbnail: this device's own record first, then YouTube's. */
 @Composable
@@ -659,7 +652,7 @@ private fun ChannelMembersTab(
         items(rows, key = { row -> row.first().id }) { row ->
             Row(Modifier.fillMaxWidth().padding(start = ChannelLayout.PageInset.dp, end = ChannelLayout.PageInset.dp, top = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(ChannelLayout.PageInset.dp)) {
-                row.forEach { video -> ChannelVideoCard(video, onAction, Modifier.weight(1f), members = true) }
+                row.forEach { video -> ChannelVideoCard(video, onAction, Modifier.weight(1f)) }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
@@ -760,7 +753,7 @@ private fun ChannelVideoRow(
             .clickable(role = Role.Button) { onAction(ChannelAction.OpenVideo(video.id)) }
             .appDescription(R.string.a11y_title_duration, video.title, video.duration)
             .testTag("channel-thumb-${video.id}")) {
-            VideoArtwork(video.id, video.artwork, Modifier.fillMaxSize())
+            VideoArtwork(video.id, video.artwork, Modifier.fillMaxSize(), video.membersOnly)
             ChannelWatchedBar(video, Modifier.align(Alignment.BottomStart))
             if (video.duration.isNotBlank() || video.live) Box(Modifier.align(Alignment.BottomEnd).padding(ChannelLayout.DurationBadgeInset.dp)
                 .background(if (video.live) DesignTokens.Red else Color.Black.copy(alpha = 0.6f), RoundedCornerShape(4.dp))

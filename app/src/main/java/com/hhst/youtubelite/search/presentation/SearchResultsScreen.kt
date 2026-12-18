@@ -461,7 +461,7 @@ private fun ResultThumbnail(
             onAction(SearchAction.OpenResult(result.id))
         }
         .appDescription(R.string.a11y_title_duration, result.title, result.duration)) {
-        VideoArtwork(result.id, result.artwork, Modifier.fillMaxSize())
+        VideoArtwork(result.id, result.artwork, Modifier.fillMaxSize(), result.membersOnly)
         result.progress?.let { progress ->
             Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color(0xFF909090))) {
                 Box(Modifier.fillMaxHeight().fillMaxWidth(progress.coerceIn(0f, 1f)).background(DesignTokens.Accent))

@@ -130,7 +130,7 @@ private fun ChannelSearchVideoRow(video: ChannelVideo, channel: String, width: F
         .testTag("channel-search-video-${video.id}")) {
         Box(Modifier.size(imageWidth.dp, (imageWidth * .5625f).dp).clip(RoundedCornerShape(8.dp))
             .clickable(role = Role.Button) { onAction(ChannelAction.OpenVideo(video.id)) }.testTag("channel-search-thumb-${video.id}")) {
-            VideoArtwork(video.id, video.artwork, Modifier.fillMaxSize())
+            VideoArtwork(video.id, video.artwork, Modifier.fillMaxSize(), video.membersOnly)
             ChannelWatchedBar(video, Modifier.align(Alignment.BottomStart))
             Box(Modifier.align(Alignment.BottomEnd).padding(5.dp).background(Color.Black.copy(alpha = .6f), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp)) {
                 AppText(video.duration, size = 12, line = 18, color = Color.White, maxLines = 1)

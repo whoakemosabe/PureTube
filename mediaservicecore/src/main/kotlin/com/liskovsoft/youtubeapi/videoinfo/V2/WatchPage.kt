@@ -33,7 +33,9 @@ data class WatchPage @JvmOverloads constructor(val videoId: String?, val title: 
     val likeCount: String? = null,
     /** Comment-opening capabilities from this same /next response. */
     val commentCreateKey: String? = null, val commentSortOptions: List<CommentSort> = emptyList(),
-    val commentsTurnedOff: Boolean = false)
+    val commentsTurnedOff: Boolean = false,
+    /** The video's own metadata carries YouTube's "Members only" badge. */
+    val membersOnly: Boolean = false)
 fun watchPage(body: String, videoId: String? = null): WatchPage {
     return watchPage(jsonObject(body), videoId)
 }
@@ -114,7 +116,8 @@ internal fun watchPage(root: Json.Obj?, videoId: String?): WatchPage {
             ?: like?.display("defaultText")?.takeIf { text -> text.any(Char::isDigit) }
             ?: likeButton?.text("title")?.takeIf { text -> text.any(Char::isDigit) },
         root?.let { commentCreateKey(it) }, root?.let(::commentSortOptions).orEmpty(),
-        root?.objects("messageRenderer")?.any { it.display("text")?.contains("Comments are turned off", true) == true } == true)
+        root?.objects("messageRenderer")?.any { it.display("text")?.contains("Comments are turned off", true) == true } == true,
+        (primary?.arr("badges").orEmpty() + metadata?.arr("badges").orEmpty()).any { it.membersOnlyBadge() })
 }
 @JvmOverloads
 fun loadWatch(videoId: String?, context: RequestContext = RequestContext(), continuation: String? = null,

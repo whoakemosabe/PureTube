@@ -336,7 +336,7 @@ private fun ExploreVideoCard(item: FeedItem.Video, compact: Boolean, onAction: (
                 onAction(ExploreAction.OpenVideo(item.id))
             }
             .semantics { contentDescription = listOf(item.title, badge).filter(String::isNotBlank).joinToString(", ") }) {
-            VideoArtwork(item.id, item.artwork, Modifier.fillMaxSize())
+            VideoArtwork(item.id, item.artwork, Modifier.fillMaxSize(), item.membersOnly)
             if (badge.isNotBlank()) {
                 Box(Modifier.align(Alignment.BottomEnd).padding(8.dp)
                     .background(if (item.live) DesignTokens.Red else Color.Black.copy(alpha = 0.75f), RoundedCornerShape(4.dp))

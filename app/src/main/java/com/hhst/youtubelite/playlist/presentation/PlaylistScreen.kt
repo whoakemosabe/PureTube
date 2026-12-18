@@ -309,6 +309,7 @@ private fun PlaylistVideoRow(entry: PlaylistEntry, onAction: (PlaylistAction) ->
             Box(Modifier.size(thumbnailWidth, thumbnailWidth * 9f / 16f).clip(RoundedCornerShape(8.dp))
                 .clickable(role = Role.Button) { onAction(PlaylistAction.OpenVideo(entry.id)) }.testTag("playlist-entry-cover-${entry.id}")) {
                 PlaylistArtwork(entry.artwork, Modifier.fillMaxSize())
+                if (entry.membersOnly) com.hhst.youtubelite.ui.design.MembersBadge(Modifier.align(Alignment.TopStart))
                 AppText(entry.duration, Modifier.align(Alignment.BottomEnd).padding(4.dp)
                     .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp, vertical = 1.dp),
                     size = 12, line = 18, weight = FontWeight.Medium, color = Color.White)

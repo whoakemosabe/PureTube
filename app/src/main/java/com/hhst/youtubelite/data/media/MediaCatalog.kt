@@ -21,7 +21,8 @@ internal fun MediaItem.feedVideo() = FeedItem.Video(id, title.orEmpty(), author.
     duration.orEmpty(), channelId.orEmpty(), live, progressPercent?.div(100f), avatar = authorThumbnail?.takeIf(String::isNotBlank),
     notInterestedToken = notInterestedToken(),
     dontRecommendToken = dontRecommendToken(),
-    menuEndpoint = menuEndpoint?.let { FeedMenuEndpoint(it.panelId, it.params) }, short = kind == "short")
+    menuEndpoint = menuEndpoint?.let { FeedMenuEndpoint(it.panelId, it.params) }, short = kind == "short",
+    membersOnly = membersOnly)
 
 internal fun MediaItem.notInterestedToken(): String? =
     actions.firstOrNull { it.kind == MenuActionKind.NotInterested }?.kindToken
@@ -343,7 +344,7 @@ private fun com.liskovsoft.youtubeapi.videoinfo.V2.SearchPage.toSearchPage(query
         notInterestedToken = notInterestedToken()?.takeIf { signedIn },
         dontRecommendToken = dontRecommendToken()?.takeIf { signedIn },
         menuEndpoint = menuEndpoint?.takeIf { signedIn }?.let { FeedMenuEndpoint(it.panelId, it.params) },
-        feedbackGeneration = context.generation.takeIf { signedIn })
+        feedbackGeneration = context.generation.takeIf { signedIn }, membersOnly = membersOnly)
     return SearchPage(query, items.filter { it.kind == "video" }.map { it.result() },
         items.filter { it.kind == "playlist" }.map(MediaItem::playlistSummary),
         items.filter { it.kind == "channel" }.map { SearchChannel(it.id, it.title.orEmpty(), "", "", it.thumbnail.orEmpty()) },

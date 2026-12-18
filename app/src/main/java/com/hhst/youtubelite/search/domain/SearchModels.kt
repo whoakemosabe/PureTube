@@ -38,6 +38,8 @@ data class SearchResult(
     val menuEndpoint: com.hhst.youtubelite.home.domain.FeedMenuEndpoint? = null,
     /** The identity generation the feedback tokens were captured for; guards writes against switches. */
     val feedbackGeneration: Long? = null,
+    /** YouTube badged it "Members only". */
+    val membersOnly: Boolean = false,
 )
 
 enum class SearchResultType(val label: String) { All("All"), Shorts("Shorts"), Channels("Channels"), Playlists("Playlists") }
