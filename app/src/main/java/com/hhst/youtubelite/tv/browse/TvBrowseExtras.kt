@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -140,6 +143,72 @@ internal fun TileMenu(
                 )
             } else {
                 TvMenuRow(action.label, { onPick(action) }, modifier, icon = action.icon)
+            }
+        }
+    }
+}
+
+/** One account of the TV's Google sign-in, as the switcher lists it. */
+internal data class TvAccount(val id: String, val name: String, val detail: String?, val photo: String?)
+
+/**
+ * The accounts the TV can switch between: the channels and brand accounts of its Google
+ * sign-in, which one is in use, or none ("On this device": browse without an account while
+ * the sign-in stays saved).
+ */
+internal data class TvAccounts(val list: List<TvAccount> = emptyList(), val selectedId: String? = null, val onThisDevice: Boolean = false)
+
+/** What the account switcher was asked to do. */
+internal sealed interface TvAccountPick {
+    data class Use(val id: String) : TvAccountPick
+    data object OnThisDevice : TvAccountPick
+    data object AnotherGoogleAccount : TvAccountPick
+    data object SignOut : TvAccountPick
+}
+
+/** The rows of the switcher, in order: every account, then the ways out of them. */
+internal fun accountMenuRows(accounts: TvAccounts): List<TvAccountPick> =
+    accounts.list.map { TvAccountPick.Use(it.id) } +
+        listOf(TvAccountPick.OnThisDevice, TvAccountPick.AnotherGoogleAccount, TvAccountPick.SignOut)
+
+/** Which row the switcher marks as in use: the device when browsing without an account. */
+internal fun TvAccounts.inUse(pick: TvAccountPick): Boolean = when (pick) {
+    is TvAccountPick.Use -> !onThisDevice && pick.id == selectedId
+    TvAccountPick.OnThisDevice -> onThisDevice
+    else -> false
+}
+
+/**
+ * The profile picture's menu, as on YouTube TV: switch to another account of the sign-in,
+ * browse without one, sign in with another Google account, or sign out. Focus starts on the
+ * account in use.
+ */
+@Composable
+internal fun AccountMenu(accounts: TvAccounts, onPick: (TvAccountPick) -> Unit, onClose: () -> Unit) {
+    val rows = accountMenuRows(accounts)
+    val current = rows.indexOfFirst { accounts.inUse(it) }.coerceAtLeast(0)
+    SideMenu("Switch account", eyebrow = null, onClose = onClose, focusKey = "accounts") { first ->
+        rows.forEachIndexed { index, pick ->
+            val modifier = (if (index == current) Modifier.focusRequester(first) else Modifier).menuRow(index, rows.size)
+            val inUse = accounts.inUse(pick)
+            when (pick) {
+                is TvAccountPick.Use -> {
+                    val account = accounts.list.first { it.id == pick.id }
+                    TvMenuRow(account.name, { if (!inUse) onPick(pick) else onClose() }, modifier,
+                        summary = account.detail, value = if (inUse) "In use" else null,
+                        leading = {
+                            Box(Modifier.size(32.dp).clip(CircleShape).background(TvColors.Frost), contentAlignment = Alignment.Center) {
+                                if (!account.photo.isNullOrBlank()) com.hhst.youtubelite.ui.design.Artwork(account.photo, Modifier.fillMaxSize())
+                                else AppIcon(AppIcon.You, Modifier.size(20.dp), color = TvColors.Text)
+                            }
+                        })
+                }
+                TvAccountPick.OnThisDevice -> TvMenuRow("On this device", { if (!inUse) onPick(pick) else onClose() }, modifier,
+                    icon = AppIcon.Device, summary = "Browse without an account; your sign-in stays saved",
+                    value = if (inUse) "In use" else null)
+                TvAccountPick.AnotherGoogleAccount -> TvMenuRow("Use another Google account", { onPick(pick) }, modifier,
+                    icon = AppIcon.Add, summary = "Replaces the sign-in on this TV", opens = true)
+                TvAccountPick.SignOut -> TvMenuRow("Sign out on this TV", { onPick(pick) }, modifier, icon = AppIcon.Back)
             }
         }
     }
@@ -431,35 +500,6 @@ internal fun VoiceButton(size: Dp = 52.dp, onHeard: (String) -> Unit) {
             .putExtra(RecognizerIntent.EXTRA_PROMPT, "Search YouTube")
         runCatching { launcher.launch(intent) }
     }, size = size)
-}
-
-/** Recent searches first, then YouTube's suggestions, as pills to press. */
-@Composable
-internal fun SearchRows(history: List<String>, suggestions: List<String>, onPick: (String) -> Unit, modifier: Modifier = Modifier) {
-    if (history.isEmpty() && suggestions.isEmpty()) return
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (history.isNotEmpty()) {
-            Text("Recent searches", style = MaterialTheme.typography.titleSmall, color = TvColors.Muted)
-            WrapPills(history, onPick)
-        }
-        if (suggestions.isNotEmpty()) {
-            Text("Suggestions", style = MaterialTheme.typography.titleSmall, color = TvColors.Muted,
-                modifier = Modifier.padding(top = 6.dp))
-            WrapPills(suggestions, onPick)
-        }
-    }
-}
-
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun WrapPills(items: List<String>, onPick: (String) -> Unit) {
-    androidx.compose.foundation.layout.FlowRow(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        items.forEach { item -> FrostPill(item, { onPick(item) }) }
-    }
 }
 
 private const val NOTICE_MS = 3_000L

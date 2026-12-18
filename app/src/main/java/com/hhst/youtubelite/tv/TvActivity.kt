@@ -45,6 +45,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.delay
 import com.hhst.youtubelite.core.JsonCache
 
 /**
@@ -59,6 +61,7 @@ class TvActivity : ComponentActivity() {
     private lateinit var player: TvPlayerSession
     private val account = MutableStateFlow<String?>(null)
     private val accountPhoto = MutableStateFlow<String?>(null)
+    private val accounts = MutableStateFlow(com.hhst.youtubelite.tv.browse.TvAccounts())
     private val prefs: ExtensionManager by inject()
     private lateinit var settings: ExtensionTvSettings
     private val captions: TvCaptionStyleStore by lazy { CachedCaptionStyle(get<JsonCache>()) }
@@ -92,8 +95,6 @@ class TvActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             receiver.snapshot.collect { snapshot ->
-                if (snapshot.isPlaying) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 when (val rate = FrameRateMatch.wanted(
                     prefs.isEnabled(com.hhst.youtubelite.extension.PreferenceKeys.MATCH_FRAME_RATE),
                     snapshot.videoId != null, snapshot.prepared, snapshot.videoFormat?.fps ?: 0)) {
@@ -104,11 +105,30 @@ class TvActivity : ComponentActivity() {
             }
         }
         lifecycleScope.launch {
+            // The screen stays on while a video plays, and with the screensaver on, until it
+            // has run its course; then the TV's own screensaver and sleep take over again.
+            kotlinx.coroutines.flow.combine(
+                receiver.snapshot.map { it.isPlaying }.distinctUntilChanged(),
+                settings.values.map { it[com.hhst.youtubelite.extension.PreferenceKeys.TV_SCREENSAVER] != false }.distinctUntilChanged(),
+                TvIdle.lastInput,
+            ) { playing, screensaver, last -> Triple(playing, screensaver, last) }
+                .collectLatest { (playing, screensaver, last) ->
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    if (keepScreenOn(playing, screensaver, last, now)) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        if (playing) return@collectLatest
+                        delay(last + SCREENSAVER_IDLE_MS + SCREENSAVER_MAX_MS - now)
+                    }
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
+        }
+        lifecycleScope.launch {
             MediaSession.changes.collect { identity ->
                 browse.identityChanged(identity.generation)
                 chat.updateSession(identity.signedIn, identity.generation)
                 account.value = if (identity.signedIn) MediaSession.selectedAccount()?.let { it.name ?: it.email } ?: "your account" else null
                 accountPhoto.value = if (identity.signedIn) MediaSession.selectedAccount()?.photo else null
+                accounts.value = tvAccounts()
             }
         }
         TvHomeRows.videoOf(intent)?.let { receiver.playLocal(it, "", null) }
@@ -116,6 +136,7 @@ class TvActivity : ComponentActivity() {
         setContent {
             val signedInAs by account.collectAsStateWithLifecycle()
             val photo by accountPhoto.collectAsStateWithLifecycle()
+            val accountList by accounts.collectAsStateWithLifecycle()
             TvTheme {
               val clockDimmed = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
               val clockNote = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
@@ -123,6 +144,7 @@ class TvActivity : ComponentActivity() {
                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
                 TvApp(receiver = receiver, engine = engine, browse = browse, player = player, account = signedInAs, accountPhoto = photo,
                     settings = settings, version = Updater.installedVersion(this@TvActivity), chat = chat, captions = captions,
+                    accounts = accountList, onAccount = ::pickAccount,
                     onSignOut = MediaSession::signOut,
                     openSignIn = { TvSignInSession(MediaSignInService(get<OkHttpClient>(), PreferencesAuthStore(this@TvActivity))) },
                     onOpenDownloads = { DownloadUi.openManager(this@TvActivity) },
@@ -136,10 +158,38 @@ class TvActivity : ComponentActivity() {
         }
     }
 
+    /** The sign-in's accounts for the switcher; none when nobody signed in on this TV. */
+    private fun tvAccounts(): com.hhst.youtubelite.tv.browse.TvAccounts {
+        val list = MediaSession.accounts().filterNot { it.disabled }.map {
+            com.hhst.youtubelite.tv.browse.TvAccount(it.id, it.name?.takeIf(String::isNotBlank) ?: it.email.orEmpty(),
+                it.email?.takeIf { email -> email.isNotBlank() && email != it.name }, it.photo)
+        }
+        // A sign-in that was revoked or signed out leaves no account to switch to.
+        if (MediaSession.signInClient() == null && !MediaSession.signedIn()) return com.hhst.youtubelite.tv.browse.TvAccounts()
+        return com.hhst.youtubelite.tv.browse.TvAccounts(list, MediaSession.selectedAccount()?.id, MediaSession.anonymousMode())
+    }
+
+    private fun pickAccount(pick: com.hhst.youtubelite.tv.browse.TvAccountPick) {
+        when (pick) {
+            is com.hhst.youtubelite.tv.browse.TvAccountPick.Use -> MediaSession.selectAccount(pick.id)
+            com.hhst.youtubelite.tv.browse.TvAccountPick.OnThisDevice -> MediaSession.setAnonymousMode(true)
+            com.hhst.youtubelite.tv.browse.TvAccountPick.SignOut -> MediaSession.signOut()
+            // The browse screen opens the sign-in itself.
+            com.hhst.youtubelite.tv.browse.TvAccountPick.AnotherGoogleAccount -> Unit
+        }
+    }
+
+    /** Every key goes past the screensaver first: a key that wakes it does nothing else. */
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (TvIdle.onKey(event.keyCode, event.action)) return true
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onStart() {
         super.onStart()
         // The TV's picture settings can change while Puretube is in the background.
         StreamSelection.preferHdr = HdrScreen.of(this)
+        TvIdle.touch()
         receiver.start()
         player.start()
         // The TV has no Home screen of the phone's, so it asks about updates here.

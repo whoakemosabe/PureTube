@@ -181,6 +181,9 @@ internal val TV_SETTING_GROUPS = listOf(
         TvAction(ACTION_CLEAR_SEARCH, "Clear search history"),
         TvToggle(PreferenceKeys.DATA_SAVER, "Data saver", "Lower quality and smaller thumbnails"),
     ), AppIcon.Lock),
+    TvToggleGroup("Screen", listOf(
+        TvToggle(PreferenceKeys.TV_SCREENSAVER, "Screensaver", "Pictures from Home after 3 minutes idle; the TV sleeps as usual after 30 more"),
+    ), AppIcon.Moon),
     TvToggleGroup("About", listOf(TvAction(ACTION_UPDATES, "Check for updates"),
         TvAction(ACTION_SEND_LOG, "Send diagnostic log")), AppIcon.Info),
 )

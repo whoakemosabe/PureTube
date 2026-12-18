@@ -36,6 +36,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -122,6 +123,9 @@ internal fun TvBrowse(
     accountPhoto: String?,
     settings: TvSettingsStore,
     version: String,
+    /** The sign-in's accounts, for the profile picture's switcher. */
+    accounts: TvAccounts,
+    onAccount: (TvAccountPick) -> Unit,
     onPlay: (TvCard, List<TvCard>) -> Unit,
     onPlayNext: (TvCard) -> Unit,
     onForgetPhones: () -> Unit,
@@ -158,6 +162,8 @@ internal fun TvBrowse(
     // Library's tab stays where you left it while you visit other sections.
     var libraryTab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(TvSection.History) }
     var sectionMenu by remember { mutableStateOf<TvSection?>(null) }
+    var accountMenu by remember { mutableStateOf(false) }
+    val profileFocus = remember { FocusRequester() }
     var lastHeld by remember { mutableStateOf<TvSection?>(null) }
     val heldFocus = remember { FocusRequester() }
     // Back at the top asks once more before leaving, as on YouTube TV.
@@ -273,8 +279,9 @@ internal fun TvBrowse(
                 focus = sidebarFocus,
                 account = account,
                 accountPhoto = accountPhoto,
-                // Signed out, the picture signs in; signed in, it opens the account in Settings.
-                onProfile = { if (account == null) onSignIn() else pick(TvSection.Settings) },
+                // With no saved sign-in the picture signs in; with one, it opens the account switcher.
+                onProfile = { if (accounts.list.isEmpty()) onSignIn() else accountMenu = true },
+                profileFocus = profileFocus,
                 // Moving through the sidebar only highlights; pressing picks the section and goes into it.
                 onSelect = pick,
                 onHold = { sectionMenu = it; lastHeld = it },
@@ -376,6 +383,26 @@ internal fun TvBrowse(
             }
     }
         BrowseNotice(notice ?: exitHint, onDone = { browse.clearNotice(); exitHint = null }, Modifier.align(Alignment.TopCenter))
+        if (accountMenu) {
+            val closeAccounts: () -> Unit = {
+                // Back on the picture before the menu leaves, so focus never drops to nothing.
+                runCatching { profileFocus.requestFocus() }
+                accountMenu = false
+            }
+            AccountMenu(accounts, onPick = { choice ->
+                accountMenu = false
+                when (choice) {
+                    TvAccountPick.AnotherGoogleAccount -> onSignIn()
+                    else -> {
+                        // The lists start over for the new account: the screen takes focus
+                        // again once they're in, as after picking a section.
+                        drawer.setValue(DrawerValue.Closed)
+                        entry.pending = true
+                        onAccount(choice)
+                    }
+                }
+            }, onClose = closeAccounts)
+        }
         menuCard?.let { card ->
             LaunchedEffect(card.key) { browse.lookUpSubscription(card) }
             val subscribed by browse.menuSubscribed.collectAsStateWithLifecycle()
@@ -414,6 +441,7 @@ private fun Sidebar(
     account: String?,
     accountPhoto: String?,
     onProfile: () -> Unit,
+    profileFocus: FocusRequester,
     onSelect: (TvSection) -> Unit,
     onHold: (TvSection) -> Unit,
     /** The section whose hold menu is open; it opens right under that section. */
@@ -477,7 +505,7 @@ private fun Sidebar(
         // topics. They scroll if a small screen can't hold them; Settings stays at the bottom.
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(Modifier.height(SIDEBAR_ROW + 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                ProfileButton(account, accountPhoto, onProfile)
+                ProfileButton(account, accountPhoto, onProfile, Modifier.focusRequester(profileFocus))
                 if (open && account != null) {
                     Text(account, style = MaterialTheme.typography.titleMedium, color = TvColors.Text, maxLines = 1,
                         overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp))
@@ -494,10 +522,10 @@ private fun Sidebar(
     }
 }
 
-/** The top of the sidebar: your picture, or a silhouette when signed out (pressing it signs in). */
+/** The top of the sidebar: your picture, or a silhouette when signed out. It opens the account switcher, or signs in. */
 @Composable
-private fun ProfileButton(account: String?, photo: String?, onClick: () -> Unit) {
-    RoundSidebarButton(onClick, size = SIDEBAR_ROW + 2.dp) {
+private fun ProfileButton(account: String?, photo: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    RoundSidebarButton(onClick, modifier, size = SIDEBAR_ROW + 2.dp) {
         if (account != null && !photo.isNullOrBlank()) {
             Artwork(photo, Modifier.fillMaxSize().clip(CircleShape))
         } else {
@@ -807,31 +835,44 @@ private fun SearchSection(browse: TvBrowseModels, onPlay: (TvCard, List<TvCard>)
     val field = remember { FocusRequester() }
     val bar = remember { FocusRequester() }
     val filterPills = remember { FocusRequester() }
-    // From Home's search bar: straight into the field, keyboard up.
+    val firstKey = remember { FocusRequester() }
+    // The on-screen keyboard is up until a search runs; pressing the search bar brings it back.
+    var keyboard by remember { mutableStateOf(query.isBlank()) }
+    // From Home's search bar or the sidebar: straight onto the keyboard's first letter. Back
+    // from a video to the results, focus goes to the tile played instead (the keyboard is down).
     LaunchedEffect(typeNow) {
-        if (typeNow) {
-            requestFocusSoon(field)
-            onTyping()
-        }
+        if (typeNow) keyboard = true
+        if (keyboard) requestFocusSoon(firstKey)
+        if (typeNow) onTyping()
     }
     val filters by browse.searchFilters.collectAsStateWithLifecycle()
     var rows by remember { mutableStateOf(com.hhst.youtubelite.data.media.SearchRowSet(emptyList(), emptyList())) }
+    /** Bumped when a recent search is removed, so the list reads again. */
+    var historyEdits by remember { mutableIntStateOf(0) }
     // Recent searches and YouTube's suggestions for what's typed, a moment after typing stops.
-    LaunchedEffect(typed) {
+    LaunchedEffect(typed, historyEdits) {
         kotlinx.coroutines.delay(if (typed.isBlank()) 0L else SUGGEST_DELAY_MS)
         rows = runCatching { browse.searchRows(typed) }.getOrNull() ?: rows
     }
     val runSearch: (String) -> Unit = { text ->
-        typed = text
-        // The suggestion just pressed is about to leave the screen: focus moves to the filters,
-        // which are always there, one step above the results.
-        runCatching { filterPills.requestFocus() }
-        browse.search(text)
+        if (text.isNotBlank()) {
+            typed = text
+            keyboard = false
+            // The key or suggestion just pressed is about to leave the screen: focus moves to
+            // the filters, which are always there, one step above the results.
+            runCatching { filterPills.requestFocus() }
+            browse.search(text)
+        }
+    }
+    val openKeyboard: () -> Unit = {
+        keyboard = true
+        runCatching { firstKey.requestFocus() }
     }
     Column(Modifier.fillMaxSize()) {
       Row(Modifier.padding(start = 40.dp, top = 28.dp, end = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Surface(
-            onClick = { runCatching { field.requestFocus() } },
+            // The remote's keyboard first, as on YouTube TV; its keyboard key opens the TV's own.
+            onClick = openKeyboard,
             modifier = Modifier.widthIn(max = 720.dp).weight(1f, fill = false).focusRequester(bar),
             shape = ClickableSurfaceDefaults.shape(com.hhst.youtubelite.tv.TvMenu.RowShape),
             colors = ClickableSurfaceDefaults.colors(containerColor = TvColors.Frost, focusedContainerColor = TvColors.Frost),
@@ -866,16 +907,35 @@ private fun SearchSection(browse: TvBrowseModels, onPlay: (TvCard, List<TvCard>)
         VoiceButton(onHeard = runSearch)
       }
         SearchFilterPills(filters, browse::filterSearch, Modifier.padding(start = 40.dp, top = 14.dp), first = filterPills)
-        val showRows = query.isBlank() || typed.trim() != query
-        if (showRows && (rows.history.isNotEmpty() || rows.suggestions.isNotEmpty())) {
-            SearchRows(rows.history, rows.suggestions, runSearch, Modifier.padding(start = 40.dp, top = 18.dp, end = 48.dp))
+        if (keyboard || typed.trim() != query) {
+            Row(Modifier.fillMaxSize().padding(start = 40.dp, top = 18.dp, end = 48.dp)) {
+                SearchKeyboard(onKey = { key ->
+                    when (key) {
+                        TvKey.Search -> runSearch(typed.trim())
+                        TvKey.System -> runCatching { field.requestFocus() }
+                        else -> typed = typeKey(typed, key)
+                    }
+                }, first = firstKey)
+                Spacer(Modifier.width(32.dp))
+                if (rows.history.isEmpty() && rows.suggestions.isEmpty()) {
+                    Text(if (typed.isBlank()) "Type with the remote, press the mic, or use your phone's keyboard from the Google TV app."
+                        else "No suggestions for \"${typed.trim()}\" yet. Press Search to look it up.",
+                        style = MaterialTheme.typography.bodyLarge, color = TvColors.Muted, modifier = Modifier.padding(top = 8.dp))
+                } else {
+                    SearchSuggestionList(rows.history.take(MAX_SEARCH_ROWS), rows.suggestions.take((MAX_SEARCH_ROWS - rows.history.size).coerceAtLeast(3)),
+                        onPick = runSearch,
+                        onRemove = { entry ->
+                            browse.removeSearch(entry)
+                            historyEdits++
+                        },
+                        modifier = Modifier.weight(1f))
+                }
+            }
         } else if (query.isNotBlank()) {
             key(browse.searchResults) {
                 CardGrid("Results for \"$query\"", browse.searchResults, onPlay = onPlay, onOpen = onOpen,
                     placeKey = searchPlace(query, filters))
             }
-        } else {
-            Message("Type with the remote, press the mic, or use your phone's keyboard from the Google TV app.")
         }
     }
 }
@@ -978,6 +1038,8 @@ private const val EXIT_WINDOW_MS = 2_500L
 /** Sections with a list to read again; the rest have nothing to refresh. */
 private val REFRESHABLE by lazy { SIDEBAR_GROUPS.flatten().toSet() - setOf(TvSection.Search, TvSection.Phone) }
 private const val SUGGEST_DELAY_MS = 300L
+/** Rows beside the search keyboard: as many as fit next to it on a 540 dp screen. */
+private const val MAX_SEARCH_ROWS = 7
 /**
  * The sidebar's groups, top to bottom, with a line between them; Settings sits under them at the
  * bottom. Your channels are the left side of Subscriptions, and History, Playlists, Watch later

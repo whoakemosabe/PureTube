@@ -1,0 +1,178 @@
+package com.hhst.youtubelite.tv
+
+import android.os.SystemClock
+import android.view.KeyEvent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import com.hhst.youtubelite.tv.browse.TvCard
+import com.hhst.youtubelite.ui.design.Artwork
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/**
+ * When the remote was last touched, and whether the screensaver is up. The activity reports
+ * every key here before anything else sees it; a key that wakes the screensaver does only
+ * that (its press and its release are both used up), so it never also clicks what's behind.
+ */
+internal object TvIdle {
+    private val _lastInput = MutableStateFlow(SystemClock.elapsedRealtime())
+    val lastInput: StateFlow<Long> = _lastInput.asStateFlow()
+    private val _showing = MutableStateFlow(false)
+    val showing: StateFlow<Boolean> = _showing.asStateFlow()
+    /** The key that woke the screensaver; its release is used up too. */
+    private var wakeKey: Int? = null
+
+    /** Coming back to the app counts as using it: the screensaver waits its full time again. */
+    fun touch(now: Long = SystemClock.elapsedRealtime()) {
+        _lastInput.value = now
+        _showing.value = false
+    }
+
+    fun show() { _showing.value = true }
+    fun hide() { _showing.value = false }
+
+    /** True when the key was used up waking the screensaver. */
+    fun onKey(keyCode: Int, action: Int, now: Long = SystemClock.elapsedRealtime()): Boolean {
+        // Volume belongs to the TV: it works with the screensaver up and doesn't wake it.
+        if (keyCode in PASS_THROUGH) return false
+        _lastInput.value = now
+        if (action == KeyEvent.ACTION_DOWN && _showing.value) {
+            _showing.value = false
+            wakeKey = keyCode
+            return true
+        }
+        if (wakeKey == keyCode) {
+            if (action == KeyEvent.ACTION_UP) wakeKey = null
+            return true
+        }
+        return false
+    }
+
+    /** How long until the screensaver is due, counted from the last key. */
+    fun untilDue(now: Long = SystemClock.elapsedRealtime()): Long = (_lastInput.value + SCREENSAVER_IDLE_MS - now).coerceAtLeast(0L)
+
+    private val PASS_THROUGH = setOf(KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE)
+}
+
+/**
+ * Whether the screen must stay on: while a video plays, and with the screensaver on, from the
+ * last key until the screensaver has run [SCREENSAVER_MAX_MS]. After that the TV's own
+ * screensaver and sleep take over, so an idle TV still turns itself off.
+ */
+internal fun keepScreenOn(playing: Boolean, screensaver: Boolean, lastInput: Long, now: Long): Boolean =
+    playing || (screensaver && now - lastInput < SCREENSAVER_IDLE_MS + SCREENSAVER_MAX_MS)
+
+/**
+ * The screensaver: after [SCREENSAVER_IDLE_MS] without a key while nothing plays, thumbnails
+ * from Home fill the screen one after another, slowly drifting, under the clock, with each
+ * video's name. Any key brings back the screen as it was.
+ */
+@Composable
+internal fun TvScreensaverHost(enabled: Boolean, allowed: Boolean, dataSaver: Boolean, cards: () -> List<TvCard>) {
+    val lastInput by TvIdle.lastInput.collectAsStateWithLifecycle()
+    val showing by TvIdle.showing.collectAsStateWithLifecycle()
+    LaunchedEffect(enabled, allowed, lastInput) {
+        if (!enabled || !allowed) {
+            TvIdle.hide()
+            return@LaunchedEffect
+        }
+        delay(TvIdle.untilDue())
+        TvIdle.show()
+        // Long enough: the TV's own screensaver and sleep take it from here.
+        delay(SCREENSAVER_MAX_MS)
+        TvIdle.hide()
+    }
+    AnimatedVisibility(showing && enabled && allowed, enter = fadeIn(tween(FADE_MS)), exit = fadeOut(tween(FADE_MS / 2))) {
+        Screensaver(remember { screensaverCards(cards()) }, dataSaver)
+    }
+}
+
+/** The tiles worth showing: wide videos with a picture, each once, shuffled so it isn't always Home's order. */
+internal fun screensaverCards(cards: List<TvCard>, seed: Long = SystemClock.elapsedRealtime()): List<TvCard> =
+    cards.filter { it.videoId != null && !it.short && it.artwork.isNotBlank() }.distinctBy { it.videoId }
+        .shuffled(kotlin.random.Random(seed)).take(MAX_PICTURES)
+
+@Composable
+private fun Screensaver(cards: List<TvCard>, dataSaver: Boolean) {
+    var index by remember { mutableIntStateOf(0) }
+    LaunchedEffect(cards) {
+        if (cards.size < 2) return@LaunchedEffect
+        while (true) {
+            delay(PICTURE_MS)
+            index = (index + 1) % cards.size
+        }
+    }
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        Crossfade(cards.getOrNull(index), animationSpec = tween(CROSSFADE_MS), label = "screensaver") { card ->
+            if (card != null) Picture(card, dataSaver)
+        }
+    }
+}
+
+@Composable
+private fun Picture(card: TvCard, dataSaver: Boolean) {
+    // A slow push in and across, a little different for each picture.
+    var started by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { started = true }
+    val drift by animateFloatAsState(if (started) 1f else 0f, tween(PICTURE_MS.toInt() + CROSSFADE_MS, easing = LinearEasing), label = "drift")
+    val direction = if ((card.videoId?.hashCode() ?: 0) % 2 == 0) 1f else -1f
+    Box(Modifier.fillMaxSize()) {
+        // The full-size picture where there is one, as Home's hero does.
+        val big = card.videoId?.takeUnless { dataSaver }?.let { "https://i.ytimg.com/vi/$it/maxresdefault.jpg" }
+        Artwork(big ?: card.artwork, fallback = card.artwork.takeIf { big != null }, modifier = Modifier.fillMaxSize().graphicsLayer {
+            val scale = 1.08f + 0.06f * drift
+            scaleX = scale
+            scaleY = scale
+            translationX = direction * size.width * 0.02f * (drift - 0.5f)
+        })
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f))))
+        Column(Modifier.align(Alignment.BottomStart).padding(start = 56.dp, bottom = 48.dp).widthIn(max = 640.dp)) {
+            Text(card.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = TvColors.Text,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            card.author?.takeIf(String::isNotBlank)?.let {
+                Spacer(Modifier.height(4.dp))
+                Text(it, style = MaterialTheme.typography.titleMedium, color = TvColors.Text.copy(alpha = 0.8f), maxLines = 1)
+            }
+        }
+    }
+}
+
+internal const val SCREENSAVER_IDLE_MS = 3 * 60_000L
+internal const val SCREENSAVER_MAX_MS = 30 * 60_000L
+private const val PICTURE_MS = 12_000L
+private const val CROSSFADE_MS = 1_500
+private const val FADE_MS = 800
+private const val MAX_PICTURES = 40

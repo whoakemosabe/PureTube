@@ -118,6 +118,8 @@ internal interface TvBrowseSource {
     /** Your recent searches, then YouTube's suggestions for [query]. */
     suspend fun searchRows(query: String): SearchRowSet = SearchRowSet(emptyList(), emptyList())
     fun recordSearch(query: String) {}
+    /** Takes one entry out of the recent searches. */
+    fun removeSearch(entry: String) {}
     /** Server-confirmed: returns only after Watch later took the video. */
     suspend fun saveToWatchLater(videoId: String) {}
     /** Tells YouTube you're not interested; false when the tile can't say that (no account, not a feed tile). */
@@ -174,6 +176,7 @@ internal class RepositoryTvBrowseSource(
 
     override suspend fun searchRows(query: String): SearchRowSet = repos.suggestions.rows(query)
     override fun recordSearch(query: String) = repos.suggestions.record(query)
+    override fun removeSearch(entry: String) = repos.suggestions.remove(entry)
 
     override suspend fun saveToWatchLater(videoId: String) = repos.saves.setContaining(WATCH_LATER, videoId, true)
 

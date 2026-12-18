@@ -98,6 +98,8 @@ internal fun TvMenuRow(
     /** Shorter rows for a small menu, such as the one under a sidebar section. */
     compact: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
+    /** Replaces [icon] with something of its own, such as an account's picture. */
+    leading: (@Composable () -> Unit)? = null,
 ) {
     // The focused row's label goes bold, so dark text on the white focus reads from the sofa.
     var focused by remember { mutableStateOf(false) }
@@ -123,6 +125,10 @@ internal fun TvMenuRow(
         Row(Modifier.fillMaxWidth().heightIn(min = if (compact) TvMenu.CompactRowHeight else TvMenu.RowHeight).padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 6.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically) {
             when {
+                leading != null -> {
+                    leading()
+                    Spacer(Modifier.width(gap))
+                }
                 icon != null -> {
                     AppIcon(icon, Modifier.size(24.dp), color = ink)
                     Spacer(Modifier.width(gap))

@@ -61,6 +61,8 @@ object PreferenceKeys {
     const val VOLUME_LEVELLING = "volume_levelling"
     /** TV: switch the screen's refresh rate to suit the video's frame rate. */
     const val MATCH_FRAME_RATE = "match_frame_rate"
+    /** TV: thumbnails from Home fill the screen when the TV sits idle, instead of the system dimming it. */
+    const val TV_SCREENSAVER = "tv_screensaver"
     /** SponsorBlock's whole-video labels (sponsored, self-promotion, exclusive access) on thumbnails. */
     const val SPONSOR_LABELS = "sponsor_labels"
     /** Feed previews play with sound (unless other audio is playing); the card's sound button flips it. */
@@ -129,6 +131,7 @@ object PreferenceKeys {
         SKIP_SILENCE to false,
         VOLUME_LEVELLING to true,
         MATCH_FRAME_RATE to false,
+        TV_SCREENSAVER to true,
         SPONSOR_LABELS to true,
         SEARCH_HISTORY_PAUSED to false,
         FEED_PREVIEW_SOUND to true,

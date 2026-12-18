@@ -110,6 +110,8 @@ import kotlin.math.roundToInt
 internal fun TvApp(receiver: TvReceiver, engine: PlaybackApi, browse: TvBrowseModels, player: TvPlayerSession,
     account: String?, accountPhoto: String?, settings: TvSettingsStore, version: String, chat: LiveChatViewModel,
     captions: TvCaptionStyleStore,
+    accounts: com.hhst.youtubelite.tv.browse.TvAccounts,
+    onAccount: (com.hhst.youtubelite.tv.browse.TvAccountPick) -> Unit,
     onSignOut: () -> Unit, openSignIn: () -> TvSignInSession, onOpenDownloads: () -> Unit,
     onDownload: (videoId: String, title: String, author: String?, artwork: String?) -> Unit, onExit: () -> Unit) {
     var signingIn by remember { mutableStateOf(false) }
@@ -162,7 +164,12 @@ internal fun TvApp(receiver: TvReceiver, engine: PlaybackApi, browse: TvBrowseMo
             // Watching on the TV alone, the next video follows, like YouTube's autoplay: a
             // "Play next" pick, the next one in the playlist or Shorts, else the top recommendation.
             val autoplay = !hasPhone && player.sleptOn != videoId && values[PreferenceKeys.ENABLE_AUTOPLAY] != false
-            val nextUp = if (!snapshot.ended || !autoplay) null else
+            // The Up next card comes in over the last seconds of the video, as on YouTube TV,
+            // not only once it has ended. The sleep timer's "End of video" stops there instead.
+            val nearEnd by remember { derivedStateOf { upNextLead(snapshotState.value) } }
+            val sleep by player.sleep.collectAsStateWithLifecycle()
+            val leadIn = nearEnd && sleep != SleepChoice.EndOfVideo
+            val nextUp = if (!(snapshot.ended || leadIn) || !autoplay) null else
                 playNext.firstOrNull() ?: following(true)
                     ?: relatedState.cards.firstOrNull { it.videoId != null && it.videoId != videoId }
             // About 20 s before the end, get the next video's streams so it starts at once.
@@ -178,6 +185,7 @@ internal fun TvApp(receiver: TvReceiver, engine: PlaybackApi, browse: TvBrowseMo
                 canSkip = hasPhone || currentQueue().isNotEmpty() || playNext.isNotEmpty(),
                 related = related,
                 nextUp = nextUp,
+                remainingMs = { live().let { if (it.ended) null else (it.durationMs - it.positionMs).coerceAtLeast(0L) } },
                 waitingForNext = snapshot.ended && autoplay && nextUp == null && relatedState.loading,
                 onPlayNext = { card -> play(card, if (card in playNext) emptyList() else currentQueue()) },
                 onSkip = { forward ->
@@ -203,7 +211,7 @@ internal fun TvApp(receiver: TvReceiver, engine: PlaybackApi, browse: TvBrowseMo
         } else {
             // The focused tile plays a silent preview after a moment, like Google TV's home screen.
             com.hhst.youtubelite.preview.FeedPreviewHost(focusDriven = true) {
-                TvBrowse(browse, link, account, accountPhoto, settings, version, onPlay = play,
+                TvBrowse(browse, link, account, accountPhoto, settings, version, accounts, onAccount, onPlay = play,
                     onPlayNext = { card -> playNext = playNext + card },
                     onForgetPhones = receiver.server::forgetPhones,
                     onSignOut = onSignOut, onSignIn = { signingIn = true }, onOpenDownloads = onOpenDownloads,
@@ -211,6 +219,15 @@ internal fun TvApp(receiver: TvReceiver, engine: PlaybackApi, browse: TvBrowseMo
             }
             if (tvUpdateWaiting()) TvUpdatePanel()
         }
+        // Idle with nothing playing (browsing, or a paused video): Home's pictures fill the
+        // screen. Not over the sign-in code, which waits for a phone for minutes on end.
+        val playing = snapshot.isPlaying || (snapshot.videoId != null && snapshot.userWantsPlay && !snapshot.ended)
+        TvScreensaverHost(
+            enabled = values[PreferenceKeys.TV_SCREENSAVER] != false,
+            allowed = !playing && !signingIn,
+            dataSaver = values[PreferenceKeys.DATA_SAVER] == true,
+            cards = { browse.list(com.hhst.youtubelite.tv.browse.TvSection.Home).state.value.cards },
+        )
     }
 }
 
@@ -243,6 +260,8 @@ private fun PlayerScreen(
     canSkip: Boolean,
     related: TvListModel,
     nextUp: TvCard?,
+    /** Time left in the video; null once it has ended. */
+    remainingMs: () -> Long?,
     waitingForNext: Boolean,
     onPlayNext: (TvCard) -> Unit,
     onSkip: (Boolean) -> Unit,
@@ -306,7 +325,9 @@ private fun PlayerScreen(
     LaunchedEffect(snapshot.error) { if (snapshot.error != null) controlsVisible = true }
     // Up next, as on YouTube TV: a countdown that Back or Cancel stops.
     var upNextCancelled by remember(snapshot.videoId) { mutableStateOf(false) }
-    val showUpNext = nextUp != null && !upNextCancelled
+    // Before the end it waits for the controls and panels to close, so it never pulls focus
+    // away from something you're using; once the video has ended it shows regardless.
+    val showUpNext = nextUp != null && !upNextCancelled && (snapshot.ended || (!controlsVisible && panel == null))
     val showEnd = snapshot.ended && !showUpNext && !waitingForNext
     LaunchedEffect(showUpNext, showEnd) { if (showUpNext || showEnd) { controlsVisible = false; panel = null; panelOrigin = null } }
     // The Captions button is there only for videos that have captions.
@@ -471,7 +492,7 @@ private fun PlayerScreen(
                     .padding(horizontal = 18.dp, vertical = 8.dp))
         }
         if (showUpNext && nextUp != null) {
-            UpNextCard(nextUp, onPlay = { onPlayNext(nextUp) }, onCancel = { upNextCancelled = true },
+            UpNextCard(nextUp, remainingMs, onPlay = { onPlayNext(nextUp) }, onCancel = { upNextCancelled = true },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(48.dp))
         } else if (showEnd) {
             EndCard(onReplay = { engine.seekTo(0L); engine.playOrPause() }, onBack = onStop, modifier = Modifier.align(Alignment.Center))
@@ -1104,12 +1125,24 @@ private fun TimeRow(live: () -> PlaybackSnapshot) {
 
 /** Up next with a countdown, as on YouTube TV; it plays when the count runs out. */
 @Composable
-private fun UpNextCard(card: TvCard, onPlay: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier) {
-    var left by remember(card.key) { mutableIntStateOf(UP_NEXT_SECONDS) }
+private fun UpNextCard(card: TvCard, remainingMs: () -> Long?, onPlay: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier) {
+    var left by remember(card.key) { mutableIntStateOf(remainingMs()?.let(::upNextSeconds) ?: UP_NEXT_SECONDS) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(card.key) {
         requestFocusSoon(focus)
-        while (left > 0) { delay(1_000L); left-- }
+        // Came in before the end: count down what's left of the video (a pause holds it),
+        // and the next one starts the moment this one ends.
+        var followedVideo = false
+        while (true) {
+            val remaining = remainingMs() ?: break
+            followedVideo = true
+            left = upNextSeconds(remaining)
+            delay(UP_NEXT_TICK_MS)
+        }
+        if (!followedVideo) {
+            // The video had already ended (the next pick arrived late): a short countdown.
+            while (left > 0) { delay(1_000L); left-- }
+        }
         onPlay()
     }
     Column(modifier.width(380.dp).background(Color(0xE6181818), RoundedCornerShape(18.dp)).padding(18.dp)) {
@@ -1415,4 +1448,21 @@ private const val FOCUS_TRIES = 60
 private const val CONTROLS_HIDE_MS = 5_000L
 private const val HIDDEN_SEEK_SETTLE_MS = 350L
 private const val UP_NEXT_SECONDS = 8
+private const val UP_NEXT_TICK_MS = 250L
+/** The Up next card comes in this long before the end... */
+internal const val UP_NEXT_LEAD_MS = 10_000L
+/** ...of a video at least this long; a shorter one (a Short) gets it once it has ended. */
+internal const val UP_NEXT_MIN_VIDEO_MS = 60_000L
+
+/** Whether the Up next card should be on screen already, while the video still plays its last seconds. */
+internal fun upNextLead(s: PlaybackSnapshot): Boolean {
+    if (s.isLive || s.ended || s.durationMs < UP_NEXT_MIN_VIDEO_MS) return false
+    // Looping the video or pausing at its end means nothing follows it.
+    if (s.loopMode != com.hhst.youtubelite.player.engine.LoopMode.QUEUE_NEXT &&
+        s.loopMode != com.hhst.youtubelite.player.engine.LoopMode.QUEUE_RANDOM) return false
+    return s.durationMs - s.positionMs in 1..UP_NEXT_LEAD_MS
+}
+
+/** Whole seconds left, rounded up, so the card says 1 until the very end and never 0 early. */
+internal fun upNextSeconds(remainingMs: Long): Int = ((remainingMs.coerceAtLeast(0L) + 999L) / 1000L).toInt()
 private const val QUEUE_PREFETCH = 3

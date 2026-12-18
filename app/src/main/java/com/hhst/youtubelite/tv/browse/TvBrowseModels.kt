@@ -190,6 +190,8 @@ internal class TvBrowseModels(private val scope: CoroutineScope, private val sou
 
     suspend fun searchRows(text: String) = source.searchRows(text)
 
+    fun removeSearch(entry: String) = source.removeSearch(entry)
+
     private val subscriptions = mutableMapOf<String, Boolean>()
     private val _menuSubscribed = MutableStateFlow<Boolean?>(null)
     /** For the open tile menu: whether its channel is subscribed; null while looking it up. */
