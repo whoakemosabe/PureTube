@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
@@ -59,6 +60,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -772,12 +774,21 @@ internal fun VideoTile(card: TvCard, onClick: () -> Unit, onFocused: () -> Unit 
                 }
             }
         }
-        // Every tile is the same height whatever its text: two title lines and one line under them
-        // are always kept, so a row never grows or shrinks as tiles scroll through it.
-        Text(title, color = TvColors.Text, style = MaterialTheme.typography.titleSmall, minLines = 2, maxLines = 2,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
-        Text(card.subtitle, color = TvColors.Muted, style = MaterialTheme.typography.bodySmall, minLines = 1, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+        // Every tile is the same height whatever its text: an unseen two-line title and one line under
+        // it hold the room, so a row never grows or shrinks as tiles scroll through it. The real text
+        // sits on top, so a one-line title has its views line right under it and the spare room below.
+        Box {
+            Column(Modifier.alpha(0f).clearAndSetSemantics {}) {
+                Text(" ", style = MaterialTheme.typography.titleSmall, minLines = 2, maxLines = 2, modifier = Modifier.padding(top = 10.dp))
+                Text(" ", style = MaterialTheme.typography.bodySmall, minLines = 1, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
+            }
+            Column {
+                Text(title, color = TvColors.Text, style = MaterialTheme.typography.titleSmall, maxLines = 2,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
+                Text(card.subtitle, color = TvColors.Muted, style = MaterialTheme.typography.bodySmall, minLines = 1, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+            }
+        }
     }
 }
 
