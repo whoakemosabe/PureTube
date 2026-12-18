@@ -41,8 +41,13 @@ jobs:
             -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect \
             -Pandroid.experimental.testOptions.managedDevices.setupTimeoutMinutes=20 \
             --max-workers=4 "-Dorg.gradle.jvmargs=-Xmx5g -Dfile.encoding=UTF-8"
-          # The managed device clears its outputs on the next run: keep the profile.
-          mkdir -p recorded && find baselineprofile/build -name '*-baseline-prof.txt' -exec cp {} recorded/ \;
+          # What ran, for the log: a run with no tests or a skipped test records nothing.
+          find baselineprofile/build -name 'TEST-*.xml' -exec grep -ho '<testsuite [^>]*>' {} + || true
+          find baselineprofile/build -name 'TEST-*.xml' -exec grep -hA3 '<skipped\|<failure' {} + | head -40 || true
+          # The managed device clears its outputs on the next run: keep the profile and the reports.
+          mkdir -p recorded
+          find baselineprofile/build -name '*-prof.txt' -print -exec cp {} recorded/ \;
+          cp -r baselineprofile/build/outputs recorded/outputs 2>/dev/null || true
 
       - name: Collect the profile
         shell: bash
@@ -95,6 +100,7 @@ jobs:
           PY
 
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: startup-profile
           path: |

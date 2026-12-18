@@ -9,6 +9,9 @@ on:
     branches: ["**"]
     paths-ignore:
       - "**.md"
+      # The profile recorder and its workflow don't go into the APK: no release for them alone.
+      - "baselineprofile/**"
+      - ".github/workflows/startup-profile.yml"
   workflow_dispatch:
 
 permissions:
