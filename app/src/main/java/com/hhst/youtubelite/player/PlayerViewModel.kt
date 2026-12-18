@@ -130,6 +130,9 @@ class PlayerViewModel(
 
     /** Live-scrub anchor: position captured on the first preview of a scrub. */
     private var scrubAnchorMs: Long? = null
+    private var scrubFramesActive = false
+    private var lastScrubSeekAt = Long.MIN_VALUE / 2
+    private var lastScrubSeekMs = -1L
 
     /** Supersedes in-flight cast-handoff waiters when a newer play/close wins. */
     internal var playbackRequestSeq = 0
@@ -731,6 +734,7 @@ class PlayerViewModel(
             ?: _positionState.longValue.also { scrubAnchorMs = it }
         val target = scrubTarget(anchor + offsetMs)
         _gestureState.value = GestureUi.Scrub(targetMs = target, deltaMs = target - anchor, frame = previewFrame(target))
+        scrubFrame(target)
     }
 
     override fun onScrubCommit(offsetMs: Long) {
@@ -742,23 +746,51 @@ class PlayerViewModel(
         autoplayRequestId.incrementAndGet()
         haptics?.perform(HapticsController.Event.SELECTION)
         engine.seekTo(scrubTarget(anchor + offsetMs))
+        endScrubFrames()
     }
 
     override fun onTimeBarPreview(targetMs: Long?) {
         if (targetMs == null) {
             _gestureState.value = null
             _uiState.update { it.copy(scrubbing = false) }
+            endScrubFrames()
             return
         }
         val target = scrubTarget(targetMs)
         val delta = target - _positionState.longValue
         _gestureState.value = GestureUi.Scrub(targetMs = target, deltaMs = delta, frame = previewFrame(target))
         _uiState.update { it.copy(scrubbing = true) }
+        scrubFrame(target)
     }
 
     override fun onTimeBarCommit() {
         _gestureState.value = null
         _uiState.update { it.copy(scrubbing = false) }
+        endScrubFrames()
+    }
+
+    /**
+     * Shows the real frame under the finger: scrubbing mode on, then a seek at most every
+     * [SCRUB_SEEK_INTERVAL_MS] while the target moves. The release seek still lands as before.
+     */
+    private fun scrubFrame(targetMs: Long) {
+        if (!scrubFramesActive) {
+            scrubFramesActive = true
+            engine.setScrubbing(true)
+        }
+        val now = SystemClock.uptimeMillis()
+        if (now - lastScrubSeekAt < SCRUB_SEEK_INTERVAL_MS || targetMs == lastScrubSeekMs) return
+        lastScrubSeekAt = now
+        lastScrubSeekMs = targetMs
+        engine.scrubTo(targetMs)
+    }
+
+    private fun endScrubFrames() {
+        if (!scrubFramesActive) return
+        scrubFramesActive = false
+        lastScrubSeekMs = -1L
+        lastScrubSeekAt = Long.MIN_VALUE / 2
+        engine.setScrubbing(false)
     }
 
     private fun previewFrame(targetMs: Long): com.hhst.youtubelite.extractor.StoryboardFrame? {
@@ -1309,6 +1341,8 @@ class PlayerViewModel(
 
     companion object {
         private const val SEEK_ACCUM_WINDOW_MS = 600L
+        /** Scrubbing-mode seeks while dragging; Media3 drops a seek still decoding when a newer one lands. */
+        private const val SCRUB_SEEK_INTERVAL_MS = 60L
         private const val KEY_RESIZE = "player:resize_mode"
         internal const val KEY_SUBTITLE_STYLE = "player:subtitle_style"
 

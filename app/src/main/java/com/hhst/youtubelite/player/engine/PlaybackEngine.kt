@@ -1060,6 +1060,16 @@ class PlaybackEngine(
         p.seekTo(target.coerceAtLeast(0L))
     }
 
+    override fun setScrubbing(active: Boolean) {
+        if (castPlayer != null && active) return
+        if (player.isScrubbingModeEnabled != active) player.setScrubbingModeEnabled(active)
+    }
+
+    override fun scrubTo(positionMs: Long) {
+        if (castPlayer != null || !player.isScrubbingModeEnabled) return
+        seekTo(positionMs)
+    }
+
     override fun seekRelative(offsetMs: Long) {
         seekTo(activePlayer().currentPosition + offsetMs)
     }

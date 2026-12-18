@@ -111,6 +111,14 @@ interface PlaybackApi {
     /** Publish the formats selected for the receiver, independently of the paused local tracks. */
     fun markReceiverSource(source: CastSource) = markReceiverIdentity(source.videoId, source.title, source.author)
     fun seekTo(positionMs: Long)
+    /**
+     * Scrubbing mode while a finger drags the time bar or swipes to seek: the video
+     * itself shows the frame under the finger (Media3 scrubbing mode), not only the
+     * storyboard bubble. Local playback only; a cast receiver ignores it.
+     */
+    fun setScrubbing(active: Boolean) {}
+    /** A seek inside [setScrubbing]; dropped when scrubbing mode is off. */
+    fun scrubTo(positionMs: Long) {}
     fun seekRelative(offsetMs: Long)
     fun setSpeed(speed: Float)
     /** True while a long-press 2x hold owns speed (must not persist as the user rate). */

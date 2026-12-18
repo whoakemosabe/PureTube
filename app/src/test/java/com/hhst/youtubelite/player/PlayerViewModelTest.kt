@@ -602,6 +602,22 @@ class PlayerViewModelTest {
         assertEquals(null, (viewModel.gestureState.value as GestureUi.Scrub).frame)
     }
 
+    @Test fun seekBarDragScrubsTheVideoAndEndsScrubbingOnRelease() {
+        bindViewModel()
+        viewModel.openVideo(watchId)
+        engine.settle(watchId, 0)
+        engine.withStoryboard(null, 200_000)
+        viewModel.onTimeBarPreview(60_000)
+        assertEquals(listOf(true), engine.scrubbingChanges)
+        assertEquals(listOf(60_000L), engine.scrubSeeks)
+        // A second move inside the throttle window waits for the next one.
+        viewModel.onTimeBarPreview(61_000)
+        assertEquals(listOf(60_000L), engine.scrubSeeks)
+        viewModel.onTimeBarPreview(null)
+        viewModel.onTimeBarCommit()
+        assertEquals(listOf(true, false), engine.scrubbingChanges)
+    }
+
     @Test fun reopeningPreservesPausedPlaybackAndPosition() {
         bindViewModel()
         viewModel.openVideo(watchId)
@@ -1207,6 +1223,10 @@ class PlayerViewModelTest {
             private set
         override fun setVideoVisible(visible: Boolean) { outputVisible = visible }
         override fun setAudioOnly(enabled: Boolean) { audioOnlyEnabled = enabled }
+        val scrubbingChanges = mutableListOf<Boolean>()
+        val scrubSeeks = mutableListOf<Long>()
+        override fun setScrubbing(active: Boolean) { scrubbingChanges += active }
+        override fun scrubTo(positionMs: Long) { scrubSeeks += positionMs }
 
         fun fail(report: com.hhst.youtubelite.diagnostics.PlaybackFailureReport) {
             _snapshot.value = _snapshot.value.copy(error = report.summary, failureReport = report,
