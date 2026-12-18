@@ -267,8 +267,10 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew :app:lintDebug --max-workers=4 > /dev/null 2>&1 || true
-          f=$(ls app/build/reports/lint-results-debug.txt app/build/reports/lint.txt 2>/dev/null | head -1)
+          # ls exits 2 when one of the two names is missing and grep exits 1 on no match; with
+          # pipefail either one used to fail the step, so the report never showed.
+          f=$(ls app/build/reports/lint-results-debug.txt app/build/reports/lint.txt 2>/dev/null | head -1 || true)
           [ -n "$f" ] || { echo "::warning::No lint report"; exit 0; }
-          summary=$(grep -E '^[0-9]+ errors?, [0-9]+ warnings?' "$f" | tail -1)
+          summary=$(grep -E '^[0-9]+ errors?, [0-9]+ warnings?' "$f" | tail -1 || true)
           echo "::notice title=Lint::${summary:-No issues}"
           { echo '### Lint'; echo '```'; head -300 "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
