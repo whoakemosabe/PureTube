@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalInspectionMode
 import org.koin.java.KoinJavaComponent.get
 import com.hhst.youtubelite.preview.PreviewLayer
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -19,7 +20,8 @@ import androidx.compose.ui.layout.boundsInWindow
  */
 @Composable
 fun rememberDeArrowTitle(videoId: String?, original: String): String {
-    if (videoId.isNullOrBlank()) return original
+    // Previews and screenshot tests have no app services or network: show YouTube's own.
+    if (videoId.isNullOrBlank() || LocalInspectionMode.current) return original
     val service = remember { get<DeArrowService>(DeArrowService::class.java) }
     val enabled by service.titlesEnabled.collectAsState()
     var replaced by remember(videoId, original) { mutableStateOf<String?>(null) }
@@ -35,7 +37,8 @@ fun rememberDeArrowTitle(videoId: String?, original: String): String {
 
 @Composable
 fun rememberDeArrowArtwork(videoId: String?, original: String): String {
-    if (videoId.isNullOrBlank()) return original
+    // Previews and screenshot tests have no app services or network: show YouTube's own.
+    if (videoId.isNullOrBlank() || LocalInspectionMode.current) return original
     val service = remember { get<DeArrowService>(DeArrowService::class.java) }
     val enabled by service.thumbnailsEnabled.collectAsState()
     var replaced by remember(videoId, original) { mutableStateOf<String?>(null) }

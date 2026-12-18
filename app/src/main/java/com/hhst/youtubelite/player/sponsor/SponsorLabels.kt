@@ -147,7 +147,8 @@ class SponsorLabels(
 /** The whole-video label for [videoId] when the setting is on, else null. */
 @Composable
 fun rememberSponsorLabel(videoId: String?): String? {
-    if (videoId.isNullOrBlank()) return null
+    // Previews and screenshot tests have no app services or network.
+    if (videoId.isNullOrBlank() || androidx.compose.ui.platform.LocalInspectionMode.current) return null
     val service = remember { get<SponsorLabels>(SponsorLabels::class.java) }
     val enabled by service.enabled.collectAsState()
     var label by remember(videoId) { mutableStateOf<String?>(null) }

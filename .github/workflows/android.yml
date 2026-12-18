@@ -228,7 +228,7 @@ jobs:
     name: Lint report
     # Android's own checks, as a report only: never blocks or delays a release.
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     continue-on-error: true
     steps:
       - uses: actions/checkout@v6
@@ -274,3 +274,46 @@ jobs:
           summary=$(grep -E '^[0-9]+ errors?, [0-9]+ warnings?' "$f" | tail -1 || true)
           echo "::notice title=Lint::${summary:-No issues}"
           { echo '### Lint'; echo '```'; head -300 "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Screenshot tests
+        # Renders Home, Search and Watch at phone, foldable and tablet sizes on the JVM and compares
+        # them with app/src/screenshotTestDefaultDebug/reference. Report only, like lint: a changed
+        # picture shows here (with the diff report uploaded below) but never blocks a release.
+        # After an intended look change, refresh the pictures with
+        # ./gradlew :app:updateDebugScreenshotTestDefaultTestSuite and commit them.
+        shell: bash
+        run: |
+          if ./gradlew :app:testDebugScreenshotTestDefaultTestSuite --max-workers=4 > screenshots.log 2>&1; then
+            echo "::notice title=Screenshots::All screenshots match"
+          else
+            echo "::warning title=Screenshots::Some screenshots changed. See the screenshot-report artifact."
+            tail -30 screenshots.log
+          fi
+
+      - name: Upload screenshot report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshot-report
+          path: app/build/reports/tests/testDebugScreenshotTestDefaultTestSuite/
+          if-no-files-found: ignore
+
+      - name: Unit test coverage
+        # JaCoCo line coverage for the unit tests, as a report only.
+        shell: bash
+        run: |
+          ./gradlew :app:createDebugUnitTestCoverageReport -Pcoverage --max-workers=4 \
+            -Pkotlin.compiler.execution.strategy=in-process "-Dorg.gradle.jvmargs=-Xmx5g -Dfile.encoding=UTF-8" > coverage.log 2>&1 || true
+          x=$(ls app/build/reports/coverage/test/debug/report.xml 2>/dev/null || true)
+          [ -n "$x" ] || { echo "::warning::No coverage report"; tail -20 coverage.log; exit 0; }
+          pct=$(grep -o '<counter type="LINE" missed="[0-9]*" covered="[0-9]*"/>' "$x" | tail -1 | awk -F'"' '{ printf "%.1f", 100 * $6 / ($4 + $6) }')
+          echo "::notice title=Coverage::Unit tests cover ${pct}% of lines"
+          { echo '### Unit test coverage'; echo "${pct}% of lines"; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: app/build/reports/coverage/test/debug/
+          if-no-files-found: ignore

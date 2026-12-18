@@ -86,8 +86,21 @@ android {
         }
         debug {
             isMinifyEnabled = false
+            // -Pcoverage turns on JaCoCo for the unit tests (createDebugUnitTestCoverageReport).
+            // Off by default so the normal test run stays as fast as before.
+            enableUnitTestCoverage = providers.gradleProperty("coverage").isPresent
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+        }
+        // Release code without shrinking, for recording the startup profile (:baselineprofile).
+        // Profile rules use the original class names, and R8 maps them when it builds a release.
+        create("benchmark") {
+            initWith(getByName("release"))
+            isMinifyEnabled = false
+            isShrinkResources = false
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".benchmark"
+            matchingFallbacks += listOf("release")
         }
         create("minifiedDebug") {
             initWith(getByName("release"))
@@ -135,6 +148,16 @@ android {
 
     testOptions {
         animationsDisabled = true
+        // Renders the @PreviewTest functions in src/screenshotTest on the JVM (no device) and
+        // compares them with the committed pictures in src/screenshotTestDefaultDebug/reference.
+        screenshotTests.create("screenshotTest") {
+            engineVersion = "0.0.1-alpha16"
+            targetVariants.add("debug")
+            dependencies {
+                implementation(libs.androidx.compose.ui.tooling)
+                implementation("com.android.tools.screenshot:screenshot-validation-api:0.0.1-alpha16")
+            }
+        }
         unitTests {
             isReturnDefaultValues = true
             all {
