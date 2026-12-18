@@ -107,21 +107,22 @@ object StreamSelection {
         return false
     }
 
-    fun filterBest(formats: List<Format>): List<Format> {
+    /** [hardwareAv1] false keeps AV1 last, for downloads that may be played on another device. */
+    fun filterBest(formats: List<Format>, hardwareAv1: Boolean = preferHardwareAv1): List<Format> {
         if (formats.isEmpty()) return emptyList()
         val pool = if (preferHdr) formats else formats.filterNot(::isHdr).ifEmpty { formats }
         val best = LinkedHashMap<String, Format>()
         for (f in pool) {
             val key = "${f.height}#${f.fps}"
             val prev = best[key]
-            if (prev == null || isBetter(f, prev)) best[key] = f
+            if (prev == null || isBetter(f, prev, hardwareAv1)) best[key] = f
         }
         return best.values.sortedWith(
             compareByDescending<Format> { it.height }.thenByDescending { it.fps },
         )
     }
 
-    internal fun isBetter(a: Format, b: Format): Boolean {
+    internal fun isBetter(a: Format, b: Format, hardwareAv1: Boolean = preferHardwareAv1): Boolean {
         if (a.requestPlan == null && b.requestPlan == null) {
             val potA = hasPoToken(a)
             val potB = hasPoToken(b)
@@ -131,8 +132,8 @@ object StreamSelection {
             val hdrA = isHdr(a)
             if (hdrA != isHdr(b)) return hdrA
         }
-        val pa = codecPriority(a.codec)
-        val pb = codecPriority(b.codec)
+        val pa = codecRank(a, hardwareAv1)
+        val pb = codecRank(b, hardwareAv1)
         if (pa != pb) return pa > pb
         if (a.fps != b.fps) return a.fps > b.fps
         return a.bitrate > b.bitrate
@@ -184,6 +185,24 @@ object StreamSelection {
         val end = url.indexOf('&', start).let { if (it < 0) url.length else it }
         return url.substring(start, end).ifEmpty { null }
     }
+
+    /**
+     * [codecPriority] for picking between formats of one height, except that AV1 comes
+     * first when this device decodes it in hardware: it looks the same as VP9 or H.264
+     * for roughly a fifth to a third less data. A software AV1 decoder never counts (see
+     * [CodecCapabilities.isDecodable]), and a decoder failure still drops the AV1 family.
+     */
+    internal fun codecRank(format: Format, hardwareAv1: Boolean = preferHardwareAv1): Int {
+        val priority = codecPriority(format.codec)
+        if (priority != AV1_PRIORITY || !hardwareAv1) return priority
+        return if (CodecCapabilities.isDecodable(format)) AV1_HARDWARE_RANK else priority
+    }
+
+    /** Off only in tests that pin the old codec order. */
+    @Volatile var preferHardwareAv1: Boolean = true
+
+    private const val AV1_PRIORITY = 1
+    private const val AV1_HARDWARE_RANK = 5
 
     fun codecPriority(codec: String?): Int {
         val lower = codec?.lowercase() ?: return 0

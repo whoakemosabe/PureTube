@@ -69,6 +69,28 @@ class StreamSelectionTest {
         )
 
     @Test
+    fun filterBest_hardwareAv1BeatsH264() {
+        CodecCapabilities.setDecodersForTest(mapOf(
+            "video/avc" to listOf(CodecCapabilities.Decoder(true) { true }),
+            "video/av01" to listOf(CodecCapabilities.Decoder(true) { true }),
+        ))
+        val av1 = format(1080, bitrate = 1_200_000, codec = "av01.0.08M.08")
+        val avc = format(1080, bitrate = 2_500_000, codec = "avc1.640028")
+        assertEquals("av01.0.08M.08", StreamSelection.filterBest(listOf(avc, av1)).single().codec)
+    }
+
+    @Test
+    fun filterBest_softwareAv1StaysLast() {
+        CodecCapabilities.setDecodersForTest(mapOf(
+            "video/avc" to listOf(CodecCapabilities.Decoder(true) { true }),
+            "video/av01" to listOf(CodecCapabilities.Decoder(false) { true }),
+        ))
+        val av1 = format(1080, codec = "av01.0.08M.08")
+        val avc = format(1080, codec = "avc1.640028")
+        assertEquals("avc1.640028", StreamSelection.filterBest(listOf(av1, avc)).single().codec)
+    }
+
+    @Test
     fun filterBest_dedupHeightFps_codecWins() {
         val highBitrate = format(720, bitrate = 5_000_000, codec = "av01")
         val lowBitrate = format(720, bitrate = 1_000_000, codec = "avc1")

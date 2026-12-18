@@ -162,7 +162,7 @@ object DownloadSelector {
 
     /** [qualityLabel] is a cap, not a preference, so retries keep the stored quality string. */
     private fun pickCappedVideo(formats: List<Format>, capHeight: Int, qualityLabel: String?): Format? {
-        val best = StreamSelection.filterBest(formats).filter { it.height <= capHeight }
+        val best = StreamSelection.filterBest(formats, hardwareAv1 = false).filter { it.height <= capHeight }
         if (best.isEmpty()) return null
         val fps = qualityLabel?.let { StreamSelection.parseFps(it) } ?: 0
         if (fps > 0) {
