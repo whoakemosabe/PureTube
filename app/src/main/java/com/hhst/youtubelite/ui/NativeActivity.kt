@@ -253,6 +253,22 @@ abstract class NativeActivity : ComponentActivity() {
         val pending = pendingVoiceIntent
         pendingVoiceIntent = null
         if (granted && pending != null && !isFinishing && !isDestroyed) startInProcessVoiceSearch(pending)
+        // Android stops showing the prompt after the second "Don't allow"; say where to turn it on.
+        else if (!granted && pending != null && !isFinishing && !isDestroyed &&
+            !shouldShowRequestPermissionRationale(android.Manifest.permission.RECORD_AUDIO)) microphoneBlocked()
+    }
+
+    private fun microphoneBlocked() {
+        android.app.AlertDialog.Builder(appDialogContext())
+            .setMessage(R.string.voice_microphone_blocked)
+            .setPositiveButton(R.string.settings_open_system_settings) { _, _ ->
+                runCatching {
+                    startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.fromParts("package", packageName, null)))
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     fun openVoiceSearch() {

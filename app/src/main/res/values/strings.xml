@@ -392,6 +392,8 @@
     <string name="a11y_search">Search</string>
     <string name="a11y_search_youtube">Search YouTube</string>
     <string name="a11y_voice_search">Search with your voice</string>
+    <string name="voice_microphone_blocked">Voice search needs the microphone, and it is turned off for Puretube. You can turn it on under Permissions in the system settings for Puretube.</string>
+    <string name="notification_permission_reason">Allow notifications so the playback controls can show while Puretube plays in the background.</string>
     <string name="a11y_clear_search">Clear search</string>
     <string name="a11y_submit_channel_search">Submit channel search</string>
     <string name="a11y_clear_channel_query">Clear channel query</string>

@@ -16,6 +16,11 @@ object NotificationPermission {
         ) {
             return
         }
+        // After one "Don't allow" Android wants a reason before asking again.
+        if (activity.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+            android.widget.Toast.makeText(activity, com.hhst.youtubelite.R.string.notification_permission_reason,
+                android.widget.Toast.LENGTH_LONG).show()
+        }
         AppLog.event(AppLog.Category.APP, "notification_permission_requested")
         activity.requestPermissions(
             arrayOf(Manifest.permission.POST_NOTIFICATIONS),
