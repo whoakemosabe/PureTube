@@ -27,7 +27,7 @@ import com.hhst.youtubelite.player.PlayerViewModel
 import com.hhst.youtubelite.player.QueueItem
 import com.hhst.youtubelite.player.QueueRepository
 import kotlinx.coroutines.*
-import fi.iki.elonen.NanoHTTPD
+import com.hhst.youtubelite.net.LanHttpServer
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -49,7 +49,7 @@ class PipAudioOnlyAndroidTest {
         val app = instrumentation.targetContext
         val audio = instrumentation.context.assets.open("player/audio-original/audio.ts").use { it.readBytes() }
         val video = instrumentation.context.assets.open("player/quality-recovery/360.ts").use { it.readBytes() }
-        val server = object : NanoHTTPD("127.0.0.1", 0) {
+        val server = object : LanHttpServer("127.0.0.1", 0) {
             override fun serve(session: IHTTPSession): Response = when (session.uri) {
                 "/master.m3u8" -> newFixedLengthResponse(Response.Status.OK, "application/vnd.apple.mpegurl", """
                     #EXTM3U

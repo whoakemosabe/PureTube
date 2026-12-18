@@ -10,9 +10,6 @@
 -keepattributes InnerClasses,EnclosingMethod
 -keepattributes *Annotation*
 
-# The cast proxy's HEAD reply reads NanoHTTPD's private Response.header and .contentLength by
-# name (LocalStreamProxy.nanoField). Without this, R8 renames them and every HEAD answers 500.
--keepclassmembers class fi.iki.elonen.NanoHTTPD$Response { <fields>; }
 
 -keep class com.hhst.youtubelite.player.QueueItem { <init>(...); <fields>; }
 -keep class com.hhst.youtubelite.player.QueueState { <init>(...); <fields>; }

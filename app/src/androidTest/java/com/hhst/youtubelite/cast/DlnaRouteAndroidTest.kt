@@ -22,7 +22,7 @@ class DlnaRouteAndroidTest {
     @Test fun openEndedProgressiveRangesReadBeyondTheProxyChunkLimit() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val bytes = ByteArray(4 * 1024 * 1024) { (it % 251).toByte() }
-        val upstream = object : fi.iki.elonen.NanoHTTPD("127.0.0.1", 0) {
+        val upstream = object : com.hhst.youtubelite.net.LanHttpServer("127.0.0.1", 0) {
             override fun serve(session: IHTTPSession): Response {
                 val range = session.headers["range"]?.removePrefix("bytes=")?.split('-')
                 val start = range?.firstOrNull()?.toIntOrNull() ?: 0
@@ -56,7 +56,7 @@ class DlnaRouteAndroidTest {
     @Test fun progressiveMediaWithoutDashIndicesSupportsRangeReads() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val bytes = CastVmFixture.bytes("cast-video.mp4")
-        val upstream = object : fi.iki.elonen.NanoHTTPD("127.0.0.1", 0) {
+        val upstream = object : com.hhst.youtubelite.net.LanHttpServer("127.0.0.1", 0) {
             override fun serve(session: IHTTPSession): Response {
                 val range = session.headers["range"]?.removePrefix("bytes=")?.split('-')
                 val start = range?.firstOrNull()?.toIntOrNull() ?: 0

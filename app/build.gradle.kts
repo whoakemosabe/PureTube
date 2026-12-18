@@ -270,7 +270,6 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.work.runtime.ktx)
-    implementation(libs.nanohttpd)
     implementation(libs.zxing.core)
     implementation(libs.upnpcast)
 

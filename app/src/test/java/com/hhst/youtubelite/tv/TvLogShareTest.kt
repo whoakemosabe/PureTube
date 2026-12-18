@@ -4,7 +4,7 @@ import com.google.zxing.BinaryBitmap
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
-import fi.iki.elonen.NanoHTTPD
+import com.hhst.youtubelite.net.LanHttpServer
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -34,7 +34,7 @@ class TvLogShareTest {
         val archive = File.createTempFile("log", ".zip").apply { writeBytes(byteArrayOf(1, 2, 3, 4)); deleteOnExit() }
         var now = 0L
         val server = TvLogShare.Server("127.0.0.1", archive, "/key123.zip") { now }
-        server.start(NanoHTTPD.SOCKET_READ_TIMEOUT, true)
+        server.start(LanHttpServer.SOCKET_READ_TIMEOUT, true)
         try {
             fun get(path: String): Pair<Int, ByteArray> {
                 val connection = URL("http://127.0.0.1:${server.listeningPort}$path").openConnection() as HttpURLConnection

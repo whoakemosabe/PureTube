@@ -172,7 +172,7 @@ class PlaybackEngine(
     @Volatile private var pendingExplicitStartMs: Long? = null
     private val refreshCastMutex = Mutex()
 
-    // refreshCastUrl (NanoHTTPD thread) reads both the fields above and the
+    // refreshCastUrl (proxy server thread) reads both the fields above and the
     // flag pair below: everything crossing that thread boundary is @Volatile.
     @Volatile internal var currentStream: Stream? = null
     @Volatile internal var currentMetadata: Metadata? = null

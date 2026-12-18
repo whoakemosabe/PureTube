@@ -10,7 +10,7 @@ import com.hhst.youtubelite.cast.protocol.CastV2Session
 import com.hhst.youtubelite.cast.protocol.Proto
 import com.hhst.youtubelite.extractor.Format
 import com.hhst.youtubelite.player.engine.CastSource
-import fi.iki.elonen.NanoHTTPD
+import com.hhst.youtubelite.net.LanHttpServer
 import okhttp3.OkHttpClient
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
@@ -27,7 +27,7 @@ class CastVmAndroidTest {
             InstrumentationRegistry.getArguments().getString("castVm") == "1")
         val video = CastVmFixture.bytes("cast-video.mp4")
         val audio = CastVmFixture.bytes("cast-audio.m4a")
-        val upstream = object : NanoHTTPD("127.0.0.1", 0) {
+        val upstream = object : LanHttpServer("127.0.0.1", 0) {
             override fun serve(session: IHTTPSession): Response {
                 val bytes = if (session.uri == "/v") video else audio
                 val mime = if (session.uri == "/v") "video/mp4" else "audio/mp4"

@@ -22,7 +22,7 @@ import com.hhst.youtubelite.player.datasource.AudioTrackIdentity
 import com.hhst.youtubelite.player.datasource.MediaSourceResolver
 import com.hhst.youtubelite.player.datasource.PlayerDataSource
 import com.hhst.youtubelite.player.sponsor.SponsorBlockManager
-import fi.iki.elonen.NanoHTTPD
+import com.hhst.youtubelite.net.LanHttpServer
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.*
@@ -147,7 +147,7 @@ class NamedAudioAndroidTest {
         val app = instrumentation.targetContext
         val audio = instrumentation.context.assets.open("player/audio-original/audio.ts").use { it.readBytes() }
         val requests = CopyOnWriteArrayList<String>()
-        val server = object : NanoHTTPD("127.0.0.1", 0) {
+        val server = object : LanHttpServer("127.0.0.1", 0) {
             override fun serve(session: IHTTPSession): Response {
                 requests += session.uri
                 return newFixedLengthResponse(Response.Status.OK, "video/mp2t", audio.inputStream(), audio.size.toLong())

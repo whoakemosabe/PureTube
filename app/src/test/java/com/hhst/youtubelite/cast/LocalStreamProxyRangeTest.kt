@@ -3,7 +3,7 @@
 package com.hhst.youtubelite.cast
 
 import android.content.ContextWrapper
-import fi.iki.elonen.NanoHTTPD
+import com.hhst.youtubelite.net.LanHttpServer
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.Assert.assertArrayEquals
@@ -95,14 +95,14 @@ class LocalStreamProxyRangeTest {
     @Test
     fun asHeadResponse_keepsGetContentLengthWithEmptyBody() {
         val body = "abcdef".toByteArray()
-        val get = NanoHTTPD.newFixedLengthResponse(
-            NanoHTTPD.Response.Status.OK,
+        val get = LanHttpServer.newFixedLengthResponse(
+            LanHttpServer.Response.Status.OK,
             "application/dash+xml",
             ByteArrayInputStream(body),
             body.size.toLong(),
         )
         val head = LocalStreamProxy.asHeadResponse(get)
-        assertEquals(body.size.toLong(), LocalStreamProxy.nanoContentLength(head))
+        assertEquals(body.size.toLong(), head.contentLength)
         assertEquals(0, head.data.available())
         assertEquals(body.size, get.data.available())
     }
@@ -110,7 +110,7 @@ class LocalStreamProxyRangeTest {
     @Test
     fun head_reportsSameContentLengthAsGet_forManifest() {
         val proxy = newProxy()
-        proxy.start(NanoHTTPD.SOCKET_READ_TIMEOUT, true)
+        proxy.start(LanHttpServer.SOCKET_READ_TIMEOUT, true)
         try {
             proxy.configure(
                 manifestXml = "abcdef",
@@ -140,7 +140,7 @@ class LocalStreamProxyRangeTest {
     @Test
     fun manifestRejectsAnUnrelatedHost() {
         val proxy = newProxy()
-        proxy.start(NanoHTTPD.SOCKET_READ_TIMEOUT, true)
+        proxy.start(LanHttpServer.SOCKET_READ_TIMEOUT, true)
         try {
             configureManifest(proxy, "video-one")
             val client = OkHttpClient()
@@ -161,7 +161,7 @@ class LocalStreamProxyRangeTest {
     @Test
     fun manifestUsesAnOpaqueMarkerStableOnlyForTheCurrentVideo() {
         val proxy = newProxy()
-        proxy.start(NanoHTTPD.SOCKET_READ_TIMEOUT, true)
+        proxy.start(LanHttpServer.SOCKET_READ_TIMEOUT, true)
         try {
             val url = proxy.proxyUrl("/manifest.mpd")
             fun marker(): String {

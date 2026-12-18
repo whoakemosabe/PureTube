@@ -1,6 +1,6 @@
 package com.hhst.youtubelite.cast
 
-import fi.iki.elonen.NanoHTTPD
+import com.hhst.youtubelite.net.LanHttpServer
 import org.junit.Assert.*
 import org.junit.Test
 import java.net.Socket
@@ -11,7 +11,7 @@ class BoundedProxyRunnerTest {
     @Test fun saturatedProxyClosesExcessConnectionsAndRecoversAfterTransfersFinish() {
         val entered = CountDownLatch(2)
         val release = CountDownLatch(1)
-        val server = object : NanoHTTPD("127.0.0.1", 0) {
+        val server = object : LanHttpServer("127.0.0.1", 0) {
             init { setAsyncRunner(BoundedProxyRunner(2)) }
             override fun serve(session: IHTTPSession): Response {
                 entered.countDown()
@@ -37,7 +37,7 @@ class BoundedProxyRunnerTest {
     @Test fun stopClosesActiveClientsAndTheRunnerSupportsRestart() {
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)
-        val server = object : NanoHTTPD("127.0.0.1", 0) {
+        val server = object : LanHttpServer("127.0.0.1", 0) {
             init { setAsyncRunner(BoundedProxyRunner(1)) }
             override fun serve(session: IHTTPSession): Response {
                 entered.countDown()

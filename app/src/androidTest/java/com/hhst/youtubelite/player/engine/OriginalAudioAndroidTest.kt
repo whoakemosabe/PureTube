@@ -16,7 +16,7 @@ import com.hhst.youtubelite.extractor.*
 import com.hhst.youtubelite.player.datasource.MediaSourceResolver
 import com.hhst.youtubelite.player.datasource.PlayerDataSource
 import com.hhst.youtubelite.player.sponsor.SponsorBlockManager
-import fi.iki.elonen.NanoHTTPD
+import com.hhst.youtubelite.net.LanHttpServer
 import kotlinx.coroutines.*
 import okhttp3.OkHttpClient
 import org.junit.Assert.*
@@ -30,7 +30,7 @@ class OriginalAudioAndroidTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val app = instrumentation.targetContext
         val audio = instrumentation.context.assets.open("player/audio-original/audio.ts").use { it.readBytes() }
-        val server = object : NanoHTTPD("127.0.0.1", 0) {
+        val server = object : LanHttpServer("127.0.0.1", 0) {
             override fun serve(session: IHTTPSession): Response = when (session.uri) {
                 "/master.m3u8" -> newFixedLengthResponse(Response.Status.OK, "application/vnd.apple.mpegurl", """
                     #EXTM3U

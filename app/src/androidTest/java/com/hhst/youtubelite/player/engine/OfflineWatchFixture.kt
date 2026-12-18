@@ -17,7 +17,7 @@ import com.hhst.youtubelite.extractor.Stream
 import com.hhst.youtubelite.extractor.VideoId
 import com.hhst.youtubelite.player.PlayerViewModel
 import com.hhst.youtubelite.player.QueueRepository
-import fi.iki.elonen.NanoHTTPD
+import com.hhst.youtubelite.net.LanHttpServer
 import java.io.Closeable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,7 +45,7 @@ internal class OfflineWatchFixture(val id: String = "menuTest001", refuseMedia: 
     private val originalExtractor = extractorField.get(engine)
     private val audio = instrumentation.context.assets.open("player/audio-original/audio.ts").use { it.readBytes() }
     private val video = instrumentation.context.assets.open(videoAsset).use { it.readBytes() }
-    private val server = object : NanoHTTPD("127.0.0.1", 0) {
+    private val server = object : LanHttpServer("127.0.0.1", 0) {
         override fun serve(session: IHTTPSession): Response = if (mediaRefused) {
             newFixedLengthResponse(Response.Status.FORBIDDEN, "text/plain", "Unavailable")
         } else when (session.uri) {

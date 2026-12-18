@@ -5,7 +5,7 @@ package com.hhst.youtubelite.cast
 import androidx.media3.extractor.ChunkIndex
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.util.concurrent.MoreExecutors
-import fi.iki.elonen.NanoHTTPD
+import com.hhst.youtubelite.net.LanHttpServer
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -19,7 +19,7 @@ class CastIndexLoaderAndroidTest {
         val media = CastVmFixture.media()
         val video = CastVmFixture.bytes("cast-video.mp4")
         val audio = CastVmFixture.bytes("cast-audio.m4a")
-        val upstream = object : NanoHTTPD("127.0.0.1", 0) {
+        val upstream = object : LanHttpServer("127.0.0.1", 0) {
             override fun serve(session: IHTTPSession): Response {
                 val bytes = if (session.uri == "/v") video else audio
                 val rawRange = session.parameters["range"]?.firstOrNull() ?: session.headers["range"]?.removePrefix("bytes=")

@@ -6,7 +6,7 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.hhst.youtubelite.diagnostics.AppLog
-import fi.iki.elonen.NanoHTTPD
+import com.hhst.youtubelite.net.LanHttpServer
 import java.io.File
 import java.io.FileInputStream
 import java.security.SecureRandom
@@ -30,7 +30,7 @@ internal object TvLogShare {
         val host = tvLocalAddress() ?: return null
         val archive = AppLog.export(context.applicationContext)
         val key = randomKey()
-        val started = Server(host, archive, "/$key.zip").also { it.start(NanoHTTPD.SOCKET_READ_TIMEOUT, true) }
+        val started = Server(host, archive, "/$key.zip").also { it.start(LanHttpServer.SOCKET_READ_TIMEOUT, true) }
         server = started
         val url = urlFor(host, started.listeningPort, key)
         AppLog.event(AppLog.Category.APP, "tv_log_offer.start")
@@ -61,7 +61,7 @@ internal object TvLogShare {
         Bitmap.createBitmap(qrPixels(text, size), size, size, Bitmap.Config.ARGB_8888)
 
     internal class Server(host: String, private val archive: File, private val path: String,
-        private val clock: () -> Long = System::currentTimeMillis) : NanoHTTPD(host, 0) {
+        private val clock: () -> Long = System::currentTimeMillis) : LanHttpServer(host, 0) {
         private val openedAt = clock()
 
         override fun serve(session: IHTTPSession): Response {

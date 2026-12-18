@@ -20,7 +20,7 @@ import androidx.core.os.ConfigurationCompat
 import com.hhst.youtubelite.extractor.MediaRequestPlan
 import com.hhst.youtubelite.extractor.YoutubeMediaRequests
 import com.hhst.youtubelite.player.datasource.YoutubeHttpDataSource
-import fi.iki.elonen.NanoHTTPD
+import com.hhst.youtubelite.net.LanHttpServer
 import okhttp3.OkHttpClient
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -38,7 +38,7 @@ class LocalStreamProxy(
     port: Int = 0,
     private val advertisedHost: String,
     private val mediaRequests: YoutubeMediaRequests? = null,
-) : NanoHTTPD(advertisedHost, port) {
+) : LanHttpServer(advertisedHost, port) {
     init { setAsyncRunner(BoundedProxyRunner()) }
 
     @Volatile var diagnosticContext = DiagnosticContext(castSessionId = java.util.UUID.randomUUID().toString())
@@ -75,7 +75,7 @@ class LocalStreamProxy(
 
     /** Atomic swap; readers snapshot the map once. */
     @Volatile private var streamInfo: Map<String, StreamInfo> = emptyMap()
-    /** Serializes read-modify-write swaps on [streamInfo] across NanoHTTPD threads. */
+    /** Serializes read-modify-write swaps on [streamInfo] across server threads. */
     private val streamInfoLock = Any()
     private val lastRefreshMs = ConcurrentHashMap<String, Long>()
     private val configGen = AtomicLong()
@@ -210,7 +210,7 @@ class LocalStreamProxy(
     override fun serve(session: IHTTPSession): Response {
         val response = route(session)
         requestLog.record(RequestLog.kind(session.method.name, session.uri, query(session, "seg") != null, header(session, "range") != null),
-            response.status?.requestStatus ?: 0)
+            response.status.requestStatus)
         return response
     }
 
@@ -228,7 +228,7 @@ class LocalStreamProxy(
         if (session.method == Method.OPTIONS) {
             return corsPreflight(header(session, "user-agent"))
         }
-        // NanoHTTPD writes a body for HEAD unless given an empty stream; keep GET's status/mime/length/CORS.
+        // HEAD: GET's status, type, length and CORS headers, with no body.
         if (session.method == Method.HEAD) {
             val get = serveGet(session, uri)
             return try {
@@ -285,7 +285,7 @@ class LocalStreamProxy(
         uri == "/dash.all.min.js" -> serveAsset("cast/dash.all.min.js", "application/javascript")
         uri == "/manifest.mpd" -> serveManifest(session)
         uri.startsWith("/stream/") -> {
-            // NanoHTTPD's session.uri never carries the query string.
+            // session.uri never carries the query string.
             val token = uri.removePrefix("/stream/")
             if (token != "v" && token != "a") {
                 text(Response.Status.NOT_FOUND, "Bad stream token")
@@ -481,8 +481,8 @@ class LocalStreamProxy(
             // so the receiver can calibrate (416) or retry (5xx).
             if (e.responseCode == 429) {
                 val limited = newFixedLengthResponse(object : Response.IStatus {
-                    override fun getRequestStatus() = 429
-                    override fun getDescription() = "429 Too Many Requests"
+                    override val requestStatus = 429
+                    override val description = "429 Too Many Requests"
                 }, MIME_PLAINTEXT, "Upstream rate limit")
                 e.headerFields.entries.firstOrNull { it.key.equals("Retry-After", true) }?.value?.firstOrNull()
                     ?.let { limited.addHeader("Retry-After", it) }
@@ -609,8 +609,8 @@ class LocalStreamProxy(
     }
 
     private fun header(session: IHTTPSession, name: String): String? =
-        // NanoHTTPD lowercases header keys on decode.
-        session.headers?.get(name.lowercase())
+        // Header keys arrive in lower case.
+        session.headers[name.lowercase()]
 
     private fun query(session: IHTTPSession, name: String): String? =
         session.parameters[name]?.firstOrNull()
@@ -673,9 +673,8 @@ class LocalStreamProxy(
         }
 
         /**
-         * NanoHTTPD 2.3.1 Response.send() swallows IOException without closing the response
-         * InputStream, leaving [source] — and its OkHttp connection — open until GC. Finalizer
-         * is last-resort reclaim (Cleaner needs API 33, minSdk 26).
+         * The server closes every reply stream once written; this finalizer is only a
+         * last-resort reclaim of [source]'s OkHttp connection (Cleaner needs API 33, minSdk 26).
          */
         @Suppress("deprecation")
         fun finalize() {
@@ -721,33 +720,16 @@ class LocalStreamProxy(
 
         /** HEAD: empty body, same status/mime/length/headers — GET's Content-Length is the resource size, not the empty body. */
         internal fun asHeadResponse(get: Response): Response {
-            val length = nanoContentLength(get)
             val head = newFixedLengthResponse(
                 get.status,
                 get.mimeType,
                 ByteArrayInputStream(ByteArray(0)),
-                length,
+                get.contentLength,
             )
-            @Suppress("UNCHECKED_CAST")
-            val headers = nanoField(get, "header") as? Map<*, *> ?: emptyMap<Any, Any>()
-            headers.forEach { (name, value) ->
-                if (name is String && value is String &&
-                    !name.equals("content-length", ignoreCase = true)
-                ) {
-                    head.addHeader(name, value)
-                }
+            get.headers.forEach { (name, value) ->
+                if (!name.equals("content-length", ignoreCase = true)) head.addHeader(name, value)
             }
             return head
-        }
-
-        internal fun nanoContentLength(response: Response): Long {
-            val raw = nanoField(response, "contentLength") as? Number ?: return 0L
-            return raw.toLong()
-        }
-
-        private fun nanoField(target: Any, name: String): Any? {
-            val field = target.javaClass.getDeclaredField(name).apply { isAccessible = true }
-            return field.get(target)
         }
 
         /**
