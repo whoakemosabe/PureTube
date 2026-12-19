@@ -22,3 +22,4 @@ fun WatchPageScreenshot() = ScreenshotHost {
     WatchScreen(WatchUiState(videoId = "bunny", content = WatchContent.Ready(FixtureWatchRepository.samplePage("bunny"))),
         {}, {}, playerSlot = { slot -> Box(slot.background(Color.Black)) })
 }
+

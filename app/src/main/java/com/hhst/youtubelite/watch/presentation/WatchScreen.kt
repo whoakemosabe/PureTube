@@ -88,7 +88,11 @@ fun WatchScreen(
     val joinChannel = (state.content as? WatchContent.Ready)?.page?.video?.channelId?.takeIf { it.isNotBlank() }
     val context = androidx.compose.ui.platform.LocalContext.current
     val join = remember(joinChannel, context) { joinChannel?.let { id -> { com.hhst.youtubelite.channel.MembershipJoin.open(context, id) } } }
-    androidx.compose.runtime.CompositionLocalProvider(com.hhst.youtubelite.channel.LocalMembershipJoin provides join) {
+    // The More tile's sheet is drawn here, over the whole screen: drawn inside the scrolling list
+    // its scrolling list of actions was measured with no height limit and the app crashed back to Home.
+    val moreOpen = rememberSaveable(state.videoId) { mutableStateOf(false) }
+    androidx.compose.runtime.CompositionLocalProvider(com.hhst.youtubelite.channel.LocalMembershipJoin provides join,
+        LocalWatchMoreOpen provides moreOpen) {
     AppTheme {
         Box(modifier.fillMaxSize().then(if (drawBackground) Modifier.background(DesignTokens.Background) else Modifier).testTag("watch-screen")) {
             BoxWithConstraints(
@@ -162,6 +166,16 @@ fun WatchScreen(
                 }
             }
             menuContent()
+            if (moreOpen.value) {
+                val extras = watchMoreActions(state.live)
+                MenuBottomSheet(
+                    items = extras.map { (icon, label, action) -> MenuSheetItem(icon, stringResource(label), "watch-action-${watchActionTag(action)}") },
+                    onDismiss = { moreOpen.value = false },
+                    onSelect = { index -> moreOpen.value = false; onAction(extras[index].third) },
+                    tag = "watch-more-actions",
+                    fillWatchHeight = false,
+                )
+            }
         }
     }
     }
@@ -561,8 +575,7 @@ private fun WatchActionBar(video: WatchVideo, pending: Boolean, pendingAction: W
         }
         // Equal tiles that always fit the width: no sideways scrolling. Comments sit
         // beside Like so they are one tap away; rarer actions live under More.
-        var moreOpen by remember { mutableStateOf(false) }
-        val extras = watchMoreActions(live)
+        val moreOpen = LocalWatchMoreOpen.current
         Row(Modifier.fillMaxWidth().testTag("watch-actions").padding(horizontal = 12.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
             val tile = Modifier.weight(1f)
@@ -585,17 +598,13 @@ private fun WatchActionBar(video: WatchVideo, pending: Boolean, pendingAction: W
             WatchActionTile(AppIcon.Download, stringResource(R.string.download), stringResource(R.string.download),
                 "watch-action-download", tile, pending = pendingAction == WatchAction.Download) { onAction(WatchAction.Download) }
             WatchActionTile(AppIcon.More, stringResource(R.string.a11y_more_options), stringResource(R.string.a11y_more),
-                "watch-action-more", tile) { moreOpen = true }
+                "watch-action-more", tile) { moreOpen.value = true }
         }
-        if (moreOpen) MenuBottomSheet(
-            items = extras.map { (icon, label, action) -> MenuSheetItem(icon, stringResource(label), "watch-action-${watchActionTag(action)}") },
-            onDismiss = { moreOpen = false },
-            onSelect = { index -> moreOpen = false; onAction(extras[index].third) },
-            tag = "watch-more-actions",
-            fillWatchHeight = false,
-        )
     }
 }
+
+/** Whether the More tile's sheet is open; WatchScreen draws the sheet over the whole screen. */
+internal val LocalWatchMoreOpen = androidx.compose.runtime.compositionLocalOf { mutableStateOf(false) }
 
 /** The watch page's rarer actions, behind the More tile. Report hides on live videos. */
 internal fun watchMoreActions(live: Boolean): List<Triple<AppIcon, Int, WatchAction>> = listOfNotNull(
