@@ -41,6 +41,7 @@ object YoutubeThumbnail {
         .connectTimeout(5, TimeUnit.SECONDS).readTimeout(5, TimeUnit.SECONDS)
         .callTimeout(10, TimeUnit.SECONDS).build() }
     const val HOST = "i.ytimg.com"
+    private val VIDEO_ID = Regex("[A-Za-z0-9_-]{11}")
     private const val CACHE_BYTES = 24 * 1024 * 1024
     private const val MAX_CACHE_BYTES = 96L * 1024 * 1024
     private const val MAX_DOWNLOAD_BYTES = 4 * 1024 * 1024
@@ -182,7 +183,7 @@ object YoutubeThumbnail {
     }
 
     internal suspend fun load(url: String, maxDim: Int, requestGeneration: Long, client: OkHttpClient = http): Bitmap? {
-        val diagnostic = DiagnosticContext(videoId = url.toUri().pathSegments.getOrNull(1)?.takeIf { Regex("[A-Za-z0-9_-]{11}").matches(it) })
+        val diagnostic = DiagnosticContext(videoId = url.toUri().pathSegments.getOrNull(1)?.takeIf { VIDEO_ID.matches(it) })
         AppLog.detail(AppLog.Category.GALLERY, "thumbnail.start", DiagnosticRedaction.resource(url), diagnostic)
         var reason = "unknown"
         var success = false

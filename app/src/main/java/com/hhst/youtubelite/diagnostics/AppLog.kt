@@ -42,7 +42,10 @@ object AppLog {
     @Synchronized fun initialize(application: Application) {
         if (app != null) return
         app = application.applicationContext
-        DiagnosticRedaction.initialize(File(application.filesDir, "diagnostics"))
+        // The salt file sits behind a file lock shared with the helper process: read it on the
+        // recording thread, ahead of every line, instead of on the main thread at start.
+        val directory = File(application.filesDir, "diagnostics")
+        runCatching { recording.execute { DiagnosticRedaction.initialize(directory) } }
         storage = DiagnosticFiles(File(application.filesDir, "diagnostics"))
         val process = if (Build.VERSION.SDK_INT >= 28) Application.getProcessName()
             else runCatching { File("/proc/self/cmdline").readText().trimEnd('\u0000') }.getOrDefault(application.packageName)
@@ -83,15 +86,48 @@ object AppLog {
     fun event(category: Category, event: String, fields: Map<String, Any?> = emptyMap(),
         failure: Throwable? = null, critical: Boolean = failure != null, context: DiagnosticContext? = null,
         level: DiagnosticLevel = if (critical) DiagnosticLevel.ERROR else DiagnosticLevel.INFO) {
-        runCatching { recorder?.record(category.name, event, level, context, fields, failure, incident = critical) }
+        if (level == DiagnosticLevel.FATAL) {
+            // A crash is written straight after this returns: earlier lines first, then this one, here.
+            drain(200)
+            runCatching { recorder?.record(category.name, event, level, context, fields, failure, incident = critical) }
+            return
+        }
+        handOff(fields) { held, at, wall -> record(category.name, event, level, context, held, failure, incident = critical, wallAt = wall, monotonicAt = at) }
     }
     @JvmStatic @JvmOverloads
     fun detail(category: Category, event: String, fields: Map<String, Any?> = emptyMap(), context: DiagnosticContext? = null) {
-        runCatching { recorder?.record(category.name, event, DiagnosticLevel.DEBUG, context, fields, detail = true) }
+        handOff(fields) { held, at, wall -> record(category.name, event, DiagnosticLevel.DEBUG, context, held, detail = true, wallAt = wall, monotonicAt = at) }
     }
     fun snapshot(category: Category, context: DiagnosticContext?, fields: Map<String, Any?>) {
-        runCatching { recorder?.record(category.name, "state_snapshot", DiagnosticLevel.DEBUG, context, fields, detail = true, kind = "snapshot") }
+        handOff(fields) { held, at, wall -> record(category.name, "state_snapshot", DiagnosticLevel.DEBUG, context, held, detail = true, kind = "snapshot", wallAt = wall, monotonicAt = at) }
     }
+
+    /**
+     * Redacting, sizing and JSON-encoding a line used to happen on the caller's thread under
+     * one lock shared by every thread that logs, the main thread and the player included.
+     * Callers now only note the time and hand the line to one recording thread, in order.
+     */
+    private val recording = java.util.concurrent.ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
+        java.util.concurrent.LinkedBlockingQueue(RECORD_BACKLOG),
+        { job -> Thread(job, "diagnostic-record").apply { isDaemon = true } },
+        { _, _ -> dropped.incrementAndGet() })
+    private const val RECORD_BACKLOG = 4096
+
+    /** Records [line] on the recording thread with this moment's clocks and a copy of [fields]. */
+    private inline fun handOff(fields: Map<String, Any?>,
+        crossinline line: DiagnosticRecorder.(Map<String, Any?>, Long, Long) -> Unit) {
+        val target = recorder ?: return
+        val at = SystemClock.elapsedRealtime()
+        val wall = System.currentTimeMillis()
+        // The caller may reuse a mutable map once this returns.
+        val held = if (fields.isEmpty()) fields else fields.toMap()
+        runCatching { recording.execute { runCatching { target.line(held, at, wall) } } }
+    }
+
+    /** Waits up to [timeoutMs] for lines already handed to the recording thread. */
+    private fun drain(timeoutMs: Long): Boolean = runCatching {
+        recording.submit {}.get(timeoutMs, TimeUnit.MILLISECONDS); true
+    }.getOrDefault(false)
     fun operation(category: Category, name: String, context: DiagnosticContext = DiagnosticContext(), fields: Map<String, Any?> = emptyMap()): DiagnosticOperation {
         val started = SystemClock.elapsedRealtime()
         event(category, "$name.start", fields, context = context)
@@ -101,7 +137,10 @@ object AppLog {
             endContext(context)
         }
     }
-    fun endContext(context: DiagnosticContext) { runCatching { recorder?.finish(context) } }
+    fun endContext(context: DiagnosticContext) {
+        val target = recorder ?: return
+        runCatching { recording.execute { runCatching { target.finish(context) } } }
+    }
     fun registerSnapshot(name: String, provider: DiagnosticSnapshotProvider) { providers[name] = provider }
     fun registerRemoteFlush(name: String, flush: (Long) -> Boolean) { remoteFlushes[name] = flush }
     fun unregisterRemoteFlush(name: String) { remoteFlushes.remove(name) }
@@ -117,7 +156,7 @@ object AppLog {
         mapOf("dropped" to dropped.get() + queue.dropped, "write_failures" to writeFailures.get(), "queued_bytes" to queue.bytes,
             "snapshot_truncated_bytes" to (storage?.snapshotTruncatedBytes ?: 0))
     fun recent(context: DiagnosticContext?): List<DiagnosticEvent> = if (context == null) emptyList() else
-        recorder?.recent().orEmpty().filter { it.context?.traceId == context.traceId }.takeLast(32)
+        recorder?.also { drain(50) }?.recent().orEmpty().filter { it.context?.traceId == context.traceId }.takeLast(32)
     private fun enqueue(records: List<DiagnosticEvent>, priority: Boolean) {
         synchronized(enqueueLock) {
             records.chunked(64).forEach { queue.offer(it, priority) }
@@ -143,8 +182,10 @@ object AppLog {
         }
     }
     fun flush(timeoutMs: Long = 2_000): Boolean {
+        drain(timeoutMs.coerceIn(0, 500))
         recorder?.flushAggregates()
         event(Category.APP, "logger_health", statistics())
+        drain(timeoutMs.coerceIn(0, 250))
         val latch = CountDownLatch(1)
         synchronized(enqueueLock) {
             flushes += latch

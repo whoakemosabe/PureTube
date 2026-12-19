@@ -22,8 +22,17 @@ object CredentialCipher {
     private const val IV_BYTES = 12
     private const val PREFIX = "v1:"
 
+    // The key handle is looked up once: each lookup is a call into the system keystore, and
+    // every credential read at start (several on the main thread) used to pay for one.
+    @Volatile private var cachedKey: SecretKey? = null
+
     @Synchronized
-    private fun key(): SecretKey {
+    private fun key(): SecretKey = cachedKey ?: loadKey().also { cachedKey = it }
+
+    /** A key the keystore no longer accepts is looked up again on the next call. */
+    private fun forgetKey() { cachedKey = null }
+
+    private fun loadKey(): SecretKey {
         val store = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
         (store.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE).apply {
@@ -39,7 +48,8 @@ object CredentialCipher {
 
     fun encrypt(plain: String): String {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, key())
+        try { cipher.init(Cipher.ENCRYPT_MODE, key()) }
+        catch (error: java.security.GeneralSecurityException) { forgetKey(); cipher.init(Cipher.ENCRYPT_MODE, key()) }
         val sealed = cipher.iv + cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
         return PREFIX + Base64.encodeToString(sealed, Base64.NO_WRAP)
     }
@@ -56,6 +66,7 @@ object CredentialCipher {
             cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(GCM_TAG_BITS, iv))
             String(cipher.doFinal(body), Charsets.UTF_8)
         } catch (error: Exception) {
+            if (error is java.security.InvalidKeyException) forgetKey()
             com.hhst.youtubelite.diagnostics.AppLog.event(
                 com.hhst.youtubelite.diagnostics.AppLog.Category.STORAGE, "credential_decrypt_failed",
                 mapOf("reason" to error.javaClass.simpleName))

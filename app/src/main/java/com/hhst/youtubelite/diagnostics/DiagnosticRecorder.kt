@@ -32,8 +32,9 @@ internal class DiagnosticRecorder(
 
     @Synchronized fun record(category: String, event: String, level: DiagnosticLevel,
         context: DiagnosticContext?, fields: Map<String, Any?>, failure: Throwable? = null,
-        detail: Boolean = false, incident: Boolean = false, kind: String = "event") {
-        val now = monotonicClock()
+        detail: Boolean = false, incident: Boolean = false, kind: String = "event",
+        wallAt: Long = wallClock(), monotonicAt: Long = monotonicClock()) {
+        val now = monotonicAt
         expire(now)
         if (event == "shared_operation_joined" && context != null) {
             val worker = fields["worker_trace_id"] as? String
@@ -43,7 +44,7 @@ internal class DiagnosticRecorder(
                 while (joinedTraces.size > 128) joinedTraces.remove(joinedTraces.keys.first())
             }
         }
-        var record = DiagnosticEvent(time = wallClock(), elapsedMs = now, sequence = ++sequence,
+        var record = DiagnosticEvent(time = wallAt, elapsedMs = now, sequence = ++sequence,
             process = process, pid = pid, session = session, category = category, level = level,
             event = event.take(100).replace(EVENT_UNSAFE, "_"), context = context,
             fields = DiagnosticRedaction.fields(fields), error = failure?.let(DiagnosticRedaction::structuredFailure), recordKind = kind)

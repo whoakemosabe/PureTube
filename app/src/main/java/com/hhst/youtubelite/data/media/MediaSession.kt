@@ -22,8 +22,17 @@ interface AuthStore {
 class PreferencesAuthStore(context: android.content.Context) : AuthStore {
     private val prefs = context.getSharedPreferences("media-auth", android.content.Context.MODE_PRIVATE)
 
-    override fun read(key: String): String? =
-        prefs.getString(key, null)?.let(com.hhst.youtubelite.core.CredentialCipher::decrypt)
+    override fun read(key: String): String? {
+        val sealed = prefs.getString(key, null) ?: return null
+        // Each decrypt is a round trip to the system keystore; a record that hasn't changed
+        // since it was last opened gives the same answer.
+        synchronized(opened) { opened[key]?.takeIf { it.first == sealed }?.let { return it.second } }
+        val plain = com.hhst.youtubelite.core.CredentialCipher.decrypt(sealed)
+        if (plain != null) synchronized(opened) { opened[key] = sealed to plain }
+        return plain
+    }
+
+    private val opened = HashMap<String, Pair<String, String>>()
 
     override fun write(key: String, value: String?) {
         if (value == null) {
