@@ -81,6 +81,11 @@ object PlayerUi {
     const val CENTER_PLAY_DP = 80
     const val CENTER_SKIP_DP = 56
     const val BOTTOM_ROW_DP = 48
+    /** The dock under the bar: one frosted slab holding every button. */
+    const val DOCK_HEIGHT_DP = 52
+    /** An upright phone's small player: a lower dock, so the picture keeps its room. */
+    const val DOCK_SLIM_DP = 40
+    const val DOCK_RADIUS_DP = 12
     const val HINT_TEXT_SP = 12
     /** Fallback embedded top: page-header height in page space (the window offset adds the system-bar inset). */
     private const val EMBEDDED_TOP_MARGIN_DP = 48

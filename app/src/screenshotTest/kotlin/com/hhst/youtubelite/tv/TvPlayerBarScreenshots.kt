@@ -59,7 +59,22 @@ private val TvSampleVideo = TvVideoState(
 /** A bright, busy picture standing in for the video, so the text has something hard to sit on. */
 @Composable
 private fun BrightVideo() {
-    Canvas(Modifier.fillMaxSize()) {
+    Canvas(Modifier.fillMaxSize()) { brightVideo() }
+}
+
+/** The same picture as the small copy the app takes of the real frame, for the dock's frost. */
+internal fun sampleFrost(widthPx: Int, heightPx: Int): com.hhst.youtubelite.ui.design.VideoFrost {
+    val image = androidx.compose.ui.graphics.ImageBitmap(96, 54)
+    val scope = androidx.compose.ui.graphics.drawscope.CanvasDrawScope()
+    scope.draw(androidx.compose.ui.unit.Density(1f), androidx.compose.ui.unit.LayoutDirection.Ltr,
+        androidx.compose.ui.graphics.Canvas(image), Size(96f, 54f)) { brightVideo() }
+    return com.hhst.youtubelite.ui.design.VideoFrost().apply {
+        show(image, androidx.compose.ui.unit.IntRect(0, 0, widthPx, heightPx))
+    }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.brightVideo() {
+    run {
         drawRect(Brush.verticalGradient(listOf(Color(0xFF8FD3F4), Color(0xFFBFE6F2), Color(0xFF9AA7A8), Color(0xFF5E6B70))))
         // Buildings either side, a road down the middle.
         drawRect(Color(0xFFE8D9A8), Offset(0f, size.height * 0.18f), Size(size.width * 0.3f, size.height * 0.5f))
@@ -72,8 +87,11 @@ private fun BrightVideo() {
 }
 
 @Composable
-private fun TvPlayerFrame(snapshot: PlaybackSnapshot, video: TvVideoState, showInfo: Boolean = true) {
-    Box(Modifier.fillMaxSize()) {
+private fun TvPlayerFrame(snapshot: PlaybackSnapshot, video: TvVideoState, showInfo: Boolean = true, focus: String? = null) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        val frost = remember(constraints.maxWidth) { sampleFrost(constraints.maxWidth, constraints.maxHeight) }
+        androidx.compose.runtime.CompositionLocalProvider(
+            com.hhst.youtubelite.ui.design.LocalVideoFrost provides frost, LocalShownFocus provides focus) {
         BrightVideo()
         TvClock(dimmed = false, Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 48.dp), note = "ends 1:34 PM")
         Column(Modifier.align(Alignment.BottomCenter)) {
@@ -99,8 +117,14 @@ private fun TvPlayerFrame(snapshot: PlaybackSnapshot, video: TvVideoState, showI
                 }
             }
         }
+        }
     }
 }
+
+@PreviewTest
+@Preview(name = "TV player, Speed focused", widthDp = 960, heightDp = 540)
+@Composable
+fun TvPlayerFocusScreenshot() = ScreenshotHost { TvTheme { TvPlayerFrame(TvSample, TvSampleVideo, focus = "Speed") } }
 
 @PreviewTest
 @Preview(name = "TV player bar", widthDp = 960, heightDp = 540)

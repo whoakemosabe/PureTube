@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -180,14 +181,15 @@ internal fun FrostButton(
     /** Always white with a dark icon (the player's Play), not only while focused. */
     filled: Boolean = false,
 ) {
-    var focused by remember { mutableStateOf(false) }
-    FrostShell(onClick, modifier.onFocusChanged { focused = it.isFocused }, size, glass,
-        label = contentDescription.takeIf { focused && focusLabel }, filled = filled) {
+    var real by remember { mutableStateOf(false) }
+    val focused = real || LocalShownFocus.current == contentDescription
+    FrostShell(onClick, modifier.onFocusChanged { real = it.isFocused }, size, glass,
+        label = contentDescription.takeIf { focused && focusLabel }, filled = filled, forced = focused && !real) {
         Icon(
             painter = painterResource(icon),
             contentDescription = contentDescription,
             modifier = Modifier.fillMaxSize().padding(size * 0.25f),
-            tint = if (active && !focused) TvColors.Red else LocalContentColor.current,
+            tint = if (active && !focused) TvColors.Red else if (focused && !real) TvColors.OnFocused else LocalContentColor.current,
         )
     }
 }
@@ -201,12 +203,13 @@ internal fun FrostTextButton(
     modifier: Modifier = Modifier,
     size: Dp = 56.dp,
 ) {
-    var focused by remember { mutableStateOf(false) }
-    FrostShell(onClick, modifier.onFocusChanged { focused = it.isFocused }.semantics { this.contentDescription = contentDescription },
-        size, glass = true, label = contentDescription.takeIf { focused }) {
+    var real by remember { mutableStateOf(false) }
+    val focused = real || LocalShownFocus.current == contentDescription
+    FrostShell(onClick, modifier.onFocusChanged { real = it.isFocused }.semantics { this.contentDescription = contentDescription },
+        size, glass = true, label = contentDescription.takeIf { focused }, forced = focused && !real) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(text, style = MaterialTheme.typography.labelMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                color = LocalContentColor.current, maxLines = 1)
+                color = if (focused && !real) TvColors.OnFocused else LocalContentColor.current, maxLines = 1)
         }
     }
 }
@@ -224,42 +227,68 @@ internal fun FrostButton(
     /** False where the name is already written under the button. */
     focusLabel: Boolean = true,
 ) {
-    var focused by remember { mutableStateOf(false) }
-    FrostShell(onClick, modifier.onFocusChanged { focused = it.isFocused }.semantics { this.contentDescription = contentDescription },
-        size, glass, label = contentDescription.takeIf { focused && focusLabel }) {
+    var real by remember { mutableStateOf(false) }
+    val focused = real || LocalShownFocus.current == contentDescription
+    FrostShell(onClick, modifier.onFocusChanged { real = it.isFocused }.semantics { this.contentDescription = contentDescription },
+        size, glass, label = contentDescription.takeIf { focused && focusLabel }, forced = focused && !real) {
         AppIcon(
             icon,
             Modifier.fillMaxSize().padding(size * 0.25f),
-            color = if (active && !focused) TvColors.Red else LocalContentColor.current,
+            color = if (active && !focused) TvColors.Red else if (focused && !real) TvColors.OnFocused else LocalContentColor.current,
         )
     }
 }
 
+/** True inside the player's dock, which is the glass: its buttons are bare icons on rounded tiles. */
+internal val LocalInDock = androidx.compose.runtime.staticCompositionLocalOf { false }
+/** For still pictures only: the button drawn as focused, by its name. Null in the app. */
+internal val LocalShownFocus = androidx.compose.runtime.staticCompositionLocalOf<String?> { null }
+
+internal val DockTileShape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
+
 @Composable
 private fun FrostShell(onClick: () -> Unit, modifier: Modifier, size: Dp, glass: Boolean, label: String? = null,
-    filled: Boolean = false, content: @Composable () -> Unit) {
+    filled: Boolean = false, forced: Boolean = false, content: @Composable () -> Unit) {
+    val dock = LocalInDock.current
+    val accent = com.hhst.youtubelite.ui.design.DesignTokens.Accent
+    // A pale accent (white, yellow) takes the dark icon.
+    val onAccent = if (accent.luminance() > 0.6f) TvColors.OnFocused else TvColors.Text
+    val rest = when {
+        forced -> TvColors.Focused
+        filled && dock -> accent
+        filled -> TvColors.Focused
+        glass && !dock -> TvColors.Frost
+        else -> Color.Transparent
+    }
+    val restContent = when {
+        forced -> TvColors.OnFocused
+        filled && dock -> onAccent
+        filled -> TvColors.OnFocused
+        else -> TvColors.Text
+    }
     Surface(
         onClick = onClick,
-        modifier = modifier.size(size),
-        shape = ClickableSurfaceDefaults.shape(CircleShape),
+        // Play, the dock's one filled button, is wider than it is tall.
+        modifier = if (dock && filled) modifier.size(width = size * 1.5f, height = size) else modifier.size(size),
+        shape = ClickableSurfaceDefaults.shape(if (dock) DockTileShape else CircleShape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (filled) TvColors.Focused else if (glass) TvColors.Frost else Color.Transparent,
-            contentColor = if (filled) TvColors.OnFocused else TvColors.Text,
+            containerColor = rest,
+            contentColor = restContent,
             focusedContainerColor = TvColors.Focused,
             focusedContentColor = TvColors.OnFocused,
             pressedContainerColor = TvColors.Focused,
             pressedContentColor = TvColors.OnFocused,
         ),
         border = ClickableSurfaceDefaults.border(
-            border = if (glass) Border(BorderStroke(1.dp, litEdge)) else Border.None,
-            focusedBorder = Border(BorderStroke(1.dp, litEdge)),
+            border = if (glass && !dock) Border(BorderStroke(1.dp, litEdge)) else Border.None,
+            focusedBorder = if (dock) Border.None else Border(BorderStroke(1.dp, litEdge)),
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
         // A soft white glow round the focused button, so it's plain from the sofa which one it is.
         glow = ClickableSurfaceDefaults.glow(focusedGlow = androidx.tv.material3.Glow(Color.White.copy(alpha = 0.45f), 10.dp)),
     ) {
         content()
-        if (label != null) FocusLabel(label)
+        if (label != null && !forced) FocusLabel(label)
     }
 }
 
@@ -331,7 +360,7 @@ private fun FocusLabel(text: String) {
             Text(text, style = MaterialTheme.typography.labelLarge, color = TvColors.OnFocused, maxLines = 1,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 320.dp).background(TvColors.Focused, CircleShape)
+                modifier = Modifier.widthIn(max = 320.dp).background(TvColors.Focused, if (LocalInDock.current) androidx.compose.foundation.shape.RoundedCornerShape(5.dp) else CircleShape)
                     .padding(horizontal = 12.dp, vertical = 3.dp))
         }
         return

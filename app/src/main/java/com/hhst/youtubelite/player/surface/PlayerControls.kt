@@ -58,6 +58,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -275,15 +276,30 @@ fun CenterControls(
     iconSize: Int = PlayerUi.CHROME_ICON_DP,
     skipSizeDp: Int = 48,
     gapDp: Int = 12,
+    /** The sharp look: Previous and Next on squared frosted tiles either side of a wide Play in the accent colour. */
+    docked: Boolean = false,
 ) {
     if (state.notice != null) return
+    val dock = docked
+    val accent = com.hhst.youtubelite.ui.design.DesignTokens.Accent
+    // A pale accent (white, yellow) takes the dark glyph.
+    val accentGlyph = if (accent.luminance() > 0.6f) PlayerUi.PlayGlyph else Color.White
     val action = PlayerUi.playPauseAction(state)
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        PlayerIconButton(
+        if (dock) com.hhst.youtubelite.ui.design.FrostedPane(RoundedCornerShape((skipSizeDp / 4).dp), Modifier.size(skipSizeDp.dp)) {
+            PlayerIconButton(
+                icon = R.drawable.ic_player_previous,
+                contentDescription = stringResource(R.string.action_previous),
+                onClick = onPrevious,
+                enabled = state.hasPrevious,
+                modifier = Modifier.size(skipSizeDp.dp),
+                iconSize = iconSize,
+            )
+        } else PlayerIconButton(
             icon = R.drawable.ic_player_previous,
             contentDescription = stringResource(R.string.action_previous),
             onClick = onPrevious,
@@ -294,10 +310,10 @@ fun CenterControls(
         Box(
             modifier = Modifier
                 .padding(horizontal = gapDp.dp)
-                .size(playSizeDp.dp)
-                .clip(CircleShape)
+                .size(width = if (dock) (playSizeDp * 1.35f).dp else playSizeDp.dp, height = playSizeDp.dp)
+                .clip(if (dock) RoundedCornerShape((playSizeDp / 4).dp) else CircleShape)
                 // Solid white play button with a dark glyph: the one bright thing on screen.
-                .background(PlayerUi.PlayFill)
+                .background(if (dock) accent else PlayerUi.PlayFill)
                 .testTag("player-play")
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -307,17 +323,26 @@ fun CenterControls(
             contentAlignment = Alignment.Center,
         ) {
             if (action == PlayerUi.PlayPauseAction.Loading) {
-                PlaybackLoadingIndicator(Modifier.size(minOf(36, playSizeDp - 16).dp), PlayerUi.PlayGlyph)
+                PlaybackLoadingIndicator(Modifier.size(minOf(36, playSizeDp - 16).dp), if (dock) accentGlyph else PlayerUi.PlayGlyph)
             } else {
                 Icon(
                     painter = painterResource(action.playerIcon),
                     contentDescription = stringResource(action.label),
-                    tint = PlayerUi.PlayGlyph,
+                    tint = if (dock) accentGlyph else PlayerUi.PlayGlyph,
                     modifier = Modifier.size((playSizeDp * 0.5f).dp),
                 )
             }
         }
-        PlayerIconButton(
+        if (dock) com.hhst.youtubelite.ui.design.FrostedPane(RoundedCornerShape((skipSizeDp / 4).dp), Modifier.size(skipSizeDp.dp)) {
+            PlayerIconButton(
+                icon = R.drawable.ic_player_next,
+                contentDescription = stringResource(R.string.action_next),
+                onClick = onNext,
+                enabled = state.hasNext,
+                modifier = Modifier.size(skipSizeDp.dp),
+                iconSize = iconSize,
+            )
+        } else PlayerIconButton(
             icon = R.drawable.ic_player_next,
             contentDescription = stringResource(R.string.action_next),
             onClick = onNext,
@@ -335,9 +360,10 @@ internal fun Modifier.glassCircle(): Modifier = this.clip(CircleShape)
 
 /**
  * Cinematic line: times sit at the ends of a hairline bar with the chapter name
- * centred above it. In fullscreen and on wide players a row of glass chips sits
- * under the bar: how you watch on the left (CC, speed, quality), this video on the
- * right (comments, loop, queue, PiP, exit fullscreen).
+ * centred above it. Under the bar, one dock of frosted glass holds the buttons: how
+ * you watch on the left (CC, speed, quality), this video on the right (comments, loop,
+ * queue, PiP, fullscreen). Play, Previous and Next stay in the middle of the picture
+ * (Matt, 2026-12-19). An upright phone's small player keeps CC, speed and fullscreen.
  *
  * Position/buffered arrive as [State]s and are consumed only by the time bar
  * and the time labels, so 4 Hz playback ticks never recompose this bar.
@@ -369,7 +395,9 @@ fun BottomBar(
     fun reportTrackAnchor() = onTrackAnchor((trackMeasurements[0] - trackMeasurements[1]).coerceAtLeast(0))
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val widthDp = maxWidth.value
-        val chipRow = chips != null && (showChipRow ?: PlayerUi.showChipRow(state.fullscreen, widthDp, compact))
+        // Upright phone: the dock keeps captions, speed and fullscreen; the rest is in Settings.
+        val slim = !(showChipRow ?: PlayerUi.showChipRow(state.fullscreen, widthDp, compact))
+        val chipRow = chips != null
         Column(Modifier.fillMaxWidth().onSizeChanged { trackMeasurements[0] = it.height; reportTrackAnchor() }) {
             // While dragging, the chapter names sit over their stretches of the bar, the one
             // under the thumb in white, so you can see where you'll land. Same 28 dp as the times.
@@ -397,19 +425,6 @@ fun BottomBar(
                     )
                 }
                 RemainingText(positionState, state.durationMs, state.isLive, sizing.textSp)
-                if (!chipRow && !scrubbing) PlayerIconButton(
-                    icon = if (state.fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
-                    contentDescription = stringResource(R.string.action_fullscreen),
-                    onClick = onFullscreen,
-                    iconSize = sizing.iconDp,
-                    // Counts as only 28 dp tall in the row, so the times stay tight above the bar;
-                    // its 48 dp touch area still hangs over the space around it.
-                    modifier = Modifier.padding(start = 4.dp).layout { measurable, constraints ->
-                        val placeable = measurable.measure(constraints.copy(minHeight = 0))
-                        val h = minOf(placeable.height, 28.dp.roundToPx())
-                        layout(placeable.width, h) { placeable.place(0, (h - placeable.height) / 2) }
-                    }.testTag("player-fullscreen"),
-                )
             }
             // While dragging, the chapter names sit over their stretches of the bar, the one
             // under the thumb in white, so you can see where you'll land.
@@ -444,17 +459,20 @@ fun BottomBar(
                     layout(placeable.width, kept - tuck) { placeable.place(0, -tuck) }
                 },
             )
-            if (chipRow && chips != null) {
+            if (chips != null) {
                 // Hidden while dragging so only the bar and the time stay on screen.
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = PlayerUi.BOTTOM_ROW_DP.dp).padding(horizontal = 8.dp)
+                com.hhst.youtubelite.ui.design.FrostedPane(
+                    RoundedCornerShape(PlayerUi.DOCK_RADIUS_DP.dp),
+                    Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = if (slim) 6.dp else 8.dp, bottom = if (slim) 6.dp else 8.dp).height((if (slim) PlayerUi.DOCK_SLIM_DP else PlayerUi.DOCK_HEIGHT_DP).dp)
                         .graphicsLayer { alpha = if (scrubbing) 0f else 1f }.testTag("player-chip-row"),
-                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PlayerValueChips(state, positionState, callbacks, chips, sizing)
-                    Spacer(Modifier.weight(1f))
-                    PlayerVideoActions(state, chips, sizing, wide = LocalConfiguration.current.smallestScreenWidthDp >= 600,
-                        narrow = PlayerUi.narrowChipRow(widthDp), onFullscreen = onFullscreen)
+                    Box(Modifier.align(Alignment.CenterStart).padding(start = 4.dp)) {
+                        PlayerValueChips(state, positionState, callbacks, chips, sizing, slim = slim)
+                    }
+                    Box(Modifier.align(Alignment.CenterEnd).padding(end = 4.dp)) {
+                        PlayerVideoActions(state, chips, sizing, wide = LocalConfiguration.current.smallestScreenWidthDp >= 600,
+                            narrow = slim || PlayerUi.narrowChipRow(widthDp), onFullscreen = onFullscreen, comments = !slim)
+                    }
                 }
             }
         }
@@ -514,8 +532,9 @@ private fun PlayerValueChips(
     callbacks: PlayerSurfaceCallbacks?,
     chips: PlayerChipActions,
     sizing: PlayerUi.ChromeSizing,
+    slim: Boolean = false,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(0.dp)) {
         Box {
             GlassChip(
                 text = "CC",
@@ -526,7 +545,7 @@ private fun PlayerValueChips(
                 stateDescription = stringResource(if (state.subtitleEnabled) R.string.settings_state_on else R.string.settings_state_off),
                 dot = state.subtitleEnabled,
                 textSp = sizing.textSp,
-                modifier = Modifier.testTag("player-chip-cc"),
+                modifier = Modifier.testTag("player-chip-cc"), bare = true,
             )
             if (chips.menu == PlayerAnchorMenu.Subtitles && callbacks != null) {
                 PlayerAnchorDropdown(chips.menu, state, positionState, callbacks, chips.onDismissMenu,
@@ -538,15 +557,15 @@ private fun PlayerValueChips(
             description = stringResource(R.string.info_playback_speed),
             onClick = chips.onSpeed,
             textSp = sizing.textSp,
-            modifier = Modifier.testTag("player-chip-speed"),
+            modifier = Modifier.testTag("player-chip-speed"), bare = true,
         )
-        GlassChip(
+        if (!slim) GlassChip(
             text = PlayerUi.chipQualityLabel(state.qualityLabel, state.activeQuality, state.videoHeight,
                 stringResource(R.string.player_quality_auto)),
             description = stringResource(R.string.player_info_quality),
             onClick = chips.onQuality,
             textSp = sizing.textSp,
-            modifier = Modifier.testTag("player-chip-quality"),
+            modifier = Modifier.testTag("player-chip-quality"), bare = true,
         )
     }
 }
@@ -560,16 +579,17 @@ private fun PlayerVideoActions(
     onFullscreen: () -> Unit,
     /** Upright fullscreen (vertical videos): loop and queue stay in Settings so the row fits. */
     narrow: Boolean = false,
+    comments: Boolean = true,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        chips.onComments?.let { open ->
+        chips.onComments?.takeIf { comments }?.let { open ->
             GlassChip(
                 text = chips.commentsLabel ?: stringResource(R.string.comments_title),
                 description = stringResource(R.string.comments_title),
                 onClick = open,
                 textSp = sizing.textSp,
                 leading = com.hhst.youtubelite.ui.design.AppIcon.Comment,
-                modifier = Modifier.padding(end = 4.dp).testTag("player-chip-comments"),
+                modifier = Modifier.padding(end = 4.dp).testTag("player-chip-comments"), bare = true,
             )
         }
         if (!narrow) PlayerIconButton(
@@ -617,7 +637,10 @@ internal fun GlassChip(
     dot: Boolean = false,
     textSp: Int = PlayerUi.CHROME_TEXT_SP,
     leading: com.hhst.youtubelite.ui.design.AppIcon? = null,
+    /** Inside the dock, which is the glass: just the words. */
+    bare: Boolean = false,
 ) {
+    val dock = bare
     val haptic = com.hhst.youtubelite.ui.design.rememberHapticAction()
     val shape = RoundedCornerShape(50)
     Box(
@@ -637,9 +660,9 @@ internal fun GlassChip(
         contentAlignment = Alignment.Center,
     ) {
         Row(
-            Modifier.height(PlayerUi.CHIP_HEIGHT_DP.dp).clip(shape)
+            (if (dock) Modifier.height(PlayerUi.CHIP_HEIGHT_DP.dp) else Modifier.height(PlayerUi.CHIP_HEIGHT_DP.dp).clip(shape)
                 .background(PlayerUi.GlassBg)
-                .border(0.5.dp, PlayerUi.GlassStroke, shape)
+                .border(0.5.dp, PlayerUi.GlassStroke, shape))
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

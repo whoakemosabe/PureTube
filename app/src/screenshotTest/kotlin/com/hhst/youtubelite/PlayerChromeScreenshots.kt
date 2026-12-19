@@ -45,17 +45,25 @@ private val FakeFrame = Brush.verticalGradient(listOf(Color(0xFF3A4A5E), Color(0
 
 @Composable
 private fun PlayerChrome(state: PlayerUiState, scrubbing: Boolean = false) = ScreenshotHost {
+    run {
     val position = remember { mutableLongStateOf(if (scrubbing) 391_000 else 391_000) }
     val buffered = remember { mutableLongStateOf(520_000) }
     BoxWithConstraints(Modifier.fillMaxSize().background(FakeFrame)) {
+        val frost = remember(constraints.maxWidth) { fakeFrost(constraints.maxWidth, constraints.maxHeight) }
+        androidx.compose.runtime.CompositionLocalProvider(com.hhst.youtubelite.ui.design.LocalVideoFrost provides frost) {
+        val heightDp = maxHeight.value
         val sizing = PlayerUi.chromeSizing(maxWidth.value, maxHeight.value)
         val chipRow = PlayerUi.showChipRow(state.fullscreen, maxWidth.value, PlayerUi.compactChrome(maxWidth.value, 1f, true))
         if (!scrubbing) ControlScrims()
         Box(Modifier.fillMaxSize().padding(horizontal = if (state.fullscreen) 16.dp else 0.dp)) {
             if (!scrubbing) TopBar(state, position, onBack = {}, onMore = {}, onSubtitle = {}, sizing = sizing,
-                showTitle = true, showCaptions = !chipRow, onCast = {}, modifier = Modifier.align(Alignment.TopCenter))
-            if (!scrubbing) CenterControls(state, onPlayPause = {}, modifier = Modifier.align(Alignment.Center),
-                playSizeDp = sizing.playDp, skipSizeDp = sizing.skipDp, iconSize = sizing.iconDp, gapDp = sizing.centerGapDp)
+                showTitle = true, showCaptions = false, onCast = {}, modifier = Modifier.align(Alignment.TopCenter))
+            // As in the app: the middle buttons shrink to the room between the top bar and the bottom bar.
+            val room = (heightDp - 56f - (if (chipRow) 112f else 96f))
+            if (!scrubbing) CenterControls(state, onPlayPause = {}, modifier = Modifier.align(Alignment.Center)
+                    .padding(bottom = if (chipRow) 0.dp else 40.dp),
+                playSizeDp = room.coerceIn(48f, sizing.playDp.toFloat()).toInt(), skipSizeDp = minOf(sizing.skipDp, room.coerceAtLeast(48f).toInt()),
+                iconSize = sizing.iconDp, gapDp = sizing.centerGapDp, docked = true)
             BottomBar(state, position, buffered, onSeek = {}, onFullscreen = {}, chapters = state.chapters,
                 hasSegments = true, sizing = sizing, scrubbing = scrubbing, showChipRow = chipRow,
                 chips = PlayerChipActions({}, {}, {}, {}, {}, {}, {}, menu = null, onDismissMenu = {},
@@ -64,7 +72,18 @@ private fun PlayerChrome(state: PlayerUiState, scrubbing: Boolean = false) = Scr
         }
         if (scrubbing) GestureOverlays(remember { mutableStateOf<GestureUi?>(GestureUi.Scrub(391_000, 139_000)) },
             Modifier.fillMaxSize(), chapters = state.chapters)
+        }
     }
+    }
+}
+
+/** The stand-in video as the small copy the app takes of the real frame, for the frosted glass. */
+private fun fakeFrost(widthPx: Int, heightPx: Int): com.hhst.youtubelite.ui.design.VideoFrost {
+    val image = androidx.compose.ui.graphics.ImageBitmap(96, 54)
+    androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(androidx.compose.ui.unit.Density(1f),
+        androidx.compose.ui.unit.LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(image),
+        androidx.compose.ui.geometry.Size(96f, 54f)) { drawRect(FakeFrame) }
+    return com.hhst.youtubelite.ui.design.VideoFrost().apply { show(image, androidx.compose.ui.unit.IntRect(0, 0, widthPx, heightPx)) }
 }
 
 @PreviewTest

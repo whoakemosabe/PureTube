@@ -268,9 +268,18 @@ fun PlayerSurface(
             density.fontScale, state.casting || state.castDevices.isNotEmpty())
         val chromeSizing = PlayerUi.chromeSizing(maxWidth.value - chromeLeft - chromeRight, maxHeight.value)
         val chipRow = PlayerUi.showChipRow(state.fullscreen, maxWidth.value - chromeLeft - chromeRight, compactChrome)
-        val centerHeightDp = maxHeight.value - with(density) { (topBarHeightPx + bottomBarHeightPx).toDp().value }
         val showChromeAuthor = maxHeight >= 280.dp || density.fontScale < 1.3f
+        val centerHeightDp = maxHeight.value - with(density) { (topBarHeightPx + bottomBarHeightPx).toDp().value }
         val subtitleScale = if (state.mini || miniTransition || pip) (maxWidth.value / 390f).coerceIn(0.35f, 1f) else 1f
+        // The dock's frosted glass: a small copy of the frame, taken only while the controls are up.
+        val frost = remember { com.hhst.youtubelite.ui.design.VideoFrost() }
+        val frostSurface = remember { arrayOfNulls<SurfaceView>(1) }
+        val playingNow = androidx.compose.runtime.rememberUpdatedState(state.isPlaying)
+        com.hhst.youtubelite.ui.design.VideoFrostSampler(
+            frost,
+            active = state.controlsVisible && !state.locked && !state.mini && !pip && !state.casting && state.hasRenderedVideoFrame,
+            playing = { playingNow.value },
+        ) { frostSurface[0] }
         Box(
             Modifier
                 .fillMaxSize()
@@ -302,7 +311,11 @@ fun PlayerSurface(
                     val surface = remember { SurfaceView(context) }
                     DisposableEffect(surface) {
                         onAttachSurface(surface)
-                        onDispose { onDetachSurface(surface) }
+                        frostSurface[0] = surface
+                        onDispose {
+                            if (frostSurface[0] === surface) frostSurface[0] = null
+                            onDetachSurface(surface)
+                        }
                     }
                     AndroidView(
                         factory = { ctx ->
@@ -419,7 +432,8 @@ fun PlayerSurface(
                             TopBar(
                                 state = state,
                                 positionState = previewPosition,
-                                menu = menu.takeUnless { chipRow },
+                                // Captions live in the dock on every screen now.
+                                menu = null,
                                 onBack = callbacks::onBack,
                                 onMore = { sheet = PlayerSheet.More },
                                 onSubtitle = { menu = PlayerAnchorMenu.Subtitles },
@@ -428,13 +442,14 @@ fun PlayerSurface(
                                 callbacks = callbacks,
                                 showAuthor = showChromeAuthor,
                                 sizing = chromeSizing,
-                                showCaptions = !chipRow,
+                                showCaptions = false,
                                 onCast = { dialog = PlayerDialog.Cast },
                                 // Dragging the bar leaves only the bar and the big time on screen.
                                 modifier = Modifier.align(Alignment.TopCenter)
                                     .graphicsLayer { alpha = if (seekGestureActive) 0f else 1f }
                                     .onSizeChanged { topBarHeightPx = it.height },
                             )
+                            androidx.compose.runtime.CompositionLocalProvider(com.hhst.youtubelite.ui.design.LocalVideoFrost provides frost) {
                             BottomBar(
                                 state = state,
                                 positionState = previewPosition,
@@ -458,14 +473,14 @@ fun PlayerSurface(
                                     onLoop = { dialog = PlayerDialog.EndBehavior },
                                     onQueue = { sheet = PlayerSheet.Queue },
                                     onPip = callbacks::onPip,
-                                    // The top bar's CC dropdown is not on screen when the chips carry CC.
-                                    menu = menu.takeIf { chipRow },
+                                    menu = menu,
                                     onDismissMenu = { menu = null },
                                     commentsLabel = commentsLabel,
                                     onComments = onOpenComments,
                                 ),
                                 modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { bottomBarHeightPx = it.height },
                             )
+                            }
                         }
                     }
                 }
@@ -484,19 +499,27 @@ fun PlayerSurface(
                             state.error == null && !pip,
                         enter = fadeIn(tween(motionDuration(AppMotion.ChromeInMs, LocalMotionScale.current))),
                         exit = fadeOut(tween(motionDuration(AppMotion.ChromeOutMs, LocalMotionScale.current))),
-                        modifier = Modifier.align(Alignment.Center),
+                        // In a small player the dock leaves little room: the buttons sit in the middle of
+                        // what is free between the top bar and the bottom bar, not of the whole picture.
+                        modifier = Modifier.align(Alignment.Center).offset {
+                            val tight = centerHeightDp < chromeSizing.playDp + 32
+                            androidx.compose.ui.unit.IntOffset(0, if (tight) (topBarHeightPx - bottomBarHeightPx) / 2 else 0)
+                        },
                     ) {
-                        CenterControls(
-                            state = state,
-                            modifier = Modifier.testTag("player-center-controls"),
-                            onPlayPause = callbacks::onPlayPause,
-                            onPrevious = callbacks::onPrevious,
-                            onNext = callbacks::onNext,
-                            playSizeDp = centerHeightDp.coerceIn(48f, chromeSizing.playDp.toFloat()).toInt(),
-                            iconSize = chromeSizing.iconDp,
-                            skipSizeDp = minOf(chromeSizing.skipDp, centerHeightDp.coerceAtLeast(48f).toInt()),
-                            gapDp = chromeSizing.centerGapDp,
-                        )
+                        androidx.compose.runtime.CompositionLocalProvider(com.hhst.youtubelite.ui.design.LocalVideoFrost provides frost) {
+                            CenterControls(
+                                state = state,
+                                modifier = Modifier.testTag("player-center-controls"),
+                                onPlayPause = callbacks::onPlayPause,
+                                onPrevious = callbacks::onPrevious,
+                                onNext = callbacks::onNext,
+                                playSizeDp = centerHeightDp.coerceIn(48f, chromeSizing.playDp.toFloat()).toInt(),
+                                iconSize = chromeSizing.iconDp,
+                                skipSizeDp = minOf(chromeSizing.skipDp, centerHeightDp.coerceAtLeast(48f).toInt()),
+                                gapDp = chromeSizing.centerGapDp,
+                                docked = true,
+                            )
+                        }
                     }
 
                     HintOverlay(

@@ -478,7 +478,12 @@ private fun PlayerScreen(
             }
             .focusable(),
     ) {
-        VideoSurface(engine)
+        // The dock's frosted glass: a small copy of the frame, taken only while the controls are up.
+        val frost = remember { com.hhst.youtubelite.ui.design.VideoFrost() }
+        val frostSurface = remember { arrayOfNulls<SurfaceView>(1) }
+        VideoSurface(engine, frostSurface)
+        com.hhst.youtubelite.ui.design.VideoFrostSampler(frost, active = controlsVisible && panel == null,
+            playing = { live().isPlaying }, intervalMs = TV_FROST_MS) { frostSurface[0] }
         TvCaptionLayer(live, captionStyle, lifted = controlsVisible || panel != null)
         if (statsVisible) StatsOverlay(live, Modifier.align(Alignment.TopStart).padding(32.dp))
         // A spinner whenever the video is loading or catching up, controls or not.
@@ -505,6 +510,7 @@ private fun PlayerScreen(
             enter = fadeIn(tween(FADE_IN_MS)),
             exit = fadeOut(tween(FADE_OUT_MS)),
         ) {
+            androidx.compose.runtime.CompositionLocalProvider(com.hhst.youtubelite.ui.design.LocalVideoFrost provides frost) {
             PlayerControls(
                 snapshot = snapshot,
                 live = live,
@@ -534,6 +540,7 @@ private fun PlayerScreen(
                 lastButton = lastButton,
                 lastFocus = lastFocus,
             )
+            }
         }
         // The last panel stays drawn while it fades out.
         var shownPanel by remember { mutableStateOf<TvPanel?>(null) }
@@ -675,8 +682,7 @@ private fun PlayerPanel(
  * output rather than a second render path.
  */
 @Composable
-private fun VideoSurface(engine: PlaybackApi) {
-    val holder = remember { arrayOfNulls<SurfaceView>(1) }
+private fun VideoSurface(engine: PlaybackApi, holder: Array<SurfaceView?> = remember { arrayOfNulls<SurfaceView>(1) }) {
     AndroidView(
         factory = { context -> SurfaceView(context).also { holder[0] = it; engine.setVideoSurface(it) } },
         modifier = Modifier.fillMaxSize(),
@@ -853,8 +859,9 @@ internal val SIDE_MARGIN = 48.dp
 private val LABEL_LANE = 34.dp
 
 /**
- * The player's buttons in two tight groups: watching the video on the left (play, captions,
- * quality, speed, loop, settings), things to do with this video on the right. Buttons show
+ * The player's buttons in one dock of frosted glass, in three groups: how you watch on the left
+ * (captions, quality, speed, loop, settings), Previous, Play and Next in the middle, things to do
+ * with this video on the right. Buttons show
  * their state (filled thumbs and bookmark, lit captions and loop, the quality playing), the
  * focused one grows with a glow while the rest dim, and focus comes back to the one pressed last.
  */
@@ -911,15 +918,18 @@ internal fun PlayerButtons(
     fun Slot(key: String, button: @Composable (Modifier) -> Unit) {
         val dim = focusedButton != null && focusedButton != key
         val holds = quickRows(key)?.second?.isNotEmpty() == true
-        Box(Modifier.height(PLAY_SIZE).graphicsLayer { alpha = if (dim) DIMMED else 1f }
+        Box(Modifier.height(DOCK_HEIGHT).graphicsLayer { alpha = if (dim) DIMMED else 1f }
             .onGloballyPositioned { slotX[key] = it.positionInParent().x.toInt() + it.parentLayoutCoordinates.let { p -> p?.positionInParent()?.x?.toInt() ?: 0 } },
             contentAlignment = Alignment.Center) {
             button(Modifier.button(key).then(
                 if (holds) Modifier.okPress("quick-$key", onHold = { quick = key }) else Modifier))
         }
     }
-    androidx.compose.runtime.CompositionLocalProvider(LocalFocusLabelBelow provides true) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalFocusLabelBelow provides true, LocalInDock provides true) {
+    // One dock of frosted glass holds all three groups.
     Box(Modifier.fillMaxWidth()) {
+    // The glass is only a backdrop, so a focused button's glow and the quick menus aren't clipped by it.
+    com.hhst.youtubelite.ui.design.FrostedPane(RoundedCornerShape(DOCK_RADIUS), Modifier.matchParentSize()) {}
     // Three groups, as on the phone: how you watch on the left, playback in the
     // middle with Play dead centre, this video's actions on the right.
     Box(
@@ -935,7 +945,8 @@ internal fun PlayerButtons(
                 }
             }
             .fillMaxWidth()
-            .focusGroup(),
+            .focusGroup()
+            .padding(horizontal = 8.dp),
     ) {
         Row(Modifier.align(Alignment.CenterStart), horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP),
             verticalAlignment = Alignment.CenterVertically) {
@@ -1267,6 +1278,9 @@ private val CHAPTER_GAP = 4.dp
 /** How much the buttons without focus fade while one has it. */
 private const val DIMMED = 0.6f
 private val BUTTON_GAP = 8.dp
+private val DOCK_RADIUS = 12.dp
+/** The TV's chip is weak: the frost follows the video three times a second. */
+private const val TV_FROST_MS = 320L
 private val OK_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
 
 /** "4K", "1440", "1080": the quality playing, short enough for a round button; null when unknown. */
@@ -1278,9 +1292,10 @@ internal fun qualityBadge(label: String?): String? {
         else -> lines.toString()
     }
 }
-/** Every round button is one size; only Play, in the middle, is bigger. */
+/** Every button in the dock is one size; Play, in the middle, is the same height and half as wide again. */
 private val CONTROL_SIZE = 44.dp
-private val PLAY_SIZE = 56.dp
+private val PLAY_SIZE = 44.dp
+private val DOCK_HEIGHT = 56.dp
 /** A chapter under 5% of the bar, about 43 dp, is too narrow for its name. */
 private const val MIN_LABEL_SHARE = 0.05f
 private const val OVERLAY_DARK = 0.94f
