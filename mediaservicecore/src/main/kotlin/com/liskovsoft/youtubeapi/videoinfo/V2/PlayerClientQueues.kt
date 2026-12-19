@@ -81,10 +81,13 @@ class PlayerClientQueues(private val vodFirst: PlayerClient? = null) {
                     PlayerClient.WEB_EMBED,
                     PlayerClient.ANDROID_VR
                 )
+                // VISIONOS sends live HLS without an account: the fallback when the
+                // account clients answer with SABR only.
                 SignIn.SIGNED_IN -> listOf(
                     PlayerClient.WEB,
                     PlayerClient.WEB_SAFARI,
                     PlayerClient.TV,
+                    PlayerClient.VISIONOS,
                     PlayerClient.WEB_EMBED,
                     PlayerClient.ANDROID_VR
                 )

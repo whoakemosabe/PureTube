@@ -28,6 +28,30 @@ class PlayerAttemptTest {
         assertEquals(PlayerClient.VISIONOS, walk.begin(SignIn.SIGNED_OUT).first())
     }
 
+    /** Puretube TV log 2026-12-19: WEB answered a live stream with SABR and adaptive URLs only. */
+    @Test fun liveSabrOnlyAnswerDoesNotEndTheWalk() {
+        val asked = mutableListOf<PlayerClient>()
+        val result = walk.run(SignIn.SIGNED_IN) { client ->
+            asked += client
+            when (client) {
+                PlayerClient.WEB -> PlayerAnswer(false, "OK", null, true, false, false, true, sabrUrl = "https://sabr")
+                PlayerClient.TV -> answer(live = true, hasHls = true)
+                else -> answer(live = true)
+            }
+        }
+        assertEquals(PlaybackForm.LIVE, result.form)
+        assertEquals(PlayerClient.TV, result.client)
+        assertEquals(asked.size, asked.distinct().size)
+    }
+
+    @Test fun vodSabrAnswerStillCountsAsPlayed() {
+        val result = walk.run(SignIn.SIGNED_OUT) { client ->
+            PlayerAnswer(false, "OK", null, false, false, false, false, sabrUrl = "https://sabr")
+        }
+        assertEquals(PlaybackForm.VOD, result.form)
+        assertEquals(walk.begin(SignIn.SIGNED_OUT).first(), result.client)
+    }
+
     @Test fun liveSwitchKeepsDeferredClientsLastAndNeverRepeatsAClient() {
         val asked = mutableListOf<PlayerClient>()
         val result = walk.run(SignIn.SIGNED_OUT, deferred = setOf(PlayerClient.WEB)) { client ->

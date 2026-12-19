@@ -24,7 +24,7 @@ class PlayerClientQueuesTest {
             queues.order(live)
         )
         assertEquals(
-            listOf(PlayerClient.WEB, PlayerClient.WEB_SAFARI, PlayerClient.TV, PlayerClient.WEB_EMBED, PlayerClient.ANDROID_VR),
+            listOf(PlayerClient.WEB, PlayerClient.WEB_SAFARI, PlayerClient.TV, PlayerClient.VISIONOS, PlayerClient.WEB_EMBED, PlayerClient.ANDROID_VR),
             queues.order(ClientQueueKey(SignIn.SIGNED_IN, PlaybackForm.LIVE))
         )
     }

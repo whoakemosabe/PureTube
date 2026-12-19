@@ -151,12 +151,16 @@ class PlayerAttempt(private val queues: PlayerClientQueues) {
         answer: PlayerAnswer,
         live: Boolean
     ) {
+        // A live answer counts only with a manifest or a muxed stream: the player builds live
+        // playback from HLS, DASH or muxed formats. WEB now answers live streams with SABR and
+        // adaptive URLs only; counting its SABR URL ended the walk on a source the player
+        // cannot open (LIVE_STREAM_SOURCE_UNAVAILABLE) before the clients that send HLS.
         attempts.add(client to clientOutcome(
             answer.transportFailed,
             answer.status,
             answer.reason,
             answer.hasDirectUrl,
-            answer.hasHls || answer.dashUrl != null || answer.sabrUrl != null,
+            answer.hasHls || answer.dashUrl != null || (!live && answer.sabrUrl != null),
             answer.hasMuxed,
             live
         ))
