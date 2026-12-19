@@ -68,6 +68,8 @@ object PlayerUi {
     const val TIME_BAR_THICKNESS_DP = 3
     const val TIME_BAR_DRAG_THICKNESS_DP = 6
     const val TIME_BAR_THUMB_DP = 10
+    /** How far the bar's 48 dp touch canvas reaches up under the times row, so the track sits just below the times. */
+    const val TIMES_TUCK_DP = 14
     /** Value chips under the bar (CC, speed, quality) and the comments chip. */
     const val CHIP_HEIGHT_DP = 32
     const val TIME_BAR_OVERLAP_DP = 2

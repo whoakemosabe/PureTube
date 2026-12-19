@@ -746,16 +746,9 @@ private fun PlayerControls(
                     .background(Brush.verticalGradient(0f to Color.Transparent, 0.45f to Color.Black.copy(alpha = 0.8f), 1f to Color.Black.copy(alpha = OVERLAY_DARK)))
                     .padding(start = 48.dp, end = 48.dp, top = 20.dp, bottom = 6.dp),
             ) {
-                // 1. About the video: channel, title, then the numbers and what's streaming.
-                if (!relatedOpen && !scrubbing) {
-                    VideoInfo(snapshot, video, title, author, onChannel = { onPanel(TvPanel.Channel) }, onSubscribe = onSubscribe,
-                        avatarModifier = Modifier.returnsFrom(TvPanel.Channel))
-                    Spacer(Modifier.height(8.dp))
-                }
-                // 2. Where you are: chapter names over their parts of the bar, then the times.
-                if (!scrubbing) ChapterLabels(live)
+                // 2. Where you are: the times at the ends with the chapter centred, then the bar.
+                if (!scrubbing) TimeRow(live)
                 Scrubber(live, engine, Modifier.focusRequester(playFocus), seekBase = seekBase, onScrubbing = { scrubbing = it })
-                TimeRow(live)
                 Spacer(Modifier.height(6.dp))
                 // 3. The buttons.
                 PlayerButtons(snapshot, video, canSkip, hasChat, playButton, lastButton, lastFocus, returnTo, returnFocus,
@@ -772,6 +765,17 @@ private fun PlayerControls(
                         Spacer(Modifier.width(14.dp))
                         FrostPill("Try again", engine::retry)
                     }
+                }
+            }
+            // 1. About the video, top left as in a cinema title card (the clock keeps the top right).
+            Box(
+                Modifier.fillMaxWidth()
+                    .background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.6f), 1f to Color.Transparent))
+                    .padding(start = 48.dp, end = 160.dp, top = 28.dp, bottom = 36.dp),
+            ) {
+                if (!relatedOpen && !scrubbing) {
+                    VideoInfo(snapshot, video, title, author, onChannel = { onPanel(TvPanel.Channel) }, onSubscribe = onSubscribe,
+                        avatarModifier = Modifier.returnsFrom(TvPanel.Channel))
                 }
             }
             // 4. Down for more: the label and the top of the thumbnails peek in at the bottom.
@@ -792,10 +796,12 @@ private fun PlayerControls(
         // whatever its height; open, all of it is up.
         val loose = constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
         val main = measurables[0].measure(loose)
-        val more = measurables[1].measure(loose)
+        val info = measurables[1].measure(loose)
+        val more = measurables[2].measure(loose)
         layout(constraints.maxWidth, constraints.maxHeight) {
             val hidden = (more.height - peek).coerceAtLeast(0)
             val top = constraints.maxHeight - main.height - more.height + (hidden * (1f - open)).roundToInt()
+            info.place(0, 0)
             main.place(0, top)
             more.place(0, top + main.height)
         }
@@ -868,6 +874,7 @@ internal fun PlayerButtons(
                 if (holds) Modifier.okPress("quick-$key", onHold = { quick = key }) else Modifier))
         }
     }
+    androidx.compose.runtime.CompositionLocalProvider(LocalFocusLabelBelow provides true) {
     Box(Modifier.fillMaxWidth()) {
     // Three groups, as on the phone: how you watch on the left, playback in the
     // middle with Play dead centre, this video's actions on the right.
@@ -916,7 +923,8 @@ internal fun PlayerButtons(
             if (canSkip) Slot("Previous") { FrostButton(R.drawable.ic_player_previous, "Previous", onPrevious, it, size = CONTROL_SIZE, focusLabel = true) }
             Slot("Play") {
                 FrostButton(if (snapshot.userWantsPlay) R.drawable.ic_player_pause else R.drawable.ic_player_play,
-                    if (snapshot.userWantsPlay) "Pause" else "Play", onPlayPause, it.focusRequester(playButton), size = PLAY_SIZE, focusLabel = true)
+                    if (snapshot.userWantsPlay) "Pause" else "Play", onPlayPause, it.focusRequester(playButton), size = PLAY_SIZE, focusLabel = true,
+                    filled = true)
             }
             if (canSkip) Slot("Next") { FrostButton(R.drawable.ic_player_next, "Next", onNext, it, size = CONTROL_SIZE, focusLabel = true) }
         }
@@ -963,6 +971,7 @@ internal fun PlayerButtons(
         )
     }
     }
+    }
 }
 
 /** A button's choices in a small card above it; OK picks, Back closes. */
@@ -991,7 +1000,7 @@ private val QUICK_GAP = 8.dp
  * One line of title (about 28 dp) + 4 + one 28 dp line of the rest = 60 dp.
  */
 @Composable
-private fun VideoInfo(
+internal fun VideoInfo(
     snapshot: PlaybackSnapshot,
     video: TvVideoState,
     title: String,
@@ -1008,7 +1017,7 @@ private fun VideoInfo(
                 com.hhst.youtubelite.ui.design.MembersStar(size = 16)
                 Spacer(Modifier.width(10.dp))
             }
-            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Medium,
+            Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Light,
                 color = TvColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Row(Modifier.fillMaxWidth().height(28.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1086,51 +1095,19 @@ private fun endsAtText(snapshot: PlaybackSnapshot): String? {
 }
 
 /**
- * Each chapter's name over its own part of the bar; the one playing is bold. A part too
- * narrow for a few letters keeps its place but shows no name.
- */
-@Composable
-private fun ChapterLabels(live: () -> PlaybackSnapshot) {
-    val snapshot = live()
-    val duration = snapshot.durationMs
-    val chapters = snapshot.chapters
-    if (chapters.size < 2 || duration <= 0 || snapshot.isLive) return
-    val current = chapters.indexOfLast { it.startSeconds * 1000L <= snapshot.positionMs }
-    Row(Modifier.fillMaxWidth().height(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        chapters.forEachIndexed { index, chapter ->
-            val end = chapters.getOrNull(index + 1)?.startSeconds?.times(1000L) ?: duration
-            val share = ((end - chapter.startSeconds * 1000L).toFloat() / duration).coerceAtLeast(0.001f)
-            if (share < MIN_LABEL_SHARE) {
-                Spacer(Modifier.weight(share))
-            } else {
-                Text(
-                    chapter.title,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = if (index == current) FontWeight.Bold else FontWeight.Normal,
-                    color = if (index == current) TvColors.Text else TvColors.Text.copy(alpha = 0.6f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(share).padding(end = 6.dp),
-                )
-            }
-        }
-    }
-}
-
-/**
  * Under the bar, as on the phone: where you are at the left end, the time left (−12:40) at
  * the right end. The chapter sits centred between them when the labels above the bar
  * aren't shown; the only text that changes as the video plays.
  */
 @Composable
-private fun TimeRow(live: () -> PlaybackSnapshot) {
+internal fun TimeRow(live: () -> PlaybackSnapshot) {
     val snapshot = live()
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             PlayerUi.formatTime(snapshot.positionMs),
             color = TvColors.Text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1,
         )
-        val chapter = currentChapter(snapshot)?.takeIf { snapshot.chapters.size < 2 }
+        val chapter = currentChapter(snapshot)
         Text(
             chapter?.uppercase().orEmpty(),
             color = TvColors.Text.copy(alpha = 0.85f), style = MaterialTheme.typography.labelMedium,
@@ -1225,9 +1202,8 @@ internal fun qualityBadge(label: String?): String? {
     }
 }
 private val CONTROL_SIZE = 38.dp
-private val PLAY_SIZE = 44.dp
+private val PLAY_SIZE = 58.dp
 /** A chapter under 5% of the bar, about 43 dp, is too narrow for its name. */
-private const val MIN_LABEL_SHARE = 0.05f
 private const val OVERLAY_DARK = 0.94f
 
 /**
@@ -1388,35 +1364,46 @@ internal suspend fun requestFocusSoon(requester: FocusRequester): Boolean {
 
 /** Played in white, buffered in grey, split at chapters, with SponsorBlock parts coloured by kind. */
 @Composable
-private fun ProgressBar(snapshot: PlaybackSnapshot, thick: Boolean = false, headMs: Long? = null) {
+internal fun ProgressBar(snapshot: PlaybackSnapshot, thick: Boolean = false, headMs: Long? = null) {
     val duration = snapshot.durationMs.coerceAtLeast(1)
     val played = ((headMs ?: snapshot.positionMs).toFloat() / duration).coerceIn(0f, 1f)
     val buffered = (snapshot.bufferedPositionMs.toFloat() / duration).coerceIn(played, 1f)
     val chapterStarts = snapshot.chapters.map { it.startSeconds * 1000f / duration }.filter { it > 0f && it < 1f }
     val sponsors = snapshot.sponsorSegments.map { it to ((it.startMs.toFloat() / duration).coerceIn(0f, 1f) to (it.endMs.toFloat() / duration).coerceIn(0f, 1f)) }
+    val accent = com.hhst.youtubelite.ui.design.DesignTokens.Accent
+    // The cinematic line, as on the phone: a thin track, red for played, a white thumb.
     // Drawn offscreen so the chapter gaps cut clean through the bar, showing the video behind.
-    Canvas(Modifier.fillMaxWidth().height(if (thick) 10.dp else 5.dp)
+    Box(Modifier.fillMaxWidth().height(THUMB_SIZE * 1.6f), contentAlignment = Alignment.Center) {
+    Canvas(Modifier.fillMaxWidth().height(THUMB_SIZE * 1.6f)
         .graphicsLayer(compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen)) {
-        val h = size.height
+        val h = (if (thick) BAR_FOCUSED else BAR_THIN).toPx()
+        val top = (size.height - h) / 2
         val corner = CornerRadius(h / 2, h / 2)
-        drawRoundRect(Color.White.copy(alpha = 0.3f), size = size, cornerRadius = corner)
-        drawRoundRect(Color.White.copy(alpha = 0.5f), size = Size(size.width * buffered, h), cornerRadius = corner)
-        drawRoundRect(TvColors.Text, size = Size(size.width * played, h), cornerRadius = corner)
+        drawRoundRect(Color.White.copy(alpha = 0.28f), topLeft = Offset(0f, top), size = Size(size.width, h), cornerRadius = corner)
+        drawRoundRect(Color.White.copy(alpha = 0.45f), topLeft = Offset(0f, top), size = Size(size.width * buffered, h), cornerRadius = corner)
+        drawRoundRect(accent, topLeft = Offset(0f, top), size = Size(size.width * played, h), cornerRadius = corner)
         // SponsorBlock parts in their usual colours, over the played part too, as on the phone.
         sponsors.forEach { (segment, range) ->
             val (start, end) = range
-            drawRect(PlayerUi.segmentColor(segment.category), topLeft = Offset(size.width * start, 0f), size = Size(size.width * (end - start), h))
+            drawRect(PlayerUi.segmentColor(segment.category), topLeft = Offset(size.width * start, top), size = Size(size.width * (end - start), h))
         }
         // Chapter gaps, as in the YouTube TV bar: a clear cut between each chapter.
         val gap = CHAPTER_GAP.toPx()
         chapterStarts.forEach { start ->
-            drawRect(Color.Black, topLeft = Offset(size.width * start - gap / 2, 0f), size = Size(gap, h),
+            drawRect(Color.Black, topLeft = Offset(size.width * start - gap / 2, 0f), size = Size(gap, size.height),
                 blendMode = androidx.compose.ui.graphics.BlendMode.Clear)
         }
-        // The playhead, shown while the bar has focus.
-        if (thick) drawCircle(TvColors.Text, radius = h * 1.3f, center = Offset(size.width * played, h / 2))
+        // The white thumb, a little bigger while the bar has focus.
+        val r = (if (thick) THUMB_SIZE * 1.4f else THUMB_SIZE).toPx() / 2
+        drawCircle(Color.Black.copy(alpha = 0.35f), radius = r + 2.dp.toPx(), center = Offset(size.width * played, size.height / 2 + 1.dp.toPx()))
+        drawCircle(Color.White, radius = r, center = Offset(size.width * played, size.height / 2))
+    }
     }
 }
+
+private val BAR_THIN = 3.dp
+private val BAR_FOCUSED = 6.dp
+private val THUMB_SIZE = 10.dp
 
 /** What the TV is actually doing, to compare buffering against other apps on the same TV. */
 @Composable

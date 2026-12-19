@@ -563,8 +563,8 @@ private fun WatchActionBar(video: WatchVideo, pending: Boolean, pendingAction: W
         // beside Like so they are one tap away; rarer actions live under More.
         var moreOpen by remember { mutableStateOf(false) }
         val extras = watchMoreActions(live)
-        Row(Modifier.fillMaxWidth().testTag("watch-actions").padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.Top) {
+        Row(Modifier.fillMaxWidth().testTag("watch-actions").padding(horizontal = 12.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Top) {
             val tile = Modifier.weight(1f)
             WatchActionTile(AppIcon.Like, stringResource(R.string.ui_like_this_video),
                 video.likeCount ?: video.likes.removeSuffix(" likes").takeIf { it.isNotBlank() } ?: stringResource(R.string.watch_tile_like),
@@ -629,7 +629,9 @@ private fun WatchActionTile(
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
     Column(
-        modifier.heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp))
+        // A filled card per action, as in the picked design; it darkens a touch while pressed.
+        modifier.heightIn(min = 58.dp).clip(RoundedCornerShape(14.dp))
+            .background(DesignTokens.Ghost)
             .background(if (pressed) DesignTokens.Ghost else Color.Transparent)
             .clickable(enabled = enabled, interactionSource = interactions, indication = null, role = Role.Button) { haptic(); onClick() }
             .semantics(mergeDescendants = true) { contentDescription = description; this.selected = selected }
@@ -683,6 +685,11 @@ private fun WatchComments(video: WatchVideo, onAction: (WatchAction) -> Unit) {
                     } else stringResource(R.string.comments_title), size = 14, line = 20, weight = FontWeight.Medium)
                     Spacer(Modifier.width(4.dp))
                     if (!video.live) AppText(video.commentCount, size = 14, line = 20, color = DesignTokens.Secondary)
+                    Spacer(Modifier.weight(1f))
+                    // Says the card opens the full comments.
+                    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+                    if (!chatUnavailable) AppIcon(AppIcon.ChevronDown, Modifier.size(18.dp).graphicsLayer { rotationZ = if (rtl) 90f else -90f },
+                        color = DesignTokens.Secondary)
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {

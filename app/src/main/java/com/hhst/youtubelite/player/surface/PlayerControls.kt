@@ -44,6 +44,7 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 
 import androidx.compose.runtime.mutableStateOf
@@ -60,8 +61,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
@@ -79,6 +82,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hhst.youtubelite.R
@@ -180,7 +184,7 @@ fun TopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PlayerIconButton(
-            icon = R.drawable.ic_arrow_back,
+            icon = R.drawable.ic_chevron_down,
             contentDescription = stringResource(R.string.navigate_back),
             onClick = onBack,
             iconSize = sizing.iconDp,
@@ -221,18 +225,17 @@ fun TopBar(
                 iconSize = (sizing.iconDp * 5 / 6).coerceAtLeast(20),
             )
             if (showCaptions) Box {
-                PlayerIconButton(
-                    icon = if (state.subtitleEnabled) {
-                        R.drawable.ic_subtitles_on
-                    } else {
-                        R.drawable.ic_subtitles_off
-                    },
-                    contentDescription = stringResource(R.string.subtitles),
+                // The same CC chip as the sideways chip row, red dot while captions show.
+                GlassChip(
+                    text = "CC",
+                    description = stringResource(R.string.subtitles),
                     onClick = onSubtitle,
-                    modifier = Modifier.width(40.dp),
-                    iconSize = sizing.iconDp,
                     onLongClick = onSubtitleStyle,
-                    tint = if (state.subtitleEnabled) PlayerUi.YtRed else PlayerUi.Icon,
+                    onLongClickLabel = stringResource(R.string.subtitle_style),
+                    stateDescription = stringResource(if (state.subtitleEnabled) R.string.settings_state_on else R.string.settings_state_off),
+                    dot = state.subtitleEnabled,
+                    textSp = sizing.textSp,
+                    modifier = Modifier.padding(horizontal = 4.dp).testTag("player-topbar-cc"),
                 )
                 if (menu == PlayerAnchorMenu.Subtitles && callbacks != null) {
                     PlayerAnchorDropdown(
@@ -362,15 +365,24 @@ fun BottomBar(
     showChipRow: Boolean? = null,
 ) {
     val trackMeasurements = remember { IntArray(2) }
+    val density = LocalDensity.current.density
     fun reportTrackAnchor() = onTrackAnchor((trackMeasurements[0] - trackMeasurements[1]).coerceAtLeast(0))
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val widthDp = maxWidth.value
         val chipRow = chips != null && (showChipRow ?: PlayerUi.showChipRow(state.fullscreen, widthDp, compact))
         Column(Modifier.fillMaxWidth().onSizeChanged { trackMeasurements[0] = it.height; reportTrackAnchor() }) {
-            Row(
+            // While dragging, the chapter names sit over their stretches of the bar, the one
+            // under the thumb in white, so you can see where you'll land. Same 28 dp as the times.
+            if (scrubbing && chapters.size > 1 && state.durationMs > 0) {
+                ScrubChapterNames(chapters, state.durationMs, positionState,
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(28.dp).zIndex(1f))
+            } else Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 28.dp)
                     // While dragging, the big centred time and chapter replace this row.
                     .graphicsLayer { alpha = if (scrubbing) 0f else 1f }
+                    // The bar's touch area reaches up under this row; drawn on top, the chapter chip
+                    // keeps its taps while plain text lets a drag through to the bar.
+                    .zIndex(1f)
                     .testTag("player-times"),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -390,9 +402,17 @@ fun BottomBar(
                     contentDescription = stringResource(R.string.action_fullscreen),
                     onClick = onFullscreen,
                     iconSize = sizing.iconDp,
-                    modifier = Modifier.padding(start = 4.dp).testTag("player-fullscreen"),
+                    // Counts as only 28 dp tall in the row, so the times stay tight above the bar;
+                    // its 48 dp touch area still hangs over the space around it.
+                    modifier = Modifier.padding(start = 4.dp).layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints.copy(minHeight = 0))
+                        val h = minOf(placeable.height, 28.dp.roundToPx())
+                        layout(placeable.width, h) { placeable.place(0, (h - placeable.height) / 2) }
+                    }.testTag("player-fullscreen"),
                 )
             }
+            // While dragging, the chapter names sit over their stretches of the bar, the one
+            // under the thumb in white, so you can see where you'll land.
             PlayerTimeBar(
                 positionState = positionState,
                 bufferedPositionState = bufferedPositionState,
@@ -406,14 +426,23 @@ fun BottomBar(
                 // it, so the track sits close to the chips. onGloballyPositioned must
                 // precede the layout modifier: after it, size.height would be the full
                 // 48 dp canvas.
+                // The track sits tight under the times, as in the picked design: the 48 dp canvas is
+                // pulled up by TIMES_TUCK_DP into the times row. With a chip row below, the bar also
+                // gives up its lower half so the track sits close to the chips. onGloballyPositioned
+                // must precede the layout modifier, so it sees the tucked size.
                 modifier = Modifier.padding(horizontal = 8.dp).onGloballyPositioned { coords ->
-                    trackMeasurements[1] = coords.positionInParent().y.roundToInt() +
-                        if (chipRow) coords.size.height else coords.size.height / 2
+                    val tuck = (PlayerUi.TIMES_TUCK_DP * density).roundToInt()
+                    val full = if (chipRow) (coords.size.height + tuck) * 2 else (coords.size.height + tuck - (8 * density).roundToInt()) * 2
+                    trackMeasurements[1] = coords.positionInParent().y.roundToInt() + full / 2 - tuck
                     reportTrackAnchor()
-                }.then(if (chipRow) Modifier.layout { measurable, constraints ->
+                }.layout { measurable, constraints ->
                     val placeable = measurable.measure(constraints)
-                    layout(placeable.width, placeable.height / 2) { placeable.place(0, 0) }
-                } else Modifier),
+                    val tuck = PlayerUi.TIMES_TUCK_DP.dp.roundToPx()
+                    // Without a chip row the track sits near the player's bottom edge, the lower
+                    // touch area hanging over the video's edge as before.
+                    val kept = if (chipRow) placeable.height / 2 else placeable.height / 2 + 8.dp.roundToPx()
+                    layout(placeable.width, kept - tuck) { placeable.place(0, -tuck) }
+                },
             )
             if (chipRow && chips != null) {
                 // Hidden while dragging so only the bar and the time stay on screen.
@@ -427,6 +456,37 @@ fun BottomBar(
                     PlayerVideoActions(state, chips, sizing, wide = LocalConfiguration.current.smallestScreenWidthDp >= 600,
                         narrow = PlayerUi.narrowChipRow(widthDp), onFullscreen = onFullscreen)
                 }
+            }
+        }
+    }
+}
+
+/** Chapter titles laid over the bar at their start points; the current one bold, the rest dimmed. */
+@Composable
+private fun ScrubChapterNames(chapters: List<Chapter>, durationMs: Long, positionState: State<Long>, modifier: Modifier) {
+    val current by remember(chapters) {
+        derivedStateOf { chapters.indexOfLast { it.startSeconds * 1000L <= positionState.value }.coerceAtLeast(0) }
+    }
+    Layout(
+        modifier = modifier.testTag("player-scrub-chapters"),
+        content = {
+            chapters.forEachIndexed { i, chapter ->
+                Text(chapter.title, color = Color.White.copy(alpha = if (i == current) 1f else 0.6f),
+                    fontSize = 12.sp, fontWeight = if (i == current) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        },
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val starts = chapters.map { (it.startSeconds * 1000f / durationMs).coerceIn(0f, 1f) }
+        val placeables = measurables.mapIndexed { i, m ->
+            val from = (starts[i] * width).toInt()
+            val to = ((starts.getOrNull(i + 1) ?: 1f) * width).toInt()
+            m.measure(Constraints(maxWidth = (to - from - 6).coerceAtLeast(0)))
+        }
+        layout(width, constraints.maxHeight) {
+            placeables.forEachIndexed { i, p ->
+                p.place((starts[i] * width).toInt(), constraints.maxHeight - p.height)
             }
         }
     }
@@ -587,12 +647,13 @@ internal fun GlassChip(
                 com.hhst.youtubelite.ui.design.AppIcon(leading, Modifier.size(16.dp), color = Color.White)
                 Spacer(Modifier.width(6.dp))
             }
+            // The red "on" dot leads, as a recording light would.
+            if (dot) {
+                Box(Modifier.size(6.dp).clip(CircleShape).background(PlayerUi.YtRed).testTag("player-chip-dot"))
+                Spacer(Modifier.width(6.dp))
+            }
             Text(text, color = Color.White, fontSize = (textSp - 1).sp, fontWeight = FontWeight.Medium, maxLines = 1,
                 modifier = Modifier.clearAndSetSemantics {})
-            if (dot) {
-                Spacer(Modifier.width(6.dp))
-                Box(Modifier.size(6.dp).clip(CircleShape).background(PlayerUi.YtRed).testTag("player-chip-dot"))
-            }
         }
     }
 }

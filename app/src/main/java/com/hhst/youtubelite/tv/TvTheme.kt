@@ -177,10 +177,12 @@ internal fun FrostButton(
     active: Boolean = false,
     /** Its name pops up over it while focused. */
     focusLabel: Boolean = false,
+    /** Always white with a dark icon (the player's Play), not only while focused. */
+    filled: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
     FrostShell(onClick, modifier.onFocusChanged { focused = it.isFocused }, size, glass,
-        label = contentDescription.takeIf { focused && focusLabel }) {
+        label = contentDescription.takeIf { focused && focusLabel }, filled = filled) {
         Icon(
             painter = painterResource(icon),
             contentDescription = contentDescription,
@@ -234,14 +236,15 @@ internal fun FrostButton(
 }
 
 @Composable
-private fun FrostShell(onClick: () -> Unit, modifier: Modifier, size: Dp, glass: Boolean, label: String? = null, content: @Composable () -> Unit) {
+private fun FrostShell(onClick: () -> Unit, modifier: Modifier, size: Dp, glass: Boolean, label: String? = null,
+    filled: Boolean = false, content: @Composable () -> Unit) {
     Surface(
         onClick = onClick,
         modifier = modifier.size(size),
         shape = ClickableSurfaceDefaults.shape(CircleShape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (glass) TvColors.Frost else Color.Transparent,
-            contentColor = TvColors.Text,
+            containerColor = if (filled) TvColors.Focused else if (glass) TvColors.Frost else Color.Transparent,
+            contentColor = if (filled) TvColors.OnFocused else TvColors.Text,
             focusedContainerColor = TvColors.Focused,
             focusedContentColor = TvColors.OnFocused,
             pressedContainerColor = TvColors.Focused,
@@ -318,6 +321,21 @@ internal fun FrostAvatar(artwork: String?, contentDescription: String, onClick: 
  */
 @Composable
 private fun FocusLabel(text: String) {
+    if (LocalFocusLabelBelow.current) {
+        // The player's buttons: a white pill under the focused button, as in the picked mockup.
+        val gap = with(androidx.compose.ui.platform.LocalDensity.current) { LABEL_GAP.roundToPx() }
+        androidx.compose.ui.window.Popup(
+            popupPositionProvider = remember(gap) { BelowAnchor(gap) },
+            properties = androidx.compose.ui.window.PopupProperties(focusable = false, clippingEnabled = false),
+        ) {
+            Text(text, style = MaterialTheme.typography.labelLarge, color = TvColors.OnFocused, maxLines = 1,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 320.dp).background(TvColors.Focused, CircleShape)
+                    .padding(horizontal = 12.dp, vertical = 3.dp))
+        }
+        return
+    }
     val lift = with(androidx.compose.ui.platform.LocalDensity.current) { -LABEL_LIFT.roundToPx() }
     androidx.compose.ui.window.Popup(
         alignment = Alignment.TopCenter,
@@ -330,6 +348,24 @@ private fun FocusLabel(text: String) {
                 .padding(horizontal = 10.dp, vertical = 4.dp))
     }
 }
+
+/** Focus names show under the button instead of over it (the player's button row). */
+internal val LocalFocusLabelBelow = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+private class BelowAnchor(private val gap: Int) : androidx.compose.ui.window.PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: androidx.compose.ui.unit.IntRect,
+        windowSize: androidx.compose.ui.unit.IntSize,
+        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+        popupContentSize: androidx.compose.ui.unit.IntSize,
+    ) = androidx.compose.ui.unit.IntOffset(
+        (anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2)
+            .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)),
+        anchorBounds.bottom + gap,
+    )
+}
+
+private val LABEL_GAP = 8.dp
 
 /** A pill of glass holding several [FrostButton]s, like the YouTube TV player's action groups. */
 @Composable
