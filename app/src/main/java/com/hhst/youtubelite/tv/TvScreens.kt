@@ -480,12 +480,12 @@ private fun PlayerScreen(
             }
             .focusable(),
     ) {
-        // The dock's frosted glass: a small copy of the frame, taken only while the controls are up.
+        // The dock is clear smoked glass: the video itself shows through it. No copy of the frame is
+        // taken on a TV: TV boxes put video on a hardware layer that a frame copy can't read, so the
+        // "frost" froze as one splotchy picture on the Onn and never showed the video moving behind.
         val frost = remember { com.hhst.youtubelite.ui.design.VideoFrost() }
         val frostSurface = remember { arrayOfNulls<SurfaceView>(1) }
         VideoSurface(engine, frostSurface)
-        com.hhst.youtubelite.ui.design.VideoFrostSampler(frost, active = controlsVisible && panel == null,
-            playing = { live().isPlaying }, intervalMs = TV_FROST_MS) { frostSurface[0] }
         TvCaptionLayer(live, captionStyle, lifted = controlsVisible || panel != null)
         if (statsVisible) StatsOverlay(live, Modifier.align(Alignment.TopStart).padding(32.dp))
         // A spinner whenever the video is loading or catching up, controls or not.
@@ -1283,7 +1283,6 @@ private const val DIMMED = 0.6f
 private val BUTTON_GAP = 8.dp
 private val DOCK_RADIUS = 12.dp
 /** The TV's chip is weak: the frost follows the video three times a second. */
-private const val TV_FROST_MS = 320L
 private val OK_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
 
 /** "4K", "1440", "1080": the quality playing, short enough for a round button; null when unknown. */

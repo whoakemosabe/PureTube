@@ -92,9 +92,9 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.brightVideo() {
 @Composable
 private fun TvPlayerFrame(snapshot: PlaybackSnapshot, video: TvVideoState, showInfo: Boolean = true, focus: String? = null) {
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-        val frost = remember(constraints.maxWidth) { sampleFrost(constraints.maxWidth, constraints.maxHeight) }
         androidx.compose.runtime.CompositionLocalProvider(
-            com.hhst.youtubelite.ui.design.LocalVideoFrost provides frost, LocalShownFocus provides focus) {
+            // No frame copy on a TV: the dock is clear smoked glass over the video.
+            com.hhst.youtubelite.ui.design.LocalVideoFrost provides null, LocalShownFocus provides focus) {
         BrightVideo()
         TvClock(dimmed = false, Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 48.dp), note = "ends 1:34 PM")
         Column(Modifier.align(Alignment.BottomCenter)) {
