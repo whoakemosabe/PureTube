@@ -45,6 +45,8 @@ class FrameRateMatchTest {
         assertNull(FrameRateMatch.pick(phone, p60, 30f, FrameRateMatch.PHONE_MIN_HZ))
     @Test fun phoneWithoutA50HzModeLeavesPalAlone() =
         assertNull(FrameRateMatch.pick(phone, p60, 25f, FrameRateMatch.PHONE_MIN_HZ))
-    @Test fun phoneOn90HzMovesToSixtyForThirty() =
-        assertEquals(p60, FrameRateMatch.pick(phone, p90, 30f, FrameRateMatch.PHONE_MIN_HZ))
+    @Test fun phoneOn90HzAlreadySuitsThirty() =
+        assertNull(FrameRateMatch.pick(phone, p90, 30f, FrameRateMatch.PHONE_MIN_HZ))
+    @Test fun phoneOn90HzMovesTo120ForFilms() =
+        assertEquals(p120, FrameRateMatch.pick(listOf(p60, p90, p120), p90, 24f, FrameRateMatch.PHONE_MIN_HZ))
 }
