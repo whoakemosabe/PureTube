@@ -689,9 +689,10 @@ private fun VideoSurface(engine: PlaybackApi) {
  * and numbers; chapter names over the bar; the bar; the times; one row of named buttons in
  * three groups; then the top of the recommended row, which Down slides up into view.
  *
- * Heights in dp, tallest case: 40 fade + 136 info + 12 + 20 chapters + 24 bar + 24 times +
- * 10 + 66 buttons + 14 + 56 of Recommended = 402, so it starts 138 from the top, clear of the
- * clock. With the recommended row open the info goes, and 198 + 287 = 485 still fits.
+ * Heights in dp, tallest case: 44 fade + 62 info + 12 + 18 chapters + 24 bar + 20 times +
+ * 8 + 56 buttons + 34 for the focused button's name + 32 of Recommended = 310, so it starts
+ * 230 from the top, clear of the clock. With the recommended row open the info goes, and
+ * 204 + 287 = 491 still fits.
  */
 @Composable
 private fun PlayerControls(
@@ -739,21 +740,19 @@ private fun PlayerControls(
     Layout(
         modifier = Modifier.fillMaxSize(),
         content = {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .background(Brush.verticalGradient(0f to Color.Transparent, 0.45f to Color.Black.copy(alpha = 0.8f), 1f to Color.Black.copy(alpha = OVERLAY_DARK)))
-                    .padding(start = 48.dp, end = 48.dp, top = 20.dp, bottom = 6.dp),
+            PlayerStack(
+                snapshot, live, video, title, author,
+                showInfo = !relatedOpen && !scrubbing, showLabels = !scrubbing,
+                onChannel = { onPanel(TvPanel.Channel) }, onSubscribe = onSubscribe,
+                avatarModifier = Modifier.returnsFrom(TvPanel.Channel),
+                bar = { Scrubber(live, engine, Modifier.focusRequester(playFocus), seekBase = seekBase, onScrubbing = { scrubbing = it }) },
+                buttons = {
+                    PlayerButtons(snapshot, video, canSkip, hasChat, playButton, lastButton, lastFocus, returnTo, returnFocus,
+                        onPanel, onLike, onDislike, onPlayPause, onPrevious, onNext,
+                        onLoop = { engine.setLoopMode(toggledLoop(snapshot.loopMode)) }, onDownload = onDownload,
+                        onQuickPick = { panel, key -> applyPick(panel, key, engine) {} })
+                },
             ) {
-                // 2. Where you are: the times at the ends with the chapter centred, then the bar.
-                if (!scrubbing) TimeRow(live)
-                Scrubber(live, engine, Modifier.focusRequester(playFocus), seekBase = seekBase, onScrubbing = { scrubbing = it })
-                Spacer(Modifier.height(6.dp))
-                // 3. The buttons.
-                PlayerButtons(snapshot, video, canSkip, hasChat, playButton, lastButton, lastFocus, returnTo, returnFocus,
-                    onPanel, onLike, onDislike, onPlayPause, onPrevious, onNext,
-                    onLoop = { engine.setLoopMode(toggledLoop(snapshot.loopMode)) }, onDownload = onDownload,
-                    onQuickPick = { panel, key -> applyPick(panel, key, engine) {} })
                 // Paid or members-only: a plain sentence, nothing to retry.
                 snapshot.notice?.let {
                     Text(stringResource(it.textRes()), color = TvColors.Text, maxLines = 2, modifier = Modifier.padding(top = 12.dp))
@@ -766,26 +765,9 @@ private fun PlayerControls(
                     }
                 }
             }
-            // 1. About the video, top left as in a cinema title card (the clock keeps the top right).
-            Box(
-                Modifier.fillMaxWidth()
-                    .background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.6f), 1f to Color.Transparent))
-                    .padding(start = 48.dp, end = 160.dp, top = 28.dp, bottom = 36.dp),
-            ) {
-                if (!relatedOpen && !scrubbing) {
-                    VideoInfo(snapshot, video, title, author, onChannel = { onPanel(TvPanel.Channel) }, onSubscribe = onSubscribe,
-                        avatarModifier = Modifier.returnsFrom(TvPanel.Channel))
-                }
-            }
             // 4. Down for more: the label and the top of the thumbnails peek in at the bottom.
             Column(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = OVERLAY_DARK)).padding(bottom = 14.dp)) {
-                Text(
-                    "Recommended",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Medium,
-                    color = TvColors.Text.copy(alpha = 0.85f),
-                    modifier = Modifier.padding(start = 48.dp, top = 6.dp, bottom = 6.dp),
-                )
+                RelatedLabel()
                 RelatedRow(related, onPlay = onPlayCard, modifier = Modifier.onFocusChanged { relatedOpen = it.hasFocus })
             }
         },
@@ -795,17 +777,78 @@ private fun PlayerControls(
         // whatever its height; open, all of it is up.
         val loose = constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity)
         val main = measurables[0].measure(loose)
-        val info = measurables[1].measure(loose)
-        val more = measurables[2].measure(loose)
+        val more = measurables[1].measure(loose)
         layout(constraints.maxWidth, constraints.maxHeight) {
             val hidden = (more.height - peek).coerceAtLeast(0)
             val top = constraints.maxHeight - main.height - more.height + (hidden * (1f - open)).roundToInt()
-            info.place(0, 0)
             main.place(0, top)
             more.place(0, top + main.height)
         }
     }
 }
+
+/**
+ * Everything about the video in one block against the bottom of the screen, on one grid:
+ * 48 dp side margins, and from the top the title, the channel line, chapter names over their
+ * parts of the bar, the bar, the times under its ends, then the buttons. Nothing sits at the
+ * top of the screen but the clock.
+ */
+@Composable
+internal fun PlayerStack(
+    snapshot: PlaybackSnapshot,
+    live: () -> PlaybackSnapshot,
+    video: TvVideoState,
+    title: String,
+    author: String?,
+    showInfo: Boolean,
+    showLabels: Boolean,
+    onChannel: () -> Unit,
+    onSubscribe: () -> Unit,
+    avatarModifier: Modifier = Modifier,
+    bar: @Composable () -> Unit,
+    buttons: @Composable () -> Unit,
+    below: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {},
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            // Dark enough behind the title for a bright video, then down to the solid part.
+            .background(Brush.verticalGradient(0f to Color.Transparent, 0.22f to Color.Black.copy(alpha = 0.55f),
+                0.5f to Color.Black.copy(alpha = 0.82f), 1f to Color.Black.copy(alpha = OVERLAY_DARK)))
+            .padding(start = SIDE_MARGIN, end = SIDE_MARGIN, top = 44.dp, bottom = LABEL_LANE),
+    ) {
+        // 1. About the video: the title, then the channel, the numbers and what's streaming.
+        if (showInfo) {
+            VideoInfo(snapshot, video, title, author, onChannel, onSubscribe, avatarModifier)
+            Spacer(Modifier.height(12.dp))
+        }
+        // 2. Where you are: chapter names over their parts of the bar, the bar, then the times.
+        if (showLabels) ChapterLabels(live)
+        bar()
+        TimeRow(live)
+        Spacer(Modifier.height(8.dp))
+        // 3. The buttons.
+        buttons()
+        below()
+    }
+}
+
+/** The label over the recommended row, which peeks in under the buttons. */
+@Composable
+internal fun RelatedLabel() {
+    Text(
+        "Recommended",
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.Medium,
+        color = TvColors.Text.copy(alpha = 0.85f),
+        modifier = Modifier.padding(start = SIDE_MARGIN, top = 6.dp, bottom = 6.dp),
+    )
+}
+
+/** The screen's side margin, shared by every line of the player overlay. */
+internal val SIDE_MARGIN = 48.dp
+/** Room under the buttons for the focused button's name, so it never covers "Recommended". */
+private val LABEL_LANE = 34.dp
 
 /**
  * The player's buttons in two tight groups: watching the video on the left (play, captions,
@@ -996,7 +1039,7 @@ private val QUICK_GAP = 8.dp
 /**
  * Channel picture, name and Subscribe; the title; then views, date, likes and dislikes, with
  * what's streaming (quality, frame rate, codec, captions) as small badges on the right.
- * One line of title (about 28 dp) + 4 + one 28 dp line of the rest = 60 dp.
+ * One line of title (about 28 dp) + 4 + one 30 dp line of the rest = 62 dp.
  */
 @Composable
 internal fun VideoInfo(
@@ -1016,14 +1059,14 @@ internal fun VideoInfo(
                 com.hhst.youtubelite.ui.design.MembersStar(size = 16)
                 Spacer(Modifier.width(10.dp))
             }
-            Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Light,
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Medium,
                 color = TvColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Row(Modifier.fillMaxWidth().height(28.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(30.dp), verticalAlignment = Alignment.CenterVertically) {
             val soft = TvColors.Text.copy(alpha = 0.85f)
             val channel = page?.channel?.takeIf(String::isNotBlank) ?: author.orEmpty()
             // A size given here wins over the avatar's and the pill's own larger defaults.
-            FrostAvatar(page?.avatar, channel, onChannel, avatarModifier.size(26.dp))
+            FrostAvatar(page?.avatar, channel, onChannel, avatarModifier.size(28.dp))
             Spacer(Modifier.width(8.dp))
             Text(channel, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = TvColors.Text,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 220.dp))
@@ -1031,7 +1074,7 @@ internal fun VideoInfo(
                 Spacer(Modifier.width(8.dp))
                 // One pill whose words change, so it keeps focus when Subscribe becomes Subscribed.
                 FrostPill(if (video.subscribed) "Subscribed" else "Subscribe", if (video.subscribed) onChannel else onSubscribe,
-                    Modifier.height(26.dp))
+                    Modifier.height(28.dp))
             }
             val likes = video.votes?.likes?.let(::compactCount) ?: page?.likes?.takeIf(String::isNotBlank)
             val dislikes = video.votes?.dislikes?.let(::compactCount)
@@ -1094,6 +1137,38 @@ private fun endsAtText(snapshot: PlaybackSnapshot): String? {
 }
 
 /**
+ * Each chapter's name over its own part of the bar; the one playing is bold. A part too
+ * narrow for a few letters keeps its place but shows no name.
+ */
+@Composable
+internal fun ChapterLabels(live: () -> PlaybackSnapshot) {
+    val snapshot = live()
+    val duration = snapshot.durationMs
+    val chapters = snapshot.chapters
+    if (chapters.size < 2 || duration <= 0 || snapshot.isLive) return
+    val current = chapters.indexOfLast { it.startSeconds * 1000L <= snapshot.positionMs }
+    Row(Modifier.fillMaxWidth().height(18.dp), verticalAlignment = Alignment.CenterVertically) {
+        chapters.forEachIndexed { index, chapter ->
+            val end = chapters.getOrNull(index + 1)?.startSeconds?.times(1000L) ?: duration
+            val share = ((end - chapter.startSeconds * 1000L).toFloat() / duration).coerceAtLeast(0.001f)
+            if (share < MIN_LABEL_SHARE) {
+                Spacer(Modifier.weight(share))
+            } else {
+                Text(
+                    chapter.title,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (index == current) FontWeight.Bold else FontWeight.Normal,
+                    color = if (index == current) TvColors.Text else TvColors.Text.copy(alpha = 0.6f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(share).padding(end = 6.dp),
+                )
+            }
+        }
+    }
+}
+
+/**
  * Under the bar, as on the phone: where you are at the left end, the time left (−12:40) at
  * the right end. The chapter sits centred between them when the labels above the bar
  * aren't shown; the only text that changes as the video plays.
@@ -1101,12 +1176,13 @@ private fun endsAtText(snapshot: PlaybackSnapshot): String? {
 @Composable
 internal fun TimeRow(live: () -> PlaybackSnapshot) {
     val snapshot = live()
-    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().height(20.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             PlayerUi.formatTime(snapshot.positionMs),
             color = TvColors.Text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1,
         )
-        val chapter = currentChapter(snapshot)
+        // One chapter has no names over the bar, so it shows here.
+        val chapter = currentChapter(snapshot)?.takeIf { snapshot.chapters.size < 2 }
         Text(
             chapter?.uppercase().orEmpty(),
             color = TvColors.Text.copy(alpha = 0.85f), style = MaterialTheme.typography.labelMedium,
@@ -1200,9 +1276,11 @@ internal fun qualityBadge(label: String?): String? {
         else -> lines.toString()
     }
 }
-private val CONTROL_SIZE = 38.dp
-private val PLAY_SIZE = 58.dp
+/** Every round button is one size; only Play, in the middle, is bigger. */
+private val CONTROL_SIZE = 44.dp
+private val PLAY_SIZE = 56.dp
 /** A chapter under 5% of the bar, about 43 dp, is too narrow for its name. */
+private const val MIN_LABEL_SHARE = 0.05f
 private const val OVERLAY_DARK = 0.94f
 
 /**
