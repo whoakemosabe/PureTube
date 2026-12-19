@@ -1,0 +1,105 @@
+name: Checks
+
+# Lint, screenshot tests and test coverage, as reports. Run by hand only (Actions > Checks >
+# Run workflow): they took 10 minutes and kept every push's run going long after the release
+# was out. Nothing here builds or publishes a release.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint report
+    # Android's own checks, as a report only: never blocks or delays a release.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          # Reuse compiled pieces from earlier runs on every branch, not just master.
+          cache-read-only: false
+          # Also keeps Gradle's configuration cache between runs (it holds secrets, so it is
+          # only saved encrypted). Without the secret this is skipped, nothing breaks.
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Compiled Kotlin from the unit tests job
+        # Kotlin then only recompiles the files that changed (about 1 min less). Gradle still
+        # checks every file; a clean build gives the same APK byte for byte.
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            app/build/kotlin/compileDebug*
+            app/build/intermediates/built_in_kotlinc/debug*
+            app/build/kspCaches/debug*
+            app/build/generated/ksp/debug*
+            mediaservicecore/build
+            .gradle
+            !.gradle/configuration-cache
+          key: kotlin-debug-${{ github.sha }}
+          restore-keys: kotlin-debug-
+
+      - name: Lint report
+        shell: bash
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:lintDebug --max-workers=4 > /dev/null 2>&1 || true
+          # ls exits 2 when one of the two names is missing and grep exits 1 on no match; with
+          # pipefail either one used to fail the step, so the report never showed.
+          f=$(ls app/build/reports/lint-results-debug.txt app/build/reports/lint.txt 2>/dev/null | head -1 || true)
+          [ -n "$f" ] || { echo "::warning::No lint report"; exit 0; }
+          summary=$(grep -E '^[0-9]+ errors?, [0-9]+ warnings?' "$f" | tail -1 || true)
+          echo "::notice title=Lint::${summary:-No issues}"
+          { echo '### Lint'; echo '```'; head -300 "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Screenshot tests
+        # Renders Home, Search and Watch at phone, foldable and tablet sizes on the JVM and compares
+        # them with app/src/screenshotTestDefaultDebug/reference. Report only, like lint: a changed
+        # picture shows here (with the diff report uploaded below) but never blocks a release.
+        # After an intended look change, refresh the pictures with
+        # ./gradlew :app:updateDebugScreenshotTestDefaultTestSuite and commit them.
+        shell: bash
+        run: |
+          if ./gradlew :app:testDebugScreenshotTestDefaultTestSuite --max-workers=4 > screenshots.log 2>&1; then
+            echo "::notice title=Screenshots::All screenshots match"
+          else
+            echo "::warning title=Screenshots::Some screenshots changed. See the screenshot-report artifact."
+            tail -30 screenshots.log
+          fi
+
+      - name: Upload screenshot report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshot-report
+          path: app/build/reports/tests/testDebugScreenshotTestDefaultTestSuite/
+          if-no-files-found: ignore
+
+      - name: Unit test coverage
+        # JaCoCo line coverage for the unit tests, as a report only.
+        shell: bash
+        run: |
+          ./gradlew :app:createDebugUnitTestCoverageReport -Pcoverage --max-workers=4 \
+            -Pkotlin.compiler.execution.strategy=in-process "-Dorg.gradle.jvmargs=-Xmx5g -Dfile.encoding=UTF-8" > coverage.log 2>&1 || true
+          x=$(ls app/build/reports/coverage/test/debug/report.xml 2>/dev/null || true)
+          [ -n "$x" ] || { echo "::warning::No coverage report"; tail -20 coverage.log; exit 0; }
+          pct=$(grep -o '<counter type="LINE" missed="[0-9]*" covered="[0-9]*"/>' "$x" | tail -1 | awk -F'"' '{ printf "%.1f", 100 * $6 / ($4 + $6) }')
+          echo "::notice title=Coverage::Unit tests cover ${pct}% of lines"
+          { echo '### Unit test coverage'; echo "${pct}% of lines"; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-report
+          path: app/build/reports/coverage/test/debug/
+          if-no-files-found: ignore
