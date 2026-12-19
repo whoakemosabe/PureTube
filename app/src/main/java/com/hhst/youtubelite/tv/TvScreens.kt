@@ -228,6 +228,8 @@ internal fun TvApp(receiver: TvReceiver, engine: PlaybackApi, browse: TvBrowseMo
             allowed = !playing && !signingIn,
             dataSaver = values[PreferenceKeys.DATA_SAVER] == true,
             cards = { browse.list(com.hhst.youtubelite.tv.browse.TvSection.Home).state.value.cards },
+            // OK on a picture: that video plays, followed by its recommendations.
+            onPlay = { card -> play(card, emptyList()) },
         )
     }
 }

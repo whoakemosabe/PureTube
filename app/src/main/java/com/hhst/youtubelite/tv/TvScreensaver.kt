@@ -54,6 +54,12 @@ internal object TvIdle {
     val showing: StateFlow<Boolean> = _showing.asStateFlow()
     /** The key that woke the screensaver; its release is used up too. */
     private var wakeKey: Int? = null
+    /** The video on the screensaver right now, which OK opens. */
+    @Volatile var shown: TvCard? = null
+    private val _picked = MutableStateFlow<TvCard?>(null)
+    /** The video OK was pressed on, until the player takes it. */
+    val picked: StateFlow<TvCard?> = _picked.asStateFlow()
+    fun takePicked(): TvCard? = _picked.value.also { _picked.value = null }
 
     /** Coming back to the app counts as using it: the screensaver waits its full time again. */
     fun touch(now: Long = SystemClock.elapsedRealtime()) {
@@ -82,6 +88,8 @@ internal object TvIdle {
         if (action == KeyEvent.ACTION_DOWN && _showing.value) {
             _showing.value = false
             wakeKey = keyCode
+            // OK or Play on a picture plays that video; any other key only wakes the screen.
+            if (keyCode in OPEN_KEYS) _picked.value = shown
             return true
         }
         if (wakeKey == keyCode) {
@@ -94,6 +102,8 @@ internal object TvIdle {
     /** How long until the screensaver is due, counted from the last key. */
     fun untilDue(now: Long = SystemClock.elapsedRealtime()): Long = (_lastInput.value + SCREENSAVER_IDLE_MS - now).coerceAtLeast(0L)
 
+    private val OPEN_KEYS = setOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
+        KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
     private val PASS_THROUGH = setOf(KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE)
 }
 
@@ -111,9 +121,12 @@ internal fun keepScreenOn(playing: Boolean, screensaver: Boolean, lastInput: Lon
  * video's name. Any key brings back the screen as it was.
  */
 @Composable
-internal fun TvScreensaverHost(enabled: Boolean, allowed: Boolean, dataSaver: Boolean, cards: () -> List<TvCard>) {
+internal fun TvScreensaverHost(enabled: Boolean, allowed: Boolean, dataSaver: Boolean, cards: () -> List<TvCard>,
+    onPlay: (TvCard) -> Unit) {
     val lastInput by TvIdle.lastInput.collectAsStateWithLifecycle()
     val showing by TvIdle.showing.collectAsStateWithLifecycle()
+    val picked by TvIdle.picked.collectAsStateWithLifecycle()
+    LaunchedEffect(picked) { TvIdle.takePicked()?.let(onPlay) }
     LaunchedEffect(enabled, allowed, lastInput) {
         if (!enabled || !allowed) {
             TvIdle.hide()
@@ -139,12 +152,15 @@ internal fun screensaverCards(cards: List<TvCard>, seed: Long = SystemClock.elap
 private fun Screensaver(cards: List<TvCard>, dataSaver: Boolean) {
     var index by remember { mutableIntStateOf(0) }
     LaunchedEffect(cards) {
+        TvIdle.shown = cards.getOrNull(index)
         if (cards.size < 2) return@LaunchedEffect
         while (true) {
             delay(PICTURE_MS)
             index = (index + 1) % cards.size
+            TvIdle.shown = cards[index]
         }
     }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { TvIdle.shown = null } }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         Crossfade(cards.getOrNull(index), animationSpec = tween(CROSSFADE_MS), label = "screensaver") { card ->
             if (card != null) Picture(card, dataSaver)
@@ -176,6 +192,8 @@ private fun Picture(card: TvCard, dataSaver: Boolean) {
                 Spacer(Modifier.height(4.dp))
                 Text(it, style = MaterialTheme.typography.titleMedium, color = TvColors.Text.copy(alpha = 0.8f), maxLines = 1)
             }
+            Spacer(Modifier.height(10.dp))
+            Text("Press OK to watch", style = MaterialTheme.typography.labelLarge, color = TvColors.Text.copy(alpha = 0.6f))
         }
     }
 }

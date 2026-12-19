@@ -69,4 +69,21 @@ class TvScreensaverTest {
         assertFalse(TvIdle.showing.value)
         assertEquals(SCREENSAVER_IDLE_MS, TvIdle.untilDue(now = 7_000L))
     }
+
+    @Test fun okPlaysTheVideoOnScreenOtherKeysOnlyWake() {
+        val card = TvCard("v", "A video", "", "https://i.ytimg.com/vi/v/hqdefault.jpg", videoId = "v")
+        TvIdle.shown = card
+        TvIdle.show()
+        assertTrue(TvIdle.onKey(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.ACTION_DOWN, now = 1L))
+        assertEquals(null, TvIdle.takePicked())
+        TvIdle.onKey(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.ACTION_UP, now = 2L)
+        TvIdle.show()
+        assertTrue(TvIdle.onKey(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.ACTION_DOWN, now = 3L))
+        assertFalse(TvIdle.showing.value)
+        assertEquals(card, TvIdle.takePicked())
+        // Taken once: the player gets it, nothing plays it again.
+        assertEquals(null, TvIdle.takePicked())
+        TvIdle.onKey(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.ACTION_UP, now = 4L)
+        TvIdle.shown = null
+    }
 }
