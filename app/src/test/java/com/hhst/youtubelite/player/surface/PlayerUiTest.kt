@@ -317,4 +317,9 @@ class PlayerUiTest {
         assertEquals("INTRO \u00B7 \u22120:30", PlayerUi.scrubCaption(chapters, 10_000, -30_000))
         assertEquals("+0:05", PlayerUi.scrubCaption(emptyList(), 5_000, 5_000))
     }
+
+    @Test fun uprightFullscreenDropsLoopAndQueueSoTheChipRowFits() {
+        assertTrue(PlayerUi.narrowChipRow(411f))
+        assertFalse(PlayerUi.narrowChipRow(844f))
+    }
 }

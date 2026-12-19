@@ -15,6 +15,7 @@ import com.hhst.youtubelite.watch.presentation.WatchScreen
 @PreviewTest
 @Preview(name = "Phone", widthDp = 390, heightDp = 844)
 @Preview(name = "Tablet", widthDp = 1280, heightDp = 800)
+@Preview(name = "Small phone large text", widthDp = 360, heightDp = 780, fontScale = 1.5f)
 @Composable
 fun WatchPageScreenshot() = ScreenshotHost {
     // A black block stands in for the player, which needs a real device.

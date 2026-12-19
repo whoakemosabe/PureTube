@@ -644,8 +644,12 @@ private fun WatchActionTile(
                 Modifier.testTag("$testTag-icon"), color = if (selected) DesignTokens.Accent else DesignTokens.Ink)
         }
         Spacer(Modifier.height(4.dp))
-        AppText(label, Modifier.testTag("$testTag-count").padding(horizontal = 2.dp), size = 11, line = 14, maxLines = 1,
-            color = if (selected) DesignTokens.Accent else DesignTokens.Secondary)
+        // Large text shrinks the label to fit its tile rather than cutting it to "Dow…".
+        androidx.compose.foundation.text.BasicText(label, Modifier.testTag("$testTag-count").padding(horizontal = 2.dp),
+            style = DesignTokens.text(11, 14, FontWeight.Normal, if (selected) DesignTokens.Accent else DesignTokens.Secondary)
+                .copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+            maxLines = 1,
+            autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = 11.sp))
     }
 }
 

@@ -86,3 +86,14 @@ fun PlayerChromeTabletScreenshot() = PlayerChrome(SampleState.copy(fullscreen = 
 @Preview(name = "Dragging", widthDp = 844, heightDp = 390)
 @Composable
 fun PlayerChromeDraggingScreenshot() = PlayerChrome(SampleState.copy(fullscreen = true), scrubbing = true)
+
+// Skills review, 2026-12-19: a vertical video in upright fullscreen, and large text.
+@PreviewTest
+@Preview(name = "Upright fullscreen", widthDp = 411, heightDp = 731)
+@Composable
+fun PlayerChromeUprightFullscreenScreenshot() = PlayerChrome(SampleState.copy(fullscreen = true))
+
+@PreviewTest
+@Preview(name = "Sideways large text", widthDp = 844, heightDp = 390, fontScale = 1.5f)
+@Composable
+fun PlayerChromeLargeTextScreenshot() = PlayerChrome(SampleState.copy(fullscreen = true))

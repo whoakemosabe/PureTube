@@ -73,6 +73,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -367,7 +368,10 @@ fun BottomBar(
         val chipRow = chips != null && (showChipRow ?: PlayerUi.showChipRow(state.fullscreen, widthDp, compact))
         Column(Modifier.fillMaxWidth().onSizeChanged { trackMeasurements[0] = it.height; reportTrackAnchor() }) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 28.dp).testTag("player-times"),
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 28.dp)
+                    // While dragging, the big centred time and chapter replace this row.
+                    .graphicsLayer { alpha = if (scrubbing) 0f else 1f }
+                    .testTag("player-times"),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ElapsedText(positionState, state.isLive, sizing.textSp)
@@ -421,7 +425,7 @@ fun BottomBar(
                     PlayerValueChips(state, positionState, callbacks, chips, sizing)
                     Spacer(Modifier.weight(1f))
                     PlayerVideoActions(state, chips, sizing, wide = LocalConfiguration.current.smallestScreenWidthDp >= 600,
-                        onFullscreen = onFullscreen)
+                        narrow = PlayerUi.narrowChipRow(widthDp), onFullscreen = onFullscreen)
                 }
             }
         }
@@ -458,6 +462,8 @@ private fun PlayerValueChips(
                 description = stringResource(R.string.subtitles),
                 onClick = chips.onCaptionsMenu,
                 onLongClick = chips.onCaptionStyle,
+                onLongClickLabel = stringResource(R.string.subtitle_style),
+                stateDescription = stringResource(if (state.subtitleEnabled) R.string.settings_state_on else R.string.settings_state_off),
                 dot = state.subtitleEnabled,
                 textSp = sizing.textSp,
                 modifier = Modifier.testTag("player-chip-cc"),
@@ -492,6 +498,8 @@ private fun PlayerVideoActions(
     sizing: PlayerUi.ChromeSizing,
     wide: Boolean,
     onFullscreen: () -> Unit,
+    /** Upright fullscreen (vertical videos): loop and queue stay in Settings so the row fits. */
+    narrow: Boolean = false,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         chips.onComments?.let { open ->
@@ -504,14 +512,14 @@ private fun PlayerVideoActions(
                 modifier = Modifier.padding(end = 4.dp).testTag("player-chip-comments"),
             )
         }
-        PlayerIconButton(
+        if (!narrow) PlayerIconButton(
             icon = PlayerUi.loopIcon(state.loopMode),
             contentDescription = stringResource(PlayerUi.loopLabelRes(state.loopMode)),
             onClick = chips.onLoop,
             iconSize = sizing.iconDp,
             modifier = Modifier.testTag("player-loop"),
         )
-        PlayerIconButton(
+        if (!narrow) PlayerIconButton(
             icon = R.drawable.ic_queue,
             contentDescription = stringResource(R.string.queue),
             onClick = chips.onQueue,
@@ -543,6 +551,9 @@ internal fun GlassChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
+    /** Spoken state (captions on/off), so the red dot isn't the only signal. */
+    stateDescription: String? = null,
     dot: Boolean = false,
     textSp: Int = PlayerUi.CHROME_TEXT_SP,
     leading: com.hhst.youtubelite.ui.design.AppIcon? = null,
@@ -550,14 +561,18 @@ internal fun GlassChip(
     val haptic = com.hhst.youtubelite.ui.design.rememberHapticAction()
     val shape = RoundedCornerShape(50)
     Box(
-        modifier.heightIn(min = 48.dp)
-            .semantics(mergeDescendants = true) { contentDescription = "$description: $text" }
+        modifier.heightIn(min = 48.dp).widthIn(min = 48.dp)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "$description: $text"
+                if (stateDescription != null) this.stateDescription = stateDescription
+            }
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 role = Role.Button,
                 onClick = { haptic(); onClick() },
                 onLongClick = onLongClick,
+                onLongClickLabel = onLongClickLabel,
             ),
         contentAlignment = Alignment.Center,
     ) {

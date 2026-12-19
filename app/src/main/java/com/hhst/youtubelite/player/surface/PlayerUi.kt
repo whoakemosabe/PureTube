@@ -273,6 +273,10 @@ object PlayerUi {
 
     const val CHIP_ROW_MIN_WIDTH_DP = 600f
 
+    /** Below this the chip row drops loop and queue (both stay in Settings), e.g. a vertical video in upright fullscreen. */
+    fun narrowChipRow(widthDp: Float): Boolean = widthDp < NARROW_CHIP_ROW_DP
+    const val NARROW_CHIP_ROW_DP = 520f
+
     /** Under the big drag time: `CHAPTER NAME · +2:19`, or just the offset with no chapters. */
     fun scrubCaption(chapters: List<com.hhst.youtubelite.extractor.Chapter>, targetMs: Long, deltaMs: Long): String {
         val sign = if (deltaMs < 0) "\u2212" else "+"
