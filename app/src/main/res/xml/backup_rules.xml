@@ -16,4 +16,5 @@
     <exclude domain="sharedpref" path="tv-link-phone.xml" />
     <exclude domain="sharedpref" path="tv-link-tv.xml" />
     <exclude domain="sharedpref" path="media-cache.xml" />
+    <exclude domain="file" path="media-cache/" />
 </full-backup-content>

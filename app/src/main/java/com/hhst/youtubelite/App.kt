@@ -94,7 +94,12 @@ class App : Application(), Configuration.Provider {
         // Housekeeping off the main thread: expired stream and metadata entries, and an
         // update APK that is already installed.
         Promise.DEFAULT_SCOPE.launch {
-            runCatching { (get<com.hhst.youtubelite.core.JsonCache>() as? com.hhst.youtubelite.core.PreferenceJsonCache)?.sweepExpired() }
+            runCatching {
+                (get<com.hhst.youtubelite.core.JsonCache>() as? com.hhst.youtubelite.core.PreferenceJsonCache)?.let { cache ->
+                    cache.migrateLegacy()
+                    cache.sweepExpired()
+                }
+            }
             runCatching { com.hhst.youtubelite.update.Updater.cleanup(this@App) }
             runCatching { com.hhst.youtubelite.gallery.GalleryImages.clean(this@App) }
             runCatching { sweepCacheLeftovers() }

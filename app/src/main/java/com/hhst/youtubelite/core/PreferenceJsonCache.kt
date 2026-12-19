@@ -6,8 +6,10 @@ import kotlinx.serialization.json.Json
 import org.json.JSONObject
 
 class PreferenceJsonCache(
-    private val kv: PreferenceStore,
+    private val kv: RawEntries,
 ) : JsonCache {
+    constructor(store: PreferenceStore) : this(PreferenceEntries(store))
+
     private companion object {
         val UNTIL = Regex("\"until\"\\s*:\\s*(-?\\d+)")
     }
@@ -19,7 +21,7 @@ class PreferenceJsonCache(
     }
 
     override fun <T : Any> getWithExpiry(key: String, type: Class<T>): Pair<T, Long?>? {
-        val raw = kv.readString(key) ?: return null
+        val raw = kv.read(key) ?: return null
         if (raw.isEmpty()) return null
         return try {
             val entry = JSONObject(raw)
@@ -51,7 +53,7 @@ class PreferenceJsonCache(
         try {
             if (value is String) entry.put("str", value)
             else entry.put("obj", JSONObject(json.encodeToString(serializerOf(value), value)))
-            kv.putString(key, entry.toString())
+            kv.write(key, entry.toString())
         } catch (e: Exception) {
             AppLog.event(AppLog.Category.STORAGE, "cache_write_failed",
                 mapOf("namespace" to key.substringBefore(':').take(32), "value_type" to value.javaClass.simpleName), e, critical = true)
@@ -66,7 +68,7 @@ class PreferenceJsonCache(
     fun sweepExpired(now: Long = System.currentTimeMillis()): Int {
         var removed = 0
         kv.keys().forEach { key ->
-            val raw = kv.readString(key) ?: return@forEach
+            val raw = kv.read(key) ?: return@forEach
             val until = UNTIL.find(raw)?.groupValues?.get(1)?.toLongOrNull()
             if (until == null || until <= now) {
                 kv.remove(key)
@@ -75,6 +77,13 @@ class PreferenceJsonCache(
         }
         return removed
     }
+
+    /** Moves entries out of the old SharedPreferences file, when this cache has one. */
+    fun migrateLegacy() { (kv as? FileEntries)?.migrateLegacy() }
+
+    /** Drops every entry whose key starts with one of [prefixes]; returns how many. */
+    fun removeWhere(prefixes: Collection<String>): Int =
+        kv.keys().filter { key -> prefixes.any(key::startsWith) }.onEach(kv::remove).size
 
     override fun invalidate(key: String) {
         kv.remove(key)

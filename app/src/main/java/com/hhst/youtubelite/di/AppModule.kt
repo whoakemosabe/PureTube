@@ -125,7 +125,12 @@ val appModule = module {
             .build()
     }
     single { PreferenceStore.app(androidContext()) }
-    single<JsonCache> { PreferenceJsonCache(PreferenceStore.of(androidContext(), "media-cache")) }
+    single<JsonCache> {
+        val context = androidContext()
+        PreferenceJsonCache(com.hhst.youtubelite.core.FileEntries(java.io.File(context.filesDir, "media-cache"),
+            legacy = { PreferenceStore.of(context, "media-cache") },
+            dropLegacy = { context.deleteSharedPreferences("media-cache") }))
+    }
     single { MemCache() }
     single<Cache> {
         LayeredCache(
