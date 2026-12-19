@@ -141,22 +141,6 @@ object UpdateWatch {
         }
     }
 
-    /**
-     * The bar's Update button: downloads right away, with the progress in the bar itself, then
-     * Install. A background check only knew the version, so it asks GitHub for the file first.
-     */
-    fun updateNow(context: Context) {
-        val app = context.applicationContext
-        when (ui) {
-            is UpdateUi.Available, is UpdateUi.Ready -> tap(app)
-            is UpdateUi.Downloading, UpdateUi.Checking -> {}
-            else -> work.launch {
-                runCheck(app)
-                if (ui is UpdateUi.Available) tap(app)
-            }
-        }
-    }
-
     /** Asks GitHub if it's been long enough (or [force]); returns the release waiting. */
     private suspend fun check(context: Context, background: Boolean, force: Boolean = false): Updater.Release? {
         val p = prefs(context)

@@ -56,8 +56,8 @@ internal fun updateBannerState(waiting: String?, hidden: String?, ui: UpdateUi, 
 /**
  * The update bar pinned under Home's header and chips: it appears when a newer version is
  * waiting and stays in view while the feed scrolls. A tap
- * on the bar opens the What's new window; its Update button downloads at once, with the
- * progress in the bar, then turns into Install. × hides it until the next version.
+ * on the bar or its Update button opens the What's new window (changelog, how many versions
+ * behind, Download with a progress bar, then Install); while downloading, the bar shows it too. × hides it until the next version.
  */
 @Composable
 fun UpdateBanner(modifier: Modifier = Modifier) {
@@ -91,7 +91,7 @@ fun UpdateBanner(modifier: Modifier = Modifier) {
                 }
                 shown.action?.let { label ->
                     Box(Modifier.padding(start = 8.dp).clip(RoundedCornerShape(8.dp)).background(DesignTokens.Accent)
-                        .clickable(role = Role.Button) { UpdateWatch.updateNow(context) }.padding(horizontal = 14.dp, vertical = 8.dp)
+                        .clickable(role = Role.Button, onClick = act).padding(horizontal = 14.dp, vertical = 8.dp)
                         .testTag("update-banner-action")) {
                         AppText(label, size = 13, line = 18, weight = FontWeight.SemiBold, color = androidx.compose.ui.graphics.Color.White)
                     }

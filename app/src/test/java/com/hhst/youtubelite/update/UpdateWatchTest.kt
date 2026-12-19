@@ -86,3 +86,10 @@ class LatestTagTest {
         org.junit.Assert.assertNull(Updater.tagFromLocation("https://github.com/whoakemosabe/Puretube/releases"))
     }
 }
+
+class TvBehindLineTest {
+    @Test fun oneBehindNeedsNoLine() = org.junit.Assert.assertNull(com.hhst.youtubelite.tv.behindLine(1))
+
+    @Test fun severalBehindSaysHowMany() =
+        assertEquals("You're 3 updates behind. Here's everything new:", com.hhst.youtubelite.tv.behindLine(3))
+}
