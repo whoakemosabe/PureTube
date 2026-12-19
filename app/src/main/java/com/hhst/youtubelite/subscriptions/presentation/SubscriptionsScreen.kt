@@ -161,7 +161,7 @@ fun SubscriptionsScreen(state: SubscriptionsUiState, onAction: (SubscriptionsAct
                         if (selectedChannel == null) SubscriptionsChipStrip(state.selectedChip, state.chips, onAction)
                         else Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
                             horizontalArrangement = Arrangement.End) {
-                            Row(Modifier.clip(RoundedCornerShape(24.dp)).background(DesignTokens.Surface)
+                            Row(Modifier.clip(RoundedCornerShape(8.dp)).background(DesignTokens.Surface)
                                 .clickable(role = Role.Button) { onAction(SubscriptionsAction.OpenChannel(selectedChannel.channelId)) }
                                 .testTag("subscriptions-visit-channel").padding(horizontal = 16.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

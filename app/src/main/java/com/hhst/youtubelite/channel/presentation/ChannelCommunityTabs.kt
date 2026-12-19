@@ -568,7 +568,7 @@ private fun SectionStatus(
                 )
                 Spacer(Modifier.height(12.dp))
                 Box(
-                    Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(18.dp)).background(DesignTokens.Ink)
+                    Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(8.dp)).background(DesignTokens.Ink)
                         .clickable(role = Role.Button) { onAction(ChannelAction.RetrySection(tab)) }
                         .padding(horizontal = 20.dp).testTag("channel-$key-retry"),
                     contentAlignment = Alignment.Center,

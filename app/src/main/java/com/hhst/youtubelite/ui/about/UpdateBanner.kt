@@ -90,7 +90,7 @@ fun UpdateBanner(modifier: Modifier = Modifier) {
                     AppText(shown.detail, size = 13, line = 18, color = DesignTokens.Secondary, maxLines = 2)
                 }
                 shown.action?.let { label ->
-                    Box(Modifier.padding(start = 8.dp).clip(RoundedCornerShape(18.dp)).background(DesignTokens.Accent)
+                    Box(Modifier.padding(start = 8.dp).clip(RoundedCornerShape(8.dp)).background(DesignTokens.Accent)
                         .clickable(role = Role.Button) { UpdateWatch.updateNow(context) }.padding(horizontal = 14.dp, vertical = 8.dp)
                         .testTag("update-banner-action")) {
                         AppText(label, size = 13, line = 18, weight = FontWeight.SemiBold, color = androidx.compose.ui.graphics.Color.White)

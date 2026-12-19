@@ -55,10 +55,10 @@ internal object TvMenu {
     val Card = Color(0xFF242424)
     val Hairline = Color(0x1AFFFFFF)
     val Scrim = Color(0x8C000000)
-    val PanelShape = RoundedCornerShape(28.dp)
-    val CardShape = RoundedCornerShape(20.dp)
-    /** Every focus highlight: rows, sidebar items, text buttons, search bars. Always a pill. */
-    val RowShape = CircleShape
+    val PanelShape = RoundedCornerShape(14.dp)
+    val CardShape = RoundedCornerShape(12.dp)
+    /** Every focus highlight: rows, sidebar items, text buttons, search bars. Squared, like every control on the phone. */
+    val RowShape = RoundedCornerShape(8.dp)
     val RowHeight = 60.dp
     val CompactRowHeight = 48.dp
 }

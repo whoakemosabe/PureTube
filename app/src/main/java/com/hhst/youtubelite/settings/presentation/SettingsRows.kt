@@ -37,7 +37,7 @@ import com.hhst.youtubelite.ui.design.DesignTokens
 @Composable
 internal fun SettingsSection(label: String, content: @Composable ColumnScope.() -> Unit) {
     SettingsGroup(label)
-    Column(Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
+    Column(Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp))
         .background(DesignTokens.Surface), content = content)
 }
 

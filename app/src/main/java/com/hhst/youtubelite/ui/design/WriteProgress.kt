@@ -34,7 +34,7 @@ fun WriteProgressOverlay(feedback: WriteFeedback) {
     if (pending.isNotEmpty()) Popup(alignment = Alignment.BottomCenter,
         properties = PopupProperties(focusable = false)) {
         Row(Modifier.windowInsetsPadding(WindowInsets.safeDrawing).imePadding().padding(bottom = 80.dp)
-            .background(DesignTokens.Surface, RoundedCornerShape(24.dp))
+            .background(DesignTokens.Surface, RoundedCornerShape(8.dp))
             .padding(horizontal = 20.dp, vertical = 12.dp).testTag("background-write-progress")
             .semantics { liveRegion = LiveRegionMode.Polite },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -339,7 +339,7 @@ internal fun FrostAvatar(artwork: String?, contentDescription: String, onClick: 
         if (artwork.isNullOrBlank()) {
             AppIcon(AppIcon.You, Modifier.fillMaxSize().padding(12.dp), color = LocalContentColor.current)
         } else {
-            Artwork(artwork, Modifier.fillMaxSize().padding(4.dp).clip(CircleShape))
+            Artwork(artwork, Modifier.fillMaxSize().clip(CircleShape))
         }
     }
 }

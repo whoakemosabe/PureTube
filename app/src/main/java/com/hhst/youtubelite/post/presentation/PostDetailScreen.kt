@@ -275,7 +275,7 @@ private fun PostDetailFailed(onAction: (PostDetailAction) -> Unit) {
         AppText(stringResource(R.string.ui_this_post_could_not_be_loaded), size = 16, line = 22, color = DesignTokens.Secondary)
         Spacer(Modifier.height(12.dp))
         Box(
-            Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(18.dp))
+            Modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(8.dp))
                 .background(DesignTokens.Ink)
                 .clickable(role = Role.Button) { onAction(PostDetailAction.Retry) }
                 .padding(horizontal = 20.dp).testTag("post-detail-retry"),

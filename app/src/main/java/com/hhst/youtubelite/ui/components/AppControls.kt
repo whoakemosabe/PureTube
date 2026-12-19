@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.LocalContentColor
@@ -192,10 +191,13 @@ fun AppSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?,
         Modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch,
             onValueChange = { haptic(); onCheckedChange(it) })), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(36.dp, 20.dp)) {
-            drawRoundRect(track, cornerRadius = CornerRadius(size.height / 2))
-            val radius = 8.dp.toPx()
-            drawCircle(thumb.copy(alpha = if (enabled) 1f else .38f), radius,
-                Offset(10.dp.toPx() + (if (rtl) 1f - fraction else fraction) * 16.dp.toPx(), size.height / 2))
+            // Squared like every other control: a 5dp track with a 3dp square thumb.
+            drawRoundRect(track, cornerRadius = CornerRadius(5.dp.toPx()))
+            val side = 14.dp.toPx()
+            val centre = 10.dp.toPx() + (if (rtl) 1f - fraction else fraction) * 16.dp.toPx()
+            drawRoundRect(thumb.copy(alpha = if (enabled) 1f else .38f),
+                topLeft = Offset(centre - side / 2, (size.height - side) / 2), size = Size(side, side),
+                cornerRadius = CornerRadius(3.dp.toPx()))
         }
     }
 }
@@ -226,7 +228,7 @@ fun AppSlider(value: Float, onValueChange: (Float) -> Unit, modifier: Modifier =
             changed = false
             onValueChangeFinished?.invoke()
         }, colors = colors,
-        thumb = { Box(Modifier.size(12.dp).background(colors.thumbColor.copy(alpha = opacity), CircleShape)) },
+        thumb = { Box(Modifier.size(6.dp, 16.dp).background(colors.thumbColor.copy(alpha = opacity), RoundedCornerShape(2.dp))) },
         track = { state ->
             Canvas(Modifier.fillMaxWidth().height(2.dp)) {
                 val fraction = ((state.value - valueRange.start) /

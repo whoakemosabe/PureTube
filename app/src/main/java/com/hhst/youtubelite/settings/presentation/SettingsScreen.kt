@@ -273,7 +273,7 @@ internal fun RadioDialog(title: String, options: List<Pair<String, Boolean>>, ta
                         verticalAlignment = Alignment.CenterVertically) {
                         swatches?.getOrNull(index)?.let { swatch ->
                             Box(Modifier.padding(end = 12.dp).size(20.dp)
-                                .background(swatch, androidx.compose.foundation.shape.CircleShape))
+                                .background(swatch, androidx.compose.foundation.shape.RoundedCornerShape(4.dp)))
                         }
                         AppText(label, Modifier.weight(1f), size = 14, line = 20)
                         if (selected) AppIcon(AppIcon.Check, color = com.hhst.youtubelite.ui.theme.AppStyle.Action,

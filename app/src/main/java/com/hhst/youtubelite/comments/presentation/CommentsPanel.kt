@@ -546,7 +546,7 @@ private fun CommentsHeader(
 private fun SortControl(label: String, onClick: () -> Unit) {
     val height = with(LocalDensity.current) { maxOf(40.dp, 20.sp.toDp() + 8.dp) }
     Box(
-        Modifier.heightIn(min = height).clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button, onClick = onClick)
+        Modifier.heightIn(min = height).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp).testTag("comments-sort").appDescription(R.string.a11y_sort_comments),
         contentAlignment = Alignment.Center,
     ) { AppText(label, size = 14, line = 20, weight = FontWeight.Medium) }
@@ -623,7 +623,7 @@ private fun MessageBlock(message: String, minHeight: Dp, onRetry: (() -> Unit)? 
             if (onRetry != null) {
                 Spacer(Modifier.height(8.dp))
                 Box(
-                    Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button, onClick = onRetry)
+                    Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onRetry)
                         .padding(horizontal = 16.dp).testTag("comments-retry"),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -742,7 +742,7 @@ private fun ListFooter(content: CommentsContent.Ready, onAction: (CommentAction)
         ) {
             AppText(loadMoreFailedText, Modifier.weight(1f), size = 14, line = 20, color = DesignTokens.Secondary)
             Box(
-                Modifier.height(40.dp).clip(RoundedCornerShape(20.dp))
+                Modifier.height(40.dp).clip(RoundedCornerShape(8.dp))
                     .clickable(role = Role.Button) { onAction(CommentAction.LoadMore) }
                     .padding(horizontal = 16.dp).testTag("comments-footer-retry"),
                 contentAlignment = Alignment.Center,

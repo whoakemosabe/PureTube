@@ -88,7 +88,7 @@ fun DownloadCapsuleButton(
         modifier = modifier
             .heightIn(min = DownloadTokens.MinTouch)
             .semantics { this.contentDescription = desc },
-        shape = CircleShape,
+        shape = com.hhst.youtubelite.ui.design.DesignTokens.ControlShape,
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.onSurface,
             contentColor = MaterialTheme.colorScheme.surface,
@@ -123,7 +123,7 @@ fun DownloadFilterChip(
     ) {
         Box(Modifier.heightIn(min = if (compact) 32.dp else 36.dp)
             .background(if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.surfaceVariant,
-                CircleShape)
+                com.hhst.youtubelite.ui.design.DesignTokens.ControlShape)
             .padding(horizontal = 12.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
             Text(label, fontSize = 14.sp, lineHeight = 20.sp,
                 color = if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurface,

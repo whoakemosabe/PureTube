@@ -140,6 +140,6 @@ private const val FROST_INTERVAL_MS = 200L
 private const val FROST_PAUSED_MS = 1_000L
 private val FROST_BLUR = 18.dp
 /** Dark enough that white icons read over a bright, blurred sky. */
-private val FrostTint = Color(0x8C0C0E10)
-private val FrostPlain = Color(0xD9141618)
+private val FrostTint = Color(0x660C0E10)
+private val FrostPlain = Color(0x73262A2E)
 private val FrostEdge = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.08f)))

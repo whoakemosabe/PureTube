@@ -149,7 +149,7 @@ private fun ShortsPager(items: List<ShortItem>, startItemId: String?, onAction: 
     }
     if (state.appendFailed) AppText(androidx.compose.ui.res.stringResource(R.string.retry),
         Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(bottom = 16.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xFF272727))
+            .padding(bottom = 16.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF272727))
             .clickable(role = Role.Button) { onAction(ShortsAction.RetryMore) }
             .heightIn(min = 48.dp).padding(horizontal = 20.dp, vertical = 12.dp)
             .testTag("shorts-append-retry"), color = Color.White)

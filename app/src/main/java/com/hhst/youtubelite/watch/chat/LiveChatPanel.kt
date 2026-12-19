@@ -190,7 +190,7 @@ private fun LiveChatSurface(
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f).heightIn(min = 36.dp)
-                        .background(DesignTokens.Surface, RoundedCornerShape(18.dp))
+                        .background(DesignTokens.Surface, RoundedCornerShape(8.dp))
                         .padding(horizontal = 14.dp, vertical = 8.dp)) {
                         if (state.draft.isEmpty()) {
                             AppText(stringResource(R.string.ui_chat_publicly), size = 14, line = 20, color = DesignTokens.Secondary)

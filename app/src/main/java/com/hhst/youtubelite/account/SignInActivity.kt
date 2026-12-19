@@ -153,7 +153,7 @@ class SignInActivity : com.hhst.youtubelite.ui.NativeActivity() {
                 },
                 // Action is the theme's ink (white on the dark themes), so the label takes OnAction:
                 // a fixed white label vanished into a white pill.
-                shape = CircleShape,
+                shape = com.hhst.youtubelite.ui.design.DesignTokens.ControlShape,
                 colors = ButtonDefaults.buttonColors(containerColor = AppStyle.Action, contentColor = AppStyle.OnAction),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp),
                 modifier = Modifier.fillMaxWidth().height(52.dp).testTag("signin-open")) {
