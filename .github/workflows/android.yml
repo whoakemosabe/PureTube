@@ -57,7 +57,7 @@ jobs:
                   msg="Running $(wc -l < picked-tests.txt) of $total test classes, the ones whose code changed since ${base}" ;;
           esac
           echo "::notice::$msg"
-          { echo "### Unit tests"; echo "$msg"; [ -f picked-tests.txt ] && sed 's/^/- /' picked-tests.txt; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "### Unit tests"; echo "$msg"; if [ -f picked-tests.txt ]; then sed 's/^/- /' picked-tests.txt; fi; } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/setup-java@v6
         if: steps.pick.outputs.mode != 'none'
