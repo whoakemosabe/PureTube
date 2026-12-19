@@ -141,7 +141,7 @@ internal val TV_SETTING_GROUPS = listOf(
         TvToggle(PreferenceKeys.SHORTS_AUTO_ADVANCE, "Shorts auto-advance", "Next Short when one ends"),
         TvChoice(com.hhst.youtubelite.extension.PreferenceChoices.DEFAULT_QUALITY_WIFI, "Default quality"),
         TvChoice(com.hhst.youtubelite.extension.PreferenceChoices.SEEK_STEP, "Skip step"),
-        TvToggle(PreferenceKeys.MATCH_FRAME_RATE, "Match frame rate", "Smoother films: the screen follows the video"),
+        TvToggle(PreferenceKeys.MATCH_FRAME_RATE, "Match frame rate", "Smoother films: the screen follows the video's frame rate"),
         TvToggle(PreferenceKeys.REMEMBER_LAST_POSITION, "Resume videos", "Start where you left off"),
         TvToggle(PreferenceKeys.REMEMBER_QUALITY, "Remember quality"),
         TvToggle(PreferenceKeys.REMEMBER_PLAYBACK_SPEED, "Remember speed"),

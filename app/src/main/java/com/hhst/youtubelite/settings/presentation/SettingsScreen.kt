@@ -241,6 +241,12 @@ private fun PlaybackSettings(preferences: Map<String, Boolean>, onToggle: (Strin
         PreferenceKeys.REMEMBER_LAST_POSITION, preferences, onToggle, AppIcon.Clock)
     SettingsToggle(stringResource(R.string.settings_show_player_title), stringResource(R.string.settings_show_player_title_summary),
         PreferenceKeys.SHOW_PLAYER_TITLE, preferences, onToggle, AppIcon.VideoOutline)
+    // The same switch as on the TV. A screen with one refresh rate can't follow the video, and says so.
+    val activity = LocalContext.current as? android.app.Activity
+    val canSwitch = remember(activity) { activity?.let { com.hhst.youtubelite.player.FrameRateMatch.canSwitch(it) } ?: false }
+    SettingsToggle(stringResource(R.string.settings_match_frame_rate),
+        stringResource(if (canSwitch) R.string.settings_match_frame_rate_summary else R.string.settings_match_frame_rate_unsupported),
+        PreferenceKeys.MATCH_FRAME_RATE, preferences, onToggle, AppIcon.Sparkle)
     }
 }
 

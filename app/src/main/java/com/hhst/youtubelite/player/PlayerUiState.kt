@@ -43,6 +43,8 @@ data class PlayerUiState(
     val videoId: String? = null,
     /** Media is attached; the first video frame may still be pending. */
     val prepared: Boolean = false,
+    /** Frames per second of the playing video track; 0 while unknown. */
+    val videoFps: Int = 0,
     val firstFrameRendered: Boolean = false,
     /** This load has rendered video, even if a replacement surface is still waiting for its frame. */
     val hasRenderedVideoFrame: Boolean = false,

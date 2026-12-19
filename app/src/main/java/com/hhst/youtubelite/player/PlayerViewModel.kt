@@ -409,6 +409,7 @@ class PlayerViewModel(
                 storyboard = s.storyboard,
 
                 videoItag = s.videoFormat?.itag,
+                videoFps = s.videoFormat?.fps ?: 0,
 
                 audioSampleRate = s.audioFormat?.sampleRate ?: 0,
                 audioChannels = s.audioFormat?.audioChannels ?: 0,

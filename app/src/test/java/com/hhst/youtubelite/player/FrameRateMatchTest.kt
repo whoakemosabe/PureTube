@@ -1,6 +1,6 @@
-package com.hhst.youtubelite.tv
+package com.hhst.youtubelite.player
 
-import com.hhst.youtubelite.tv.FrameRateMatch.Mode
+import com.hhst.youtubelite.player.FrameRateMatch.Mode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -28,4 +28,23 @@ class FrameRateMatchTest {
     }
     @Test fun noSuitableModeLeavesTheScreenAlone() = assertNull(FrameRateMatch.pick(listOf(m60), m60, 24f))
     @Test fun oddRatesAreIgnored() = assertNull(FrameRateMatch.pick(modes, m60, 12f))
+
+    private val p60 = Mode(10, 1080, 2400, 60f)
+    private val p90 = Mode(11, 1080, 2400, 90f)
+    private val p120 = Mode(12, 1080, 2400, 120f)
+    private val p48 = Mode(13, 1080, 2400, 48f)
+    private val phone = listOf(p60, p90, p120, p48)
+
+    @Test fun phoneFilmsTakeTheLowestSuitingRateAboveTheScrollFloor() {
+        assertEquals(p48, FrameRateMatch.pick(phone, p60, 24f, FrameRateMatch.PHONE_MIN_HZ))
+        assertEquals(p120, FrameRateMatch.pick(listOf(p60, p90, p120), p60, 24f, FrameRateMatch.PHONE_MIN_HZ))
+    }
+    @Test fun phoneOn120HzAlreadySuitsFilms() =
+        assertNull(FrameRateMatch.pick(phone, p120, 24f, FrameRateMatch.PHONE_MIN_HZ))
+    @Test fun phoneThirtyStaysOn60Hz() =
+        assertNull(FrameRateMatch.pick(phone, p60, 30f, FrameRateMatch.PHONE_MIN_HZ))
+    @Test fun phoneWithoutA50HzModeLeavesPalAlone() =
+        assertNull(FrameRateMatch.pick(phone, p60, 25f, FrameRateMatch.PHONE_MIN_HZ))
+    @Test fun phoneOn90HzMovesToSixtyForThirty() =
+        assertEquals(p60, FrameRateMatch.pick(phone, p90, 30f, FrameRateMatch.PHONE_MIN_HZ))
 }

@@ -1,6 +1,7 @@
 package com.hhst.youtubelite.tv
 
 import android.content.Intent
+import com.hhst.youtubelite.player.FrameRateMatch
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity

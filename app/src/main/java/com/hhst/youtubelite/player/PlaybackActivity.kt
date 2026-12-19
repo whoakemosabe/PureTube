@@ -10,7 +10,11 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.drawable.Icon
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import android.content.res.Configuration
 import android.os.Build
@@ -66,6 +70,7 @@ abstract class PlaybackActivity : com.hhst.youtubelite.ui.NativeActivity() {
     private var pipWasActive = false
 
     private var pipPrefListenerRef: ((String) -> Unit)? = null
+    private var frameRatePrefListenerRef: ((String) -> Unit)? = null
     private val pipActionIntents = mutableMapOf<String, PendingIntent>()
 
     private val pipActionsReceiver = object : BroadcastReceiver() {
@@ -156,6 +161,41 @@ abstract class PlaybackActivity : com.hhst.youtubelite.ui.NativeActivity() {
             }
             syncPipParams()
         } }
+        matchFrameRate()
+    }
+
+    /**
+     * Settings > Match frame rate, as on the TV: while the big player (watch page, fullscreen or
+     * picture-in-picture) shows a video, the screen runs at a rate the video's frames divide
+     * into, never below 48 Hz so the page under the player still scrolls smoothly. The mini player
+     * over the feeds, a stopped screen and a closed player hand the screen back.
+     */
+    private fun matchFrameRate() {
+        val enabled = MutableStateFlow(prefs.isEnabled(PreferenceKeys.MATCH_FRAME_RATE))
+        val listener: (String) -> Unit = { key ->
+            if (key == PreferenceKeys.MATCH_FRAME_RATE || key == "*") enabled.value = prefs.isEnabled(PreferenceKeys.MATCH_FRAME_RATE)
+        }
+        prefs.addOnChangedListener(listener)
+        frameRatePrefListenerRef = listener
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                try {
+                    combine(enabled, playerViewModel.uiState) { on, state ->
+                        FrameRateMatch.wanted(on, state.visible && !state.mini && state.videoId != null,
+                            state.prepared, state.videoFps)
+                    }.distinctUntilChanged().collect { wanted ->
+                        when (wanted) {
+                            FrameRateMatch.Wanted.Keep -> Unit
+                            FrameRateMatch.Wanted.Normal -> FrameRateMatch.apply(this@PlaybackActivity, null)
+                            is FrameRateMatch.Wanted.Rate ->
+                                FrameRateMatch.apply(this@PlaybackActivity, wanted.fps, FrameRateMatch.PHONE_MIN_HZ)
+                        }
+                    }
+                } finally {
+                    FrameRateMatch.apply(this@PlaybackActivity, null)
+                }
+            }
+        }
     }
 
     override fun onResume() {
@@ -262,6 +302,8 @@ abstract class PlaybackActivity : com.hhst.youtubelite.ui.NativeActivity() {
         unregisterReceiver(pipActionsReceiver)
         pipPrefListenerRef?.let { prefs.removeOnChangedListener(it) }
         pipPrefListenerRef = null
+        frameRatePrefListenerRef?.let { prefs.removeOnChangedListener(it) }
+        frameRatePrefListenerRef = null
         inPip.value = false
         super.onDestroy()
     }

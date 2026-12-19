@@ -497,6 +497,9 @@
     <string name="settings_hide_related_summary">Show only the video, its details and comments on the watch page</string>
     <string name="settings_show_player_title">Show title on the player</string>
     <string name="settings_show_player_title_summary">The video name across the top of the player controls</string>
+    <string name="settings_match_frame_rate">Match frame rate</string>
+    <string name="settings_match_frame_rate_summary">Smoother films: the screen follows the video's frame rate</string>
+    <string name="settings_match_frame_rate_unsupported">This screen has one refresh rate, so this changes nothing here</string>
     <string name="settings_private_browsing">Private browsing</string>
     <string name="settings_private_browsing_summary">Don\'t send watch progress or save local history</string>
     <string name="settings_data_saver">Data saver</string>
