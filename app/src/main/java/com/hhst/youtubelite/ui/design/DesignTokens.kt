@@ -69,6 +69,10 @@ object DesignTokens {
         Font(R.font.roboto_bold, FontWeight.Bold),
         Font(R.font.roboto_bold, FontWeight.Black),
     )
+    /** One corner for every chip, button, field and tile: squared, never a pill. */
+    val ControlShape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
+    /** Larger slabs: cards, docks, sheets. */
+    val SlabShape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
     val TopBarHeight = 48.dp
     val BottomBarHeight = 56.dp
     val GridGap = 16.dp
@@ -274,7 +278,7 @@ fun AppIconButton(
 ) {
     val interactions = rememberAppInteractions()
     val haptic = rememberHapticAction()
-    Box(modifier.size(diameter).clip(CircleShape)
+    Box(modifier.size(diameter).clip(DesignTokens.ControlShape)
         .then(if (background != Color.Transparent) Modifier.background(background) else Modifier)
         .appStateLayer(interactions, diameter / 2)
         .hoverable(interactions, enabled = enabled)

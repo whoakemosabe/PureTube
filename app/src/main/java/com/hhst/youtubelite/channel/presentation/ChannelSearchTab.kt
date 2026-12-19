@@ -114,7 +114,7 @@ internal fun ChannelSearchTab(page: ChannelPage, width: Float, height: Float, li
                         AppText(stringResource(R.string.ui_loading), color = DesignTokens.Secondary)
                     com.hhst.youtubelite.home.domain.AppendState.Failed ->
                         AppText(stringResource(R.string.ui_couldn_t_load_more_results_tap_to_retry),
-                            Modifier.clip(CircleShape).clickable { onAction(ChannelAction.LoadSearchNext) }.padding(8.dp),
+                            Modifier.clip(DesignTokens.ControlShape).clickable { onAction(ChannelAction.LoadSearchNext) }.padding(8.dp),
                             color = DesignTokens.Secondary)
                     else -> Unit
                 }

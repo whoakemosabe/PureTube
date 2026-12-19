@@ -98,7 +98,7 @@ Row(Modifier.fillMaxWidth().height(48.dp).background(if (neutralToolbar) DesignT
                             onDismiss = { onAction(PlaylistAction.DismissVerification) },
                             modifier = Modifier.testTag("playlist-verification"),
                         ) else PlaylistMessage("playlist-error", stringResource(R.string.ui_something_went_wrong)) {
-                            AppText(stringResource(R.string.retry), Modifier.padding(top = 16.dp).clip(CircleShape).background(DesignTokens.Surface)
+                            AppText(stringResource(R.string.retry), Modifier.padding(top = 16.dp).clip(DesignTokens.ControlShape).background(DesignTokens.Surface)
                                 .clickable { onAction(PlaylistAction.Retry) }.padding(horizontal = 20.dp, vertical = 10.dp), weight = FontWeight.Medium)
                         }
                         is PlaylistContent.Ready -> {
@@ -282,7 +282,7 @@ private fun PlaylistButtons(onAction: (PlaylistAction) -> Unit, stretch: Boolean
                 // Ink on Background pair follows the theme together: a fixed black on
                 // the themed background went black-on-black in dark mode.
                 Row(Modifier.then(if (stretch && !scroll) Modifier.weight(1f) else Modifier).heightIn(min = 40.dp)
-                    .clip(CircleShape).background(DesignTokens.Background).clickable(role = Role.Button) { onAction(PlaylistAction.PlayAll) }
+                    .clip(DesignTokens.ControlShape).background(DesignTokens.Background).clickable(role = Role.Button) { onAction(PlaylistAction.PlayAll) }
                     .padding(horizontal = 16.dp, vertical = 8.dp).testTag("playlist-play-all"),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                     AppIcon(AppIcon.Play, color = DesignTokens.Ink)
@@ -339,14 +339,14 @@ private fun PlaylistAppendRow(state: PlaylistUiState, onAction: (PlaylistAction)
             com.hhst.youtubelite.home.presentation.LoadingSpinner()
             AppText(stringResource(R.string.ui_playlist_loading_count, state.enumeration.loaded), Modifier.weight(1f).padding(start = 12.dp),
                 size = 14, line = 20, color = DesignTokens.Secondary)
-            AppText(stringResource(R.string.cancel), Modifier.clip(CircleShape).clickable(role = Role.Button) { onAction(PlaylistAction.CancelEnumeration) }
+            AppText(stringResource(R.string.cancel), Modifier.clip(DesignTokens.ControlShape).clickable(role = Role.Button) { onAction(PlaylistAction.CancelEnumeration) }
                 .padding(horizontal = 12.dp, vertical = 6.dp), size = 14, line = 20, weight = FontWeight.Medium)
         }
         state.enumeration is PlaylistEnumeration.Failed -> Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testTag("playlist-enumeration-failed"),
             verticalAlignment = Alignment.CenterVertically) {
             AppText(stringResource(R.string.ui_couldn_t_load_the_full_playlist), Modifier.weight(1f), size = 14, line = 20, color = DesignTokens.Secondary)
-            AppText(stringResource(R.string.retry), Modifier.clip(CircleShape).clickable(role = Role.Button) { onAction(PlaylistAction.RetryEnumeration) }
+            AppText(stringResource(R.string.retry), Modifier.clip(DesignTokens.ControlShape).clickable(role = Role.Button) { onAction(PlaylistAction.RetryEnumeration) }
                 .padding(horizontal = 12.dp, vertical = 6.dp), size = 14, line = 20, weight = FontWeight.Medium)
         }
         state.append == com.hhst.youtubelite.home.domain.AppendState.Loading -> Row(
@@ -358,7 +358,7 @@ private fun PlaylistAppendRow(state: PlaylistUiState, onAction: (PlaylistAction)
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testTag("playlist-append-failed"),
             verticalAlignment = Alignment.CenterVertically) {
             AppText(stringResource(R.string.ui_couldn_t_load_more_entries), Modifier.weight(1f), size = 14, line = 20, color = DesignTokens.Secondary)
-            AppText(stringResource(R.string.retry), Modifier.clip(CircleShape).clickable(role = Role.Button) { onAction(PlaylistAction.LoadNext) }
+            AppText(stringResource(R.string.retry), Modifier.clip(DesignTokens.ControlShape).clickable(role = Role.Button) { onAction(PlaylistAction.LoadNext) }
                 .padding(horizontal = 12.dp, vertical = 6.dp), size = 14, line = 20, weight = FontWeight.Medium)
         }
         else -> Spacer(Modifier.height(1.dp))

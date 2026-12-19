@@ -402,14 +402,14 @@ private fun ChipStrip(selected: String, chips: List<String>, catalog: Boolean, o
         horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
         item {
             Box(Modifier.padding(end = 12.dp).size(width = 48.dp, height = 32.dp + extraHeight)
-                .clip(CircleShape).background(DesignTokens.Surface)
+                .clip(DesignTokens.ControlShape).background(DesignTokens.Surface)
                 .clickable(role = Role.Button) { onAction(HomeAction.Navigate(HomeNavigationRequest.Explore)) }
                 .appDescription(R.string.a11y_explore), contentAlignment = Alignment.Center) {
                 AppIcon(AppIcon.Explore)
             }
         }
         items(chips) { chip ->
-            Box(Modifier.widthIn(min = 48.dp).clip(CircleShape).background(if (chip == selected) DesignTokens.Ink else DesignTokens.Surface)
+            Box(Modifier.widthIn(min = 48.dp).clip(DesignTokens.ControlShape).background(if (chip == selected) DesignTokens.Ink else DesignTokens.Surface)
                 .selectable(chip == selected, role = Role.Tab) { onAction(HomeAction.SelectChip(chip)) }.padding(horizontal = 12.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center) {
                 val label = if (!catalog) chip else when (HomeCatalog.forFilter(chip)) {
@@ -437,7 +437,7 @@ private fun EmptyHome(content: HomeContent.Empty, showTools: Boolean, wide: Bool
             Row(Modifier.fillMaxWidth().padding(horizontal = 23.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AppIconButton(AppIcon.Explore, stringResource(R.string.a11y_explore), diameter = 40.dp, background = DesignTokens.Surface) { onAction(HomeAction.Navigate(HomeNavigationRequest.Explore)) }
-                Box(Modifier.weight(1f).height(40.dp).clip(CircleShape).background(DesignTokens.Surface)
+                Box(Modifier.weight(1f).height(40.dp).clip(DesignTokens.ControlShape).background(DesignTokens.Surface)
                     .clickable(role = Role.Button) { onAction(HomeAction.OpenSearch) }
                     .appDescription(R.string.a11y_search_youtube).padding(horizontal = 16.dp), contentAlignment = Alignment.CenterStart) {
                     AppText(stringResource(R.string.a11y_search_youtube), size = 16, line = 22, color = Color(0xFF909090))
@@ -472,7 +472,7 @@ private fun ErrorHome(onAction: (HomeAction) -> Unit) {
 
 @Composable
 internal fun PillButton(label: String, onClick: () -> Unit) {
-    Box(Modifier.clip(CircleShape).background(DesignTokens.Surface).clickable(role = Role.Button, onClick = onClick)
+    Box(Modifier.clip(DesignTokens.ControlShape).background(DesignTokens.Surface).clickable(role = Role.Button, onClick = onClick)
         .padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
         AppText(label, weight = FontWeight.Medium)
     }

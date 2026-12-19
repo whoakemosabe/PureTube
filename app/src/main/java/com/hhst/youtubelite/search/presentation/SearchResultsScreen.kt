@@ -328,7 +328,7 @@ private fun SearchTopBar(query: String, onAction: (SearchAction) -> Unit, onBack
         }
         Box(Modifier.weight(1f).fillMaxHeight()) {
             Box(Modifier.align(Alignment.CenterStart).fillMaxWidth().height(fieldHeight)
-                .clip(RoundedCornerShape(32.dp)).background(DesignTokens.Surface).testTag("search-field"))
+                .clip(DesignTokens.ControlShape).background(DesignTokens.Surface).testTag("search-field"))
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f).fillMaxHeight().testTag("search-query").clickable(role = Role.Button) { onAction(SearchAction.OpenSearch) },
                     contentAlignment = Alignment.CenterStart) {
@@ -610,7 +610,7 @@ private fun SearchFailed(onAction: (SearchAction) -> Unit) {
     SearchMessage("search-error") {
         AppText(stringResource(R.string.ui_something_went_wrong), size = 20, line = 28, weight = FontWeight.Bold)
         AppText(stringResource(R.string.ui_please_try_again), Modifier.padding(top = 8.dp, bottom = 20.dp), color = DesignTokens.Secondary)
-        Box(Modifier.clip(CircleShape).background(DesignTokens.Surface)
+        Box(Modifier.clip(DesignTokens.ControlShape).background(DesignTokens.Surface)
             .clickable(role = Role.Button) { onAction(SearchAction.Retry) }
             .padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
             AppText(stringResource(R.string.retry), weight = FontWeight.Medium)

@@ -317,7 +317,7 @@ private fun ChannelPlaylistsTab(page: ChannelPage, width: Float, height: Float, 
                         AppText(stringResource(R.string.ui_loading), color = DesignTokens.Secondary)
                     com.hhst.youtubelite.home.domain.AppendState.Failed ->
                         AppText(stringResource(R.string.ui_couldn_t_load_more_playlists_tap_to_retry),
-                            Modifier.clip(CircleShape).clickable { onAction(ChannelAction.LoadPlaylistsNext) }.padding(8.dp),
+                            Modifier.clip(DesignTokens.ControlShape).clickable { onAction(ChannelAction.LoadPlaylistsNext) }.padding(8.dp),
                             color = DesignTokens.Secondary)
                     else -> Unit
                 }
@@ -662,7 +662,7 @@ private fun ChannelMembersTab(
                     com.hhst.youtubelite.home.domain.AppendState.Loading -> AppText(stringResource(R.string.ui_loading), color = DesignTokens.Secondary)
                     com.hhst.youtubelite.home.domain.AppendState.Failed ->
                         AppText(stringResource(R.string.ui_couldn_t_load_more_videos_tap_to_retry),
-                            Modifier.clip(CircleShape).clickable { onAction(ChannelAction.LoadMembersNext) }.padding(8.dp),
+                            Modifier.clip(DesignTokens.ControlShape).clickable { onAction(ChannelAction.LoadMembersNext) }.padding(8.dp),
                             color = DesignTokens.Secondary)
                     else -> Unit
                 }
@@ -727,7 +727,7 @@ private fun ChannelVideosTab(
                             AppText(stringResource(R.string.ui_loading), color = DesignTokens.Secondary)
                         com.hhst.youtubelite.home.domain.AppendState.Failed ->
                             AppText(stringResource(R.string.ui_couldn_t_load_more_videos_tap_to_retry),
-                                Modifier.clip(CircleShape).clickable { onAction(ChannelAction.LoadVideosNext) }.padding(8.dp),
+                                Modifier.clip(DesignTokens.ControlShape).clickable { onAction(ChannelAction.LoadVideosNext) }.padding(8.dp),
                                 color = DesignTokens.Secondary)
                         else -> Unit
                     }
@@ -1076,7 +1076,7 @@ private fun ChannelFailed(onAction: (ChannelAction) -> Unit) {
             verticalArrangement = Arrangement.Center) {
             AppText(stringResource(R.string.ui_something_went_wrong), size = 20, line = 28, weight = FontWeight.Bold)
             AppText(stringResource(R.string.ui_please_try_again), Modifier.padding(top = 8.dp, bottom = 20.dp), color = DesignTokens.Secondary)
-            Box(Modifier.clip(CircleShape).background(DesignTokens.Surface)
+            Box(Modifier.clip(DesignTokens.ControlShape).background(DesignTokens.Surface)
                 .clickable(role = Role.Button) { onAction(ChannelAction.Retry) }
                 .padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
                 AppText(stringResource(R.string.retry), weight = FontWeight.Medium)

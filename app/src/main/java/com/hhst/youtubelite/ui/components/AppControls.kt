@@ -93,7 +93,7 @@ fun AppTextButton(
 ) {
     val haptic = com.hhst.youtubelite.ui.design.rememberHapticAction()
     TextButton(onClick = { haptic(); onClick() }, modifier = modifier, enabled = enabled,
-        colors = colors, shape = CircleShape, contentPadding = contentPadding, content = content)
+        colors = colors, shape = com.hhst.youtubelite.ui.design.DesignTokens.ControlShape, contentPadding = contentPadding, content = content)
 }
 
 @OptIn(ExperimentalLayoutApi::class)

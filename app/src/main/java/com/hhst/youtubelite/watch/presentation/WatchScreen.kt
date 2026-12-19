@@ -403,11 +403,11 @@ private fun WatchSkeleton(includeRelated: Boolean) {
             Spacer(Modifier.width(12.dp))
             Box(Modifier.weight(1f).height(16.dp).background(DesignTokens.Ghost, RoundedCornerShape(2.dp)))
             Spacer(Modifier.width(24.dp))
-            Box(Modifier.size(78.dp, 32.dp).background(DesignTokens.Ghost, RoundedCornerShape(16.dp)))
+            Box(Modifier.size(78.dp, 32.dp).background(DesignTokens.Ghost, RoundedCornerShape(8.dp)))
         }
         Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            repeat(5) { Box(Modifier.weight(1f).height(36.dp).background(DesignTokens.Ghost, RoundedCornerShape(18.dp))) }
+            repeat(5) { Box(Modifier.weight(1f).height(36.dp).background(DesignTokens.Ghost, RoundedCornerShape(8.dp))) }
         }
         Column(Modifier.fillMaxWidth().height(WatchLayout.CommentsSectionHeight.dp)) {
             Spacer(Modifier.height(8.dp))
@@ -459,7 +459,7 @@ private fun WatchError(onAction: (WatchAction) -> Unit) {
             color = DesignTokens.Secondary,
         )
         Box(
-            Modifier.clip(CircleShape).background(DesignTokens.Surface)
+            Modifier.clip(DesignTokens.ControlShape).background(DesignTokens.Surface)
                 .clickable(role = Role.Button) { onAction(WatchAction.Retry) }
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
@@ -639,7 +639,7 @@ private fun WatchActionTile(
     val pressed by interactions.collectIsPressedAsState()
     Column(
         // A filled card per action, as in the picked design; it darkens a touch while pressed.
-        modifier.heightIn(min = 58.dp).clip(RoundedCornerShape(14.dp))
+        modifier.heightIn(min = 58.dp).clip(DesignTokens.ControlShape)
             .background(DesignTokens.Ghost)
             .background(if (pressed) DesignTokens.Ghost else Color.Transparent)
             .clickable(enabled = enabled, interactionSource = interactions, indication = null, role = Role.Button) { haptic(); onClick() }

@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -50,7 +51,7 @@ fun SubscribeButton(
     ) {
         Box(
             Modifier
-                .clip(RoundedCornerShape(20.dp))
+                .clip(DesignTokens.ControlShape)
                 .background(colors.background)
                 .clickable(enabled = interactive, role = Role.Button) { haptic(); subscriptionAction() }
                 .heightIn(min = 40.dp)
@@ -74,5 +75,5 @@ private fun subscribeColors(subscribed: Boolean, onDarkSurface: Boolean): Subscr
     onDarkSurface && subscribed -> SubscribeColors(Color.White.copy(alpha = 0.25f), Color.White)
     onDarkSurface -> SubscribeColors(Color(0xFF0F0F0F), Color.White)
     subscribed -> SubscribeColors(DesignTokens.Ink.copy(alpha = 0.12f), DesignTokens.Ink)
-    else -> SubscribeColors(DesignTokens.Ink, DesignTokens.Background)
+    else -> DesignTokens.Accent.let { SubscribeColors(it, if (it.luminance() > 0.55f) Color(0xFF0F0F0F) else Color.White) }
 }

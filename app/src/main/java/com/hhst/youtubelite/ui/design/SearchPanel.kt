@@ -101,7 +101,7 @@ internal fun SearchPanel(
         Row(Modifier.fillMaxWidth().height(toolbarHeight).background(
             if (DesignTokens.Background == Color.White) Color(0xFFF1F1F1) else DesignTokens.Surface), verticalAlignment = Alignment.CenterVertically) {
             AppIconButton(AppIcon.Back, stringResource(R.string.a11y_back), onClick = close, modifier = Modifier.testTag("search-panel-back"))
-            Row(Modifier.weight(1f).height(fieldHeight).clip(RoundedCornerShape(topStart = 32.dp, bottomStart = 32.dp))
+            Row(Modifier.weight(1f).height(fieldHeight).clip(RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp))
                 .background(DesignTokens.Ghost).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 BasicTextField(field, { field = it; onQueryChanged(it.text) },
                     Modifier.weight(1f).focusRequester(focus).testTag("search-input").appDescription(R.string.a11y_search_youtube),
@@ -113,11 +113,11 @@ internal fun SearchPanel(
                     onQueryChanged(""); focus.requestFocus(); keyboard?.show()
                 }.appDescription(R.string.a11y_clear_search).padding(start = 8.dp, end = 26.dp)) { AppIcon(AppIcon.Close, Modifier.size(16.dp)) }
             }
-            Box(Modifier.size(36.dp, fieldHeight).clip(RoundedCornerShape(topEnd = 32.dp, bottomEnd = 32.dp)).background(DesignTokens.Ghost)
+            Box(Modifier.size(36.dp, fieldHeight).clip(RoundedCornerShape(topEnd = 8.dp, bottomEnd = 8.dp)).background(DesignTokens.Ghost)
                 .clickable(role = Role.Button) { keyboard?.hide(); onSubmit(query) }
                 .appDescription(R.string.a11y_search), contentAlignment = Alignment.CenterStart) { AppIcon(AppIcon.Search) }
             Spacer(Modifier.width(8.dp))
-            if (query.isEmpty()) Box(Modifier.padding(start = 4.dp, end = 12.dp).size(32.dp).background(DesignTokens.Ghost, CircleShape), contentAlignment = Alignment.Center) {
+            if (query.isEmpty()) Box(Modifier.padding(start = 4.dp, end = 12.dp).size(32.dp).background(DesignTokens.Ghost, DesignTokens.ControlShape), contentAlignment = Alignment.Center) {
                 AppIconButton(AppIcon.Voice, stringResource(R.string.a11y_voice_search), modifier = Modifier.wrapContentSize(unbounded = true), diameter = 40.dp) { onVoiceSearch() }
             }
         }

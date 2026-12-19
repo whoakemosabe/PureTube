@@ -54,7 +54,7 @@ private val glassDark: Boolean @Composable get() = LocalAppColors.current.dark
  * glass pane (Kyant's lens refraction, Android 13+). A soft light line traces the rim.
  */
 object NavigationGlass {
-    val TopRadius = 24.dp
+    val TopRadius = 12.dp
     /** How deep the bent band along the rim reaches, and how far it shifts the picture. */
     val RefractionHeight = 18.dp
     val RefractionAmount = 28.dp
