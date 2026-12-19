@@ -49,7 +49,7 @@ fun PanelTransition(
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val close = { closing = true }
     LaunchedEffect(closing, scale) {
-        val duration = if (closing) (120 * progress.value).roundToInt() else 180
+        val duration = if (closing) (100 * progress.value).roundToInt() else 140
         progress.animateTo(if (closing) 0f else 1f,
             tween(motionDuration(duration, scale), easing = if (closing) FastOutLinearInEasing else AppMotion.Spatial))
         if (closing) dismiss()

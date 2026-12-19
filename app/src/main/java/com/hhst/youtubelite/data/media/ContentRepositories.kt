@@ -22,17 +22,80 @@ class ContentRepositories(val client: MediaClient,
     val home by lazy { MediaHomeRepository(client) }
     val search by lazy { MediaSearchRepository(client) }
     val watch by lazy { CachedWatchRepository(MediaWatchRepository(client, sharedWatchReads), identity = { MediaSession.snapshot().generation }) }
-    val playlist by lazy { MediaPlaylistRepository(client, localLibrary) }
+    private val identity: () -> Long = { MediaSession.snapshot().generation }
+    private val playlistAhead = com.hhst.youtubelite.core.ReadAhead<String, com.hhst.youtubelite.playlist.domain.PlaylistPage?>(identity)
+    private val channelAhead = com.hhst.youtubelite.core.ReadAhead<String, com.hhst.youtubelite.channel.domain.ChannelPage>(identity)
+    private val subscriptionsAhead = com.hhst.youtubelite.core.ReadAhead<com.hhst.youtubelite.subscriptions.data.SubscriptionsFilter, com.hhst.youtubelite.subscriptions.domain.SubscriptionsPage>(identity)
+    private val channelDirectoryAhead = com.hhst.youtubelite.core.ReadAhead<Unit, com.hhst.youtubelite.subscriptions.domain.ChannelDirectoryPage>(identity)
+    private val youAhead = com.hhst.youtubelite.core.ReadAhead<Unit, com.hhst.youtubelite.library.domain.YouPage>(identity)
+    private val playlistSource by lazy { MediaPlaylistRepository(client, localLibrary) }
+    private val channelSource by lazy { MediaChannelRepository(client, posts) }
+    private val subscriptionsSource by lazy { MediaSubscriptionsRepository(client, avatars = avatars) }
+    private val librarySource by lazy { MediaLibraryRepository(client, localLibrary) }
+    val playlist: com.hhst.youtubelite.playlist.domain.PlaylistRepository by lazy {
+        object : com.hhst.youtubelite.playlist.domain.PlaylistRepository by playlistSource {
+            override suspend fun playlist(id: String) = playlistAhead.read(id) { playlistSource.playlist(id) }
+        }
+    }
     val posts by lazy { MediaPostRepository(client, postWebContext) }
-    val channel by lazy { MediaChannelRepository(client, posts) }
+    val channel: com.hhst.youtubelite.channel.domain.ChannelRepository by lazy {
+        object : com.hhst.youtubelite.channel.domain.ChannelRepository by channelSource {
+            override suspend fun channel(channelId: String) = channelAhead.read(channelId) { channelSource.channel(channelId) }
+        }
+    }
     val votes by lazy { MediaVoteRepository(client) }
     val videoActions by lazy { MediaVideoActions(client, onConfirmed = {
         watch.clearMemory()
         sharedWatchReads?.clear()
     }) }
     val saves by lazy { MediaSaveRepository(client, localLibrary) }
-    val library by lazy { MediaLibraryRepository(client, localLibrary) }
-    val subscriptions by lazy { MediaSubscriptionsRepository(client, avatars = avatars) }
+    val library: com.hhst.youtubelite.library.data.LibraryRepository by lazy {
+        object : com.hhst.youtubelite.library.data.LibraryRepository by librarySource {
+            override suspend fun you() = youAhead.read(Unit) { librarySource.you() }
+        }
+    }
+    val subscriptions: com.hhst.youtubelite.subscriptions.data.SubscriptionsRepository by lazy {
+        object : com.hhst.youtubelite.subscriptions.data.SubscriptionsRepository by subscriptionsSource {
+            override suspend fun subscriptions(filter: com.hhst.youtubelite.subscriptions.data.SubscriptionsFilter, continuation: String?) =
+                if (continuation != null) subscriptionsSource.subscriptions(filter, continuation)
+                else subscriptionsAhead.read(filter) { subscriptionsSource.subscriptions(filter, null) }
+            override suspend fun subscribedChannelsPage(cursor: String?) =
+                if (cursor != null) subscriptionsSource.subscribedChannelsPage(cursor)
+                else channelDirectoryAhead.read(Unit) { subscriptionsSource.subscribedChannelsPage(null) }
+        }
+    }
+
+    /**
+     * Starts the first read of the page [intent] opens while Android creates it (the page's
+     * own first read joins it). Only pages that load on creation; a tab that already exists
+     * comes back as it was and reads nothing, so it is skipped.
+     */
+    fun readAhead(intent: Intent, alreadyOpen: (Class<*>) -> Boolean) {
+        if (fixtures(intent) || MediaSession.privateBrowsing()) return
+        val target = intent.component?.className ?: return
+        runCatching {
+            when (target) {
+                com.hhst.youtubelite.channel.ChannelActivity::class.java.name ->
+                    intent.getStringExtra(com.hhst.youtubelite.channel.ChannelActivity.EXTRA_CHANNEL_ID)?.takeIf(String::isNotBlank)
+                        ?.let { id -> channelAhead.start(id) { channelSource.channel(id) } }
+                com.hhst.youtubelite.playlist.PlaylistActivity::class.java.name ->
+                    intent.getStringExtra(com.hhst.youtubelite.playlist.PlaylistActivity.EXTRA_PLAYLIST_ID)?.takeIf(String::isNotBlank)
+                        ?.let { id -> playlistAhead.start(id) { playlistSource.playlist(id) } }
+                com.hhst.youtubelite.subscriptions.SubscriptionsActivity::class.java.name -> {
+                    if (alreadyOpen(com.hhst.youtubelite.subscriptions.SubscriptionsActivity::class.java) || !MediaSession.snapshot().signedIn) return
+                    val filter = com.hhst.youtubelite.subscriptions.data.SubscriptionsFilter.from(
+                        com.hhst.youtubelite.subscriptions.domain.SubscriptionsChip.All)
+                    subscriptionsAhead.start(filter) { subscriptionsSource.subscriptions(filter, null) }
+                    channelDirectoryAhead.start(Unit) { subscriptionsSource.subscribedChannelsPage(null) }
+                }
+                com.hhst.youtubelite.library.YouActivity::class.java.name -> {
+                    if (alreadyOpen(com.hhst.youtubelite.library.YouActivity::class.java)) return
+                    if (!MediaSession.snapshot().signedIn && !librarySource.supportsLocal) return
+                    youAhead.start(Unit) { librarySource.you() }
+                }
+            }
+        }
+    }
     val explore by lazy { MediaExploreRepository(client) }
     val avatars by lazy { MediaAvatarDirectory(client, disk = kv?.let { com.hhst.youtubelite.core.PreferenceJsonCache(it) }) }
     val suggestions by lazy { MediaSearchSuggestions(client, kv ?: error("search_history_store_missing"),

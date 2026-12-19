@@ -21,6 +21,7 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import com.hhst.youtubelite.ui.design.AppIcon
 import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -183,7 +184,14 @@ internal fun HomeSection(
                                     if (column.firstVisibleItemIndex != rowIndex || column.firstVisibleItemScrollOffset != 0) {
                                         scope.launch {
                                             withFrameNanos { }
-                                            column.animateScrollToItem(rowIndex)
+                                            // A short glide when the row is on screen: the default
+                                            // spring of animateScrollToItem trails the D-pad.
+                                            val row = column.layoutInfo.visibleItemsInfo.firstOrNull { it.index == rowIndex }
+                                            if (row != null && row.offset != 0) column.animateScrollBy(row.offset.toFloat(),
+                                                androidx.compose.animation.core.tween(ROW_SNAP_MS,
+                                                    easing = androidx.compose.animation.core.LinearOutSlowInEasing))
+                                            if (column.firstVisibleItemIndex != rowIndex || column.firstVisibleItemScrollOffset != 0)
+                                                column.scrollToItem(rowIndex)
                                         }
                                     }
                                 },
@@ -443,7 +451,9 @@ private val WIDE_TILE = 250.dp
 private val TALL_TILE = 102.dp
 /** A shelf's name over its tiles, and each tile's two title lines and one line under them. */
 private val SHELF_TEXT = 102.dp
-private const val HERO_FADE_MS = 250
+private const val HERO_FADE_MS = 150
+/** Down or Up to the next row: quick enough that a held D-pad never waits on it. */
+private const val ROW_SNAP_MS = 120
 private const val SHELF_PREFETCH = 4
 private const val SHELF_MIN_TILES = 40
 private const val SHELF_EMPTY_PAGES = 5

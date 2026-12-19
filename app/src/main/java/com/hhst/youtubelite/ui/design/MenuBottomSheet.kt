@@ -219,7 +219,7 @@ fun MenuBottomSheet(
 }
 
 object MenuMotion {
-    const val enterMs = 180
-    const val exitMs = 120
+    const val enterMs = 140
+    const val exitMs = 100
     const val dismissDragPx = 80f
 }

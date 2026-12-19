@@ -25,6 +25,10 @@ abstract class NativeActivity : ComponentActivity() {
          */
         @Suppress("UNUSED_PARAMETER")
         internal fun tabAnimations(backwards: Boolean): Pair<Int, Int> = 0 to 0
+
+        /** Live page instances by class, so a tab that already exists is not read ahead. */
+        private val open = java.util.concurrent.ConcurrentHashMap<Class<*>, Int>()
+        internal fun isOpen(type: Class<*>): Boolean = (open[type] ?: 0) > 0
     }
 
     private enum class NavigationAnimation { Detail, Tab, Instant }
@@ -41,6 +45,7 @@ abstract class NativeActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        open.merge(javaClass, 1, Int::plus)
         super.onCreate(savedInstanceState)
         applyWindowBackground(darkAppearance())
         navigationAnimation = NavigationAnimation.entries.firstOrNull {
@@ -127,6 +132,9 @@ abstract class NativeActivity : ComponentActivity() {
             }
             android.app.ActivityOptions.makeCustomAnimation(this, resources.first, resources.second).toBundle()
         }
+        // Like the watch page below: the page's first read starts now, not once it is created.
+        if (internal && !watch) org.koin.java.KoinJavaComponent.getKoin()
+            .getOrNull<ContentRepositories>()?.readAhead(intent, ::isOpen)
         super.startActivity(intent, options ?: animation)
         // The new page starts on this thread after this returns, so the player request goes
         // out while Android brings the watch page up instead of after it is created.
@@ -234,6 +242,7 @@ abstract class NativeActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        open.computeIfPresent(javaClass) { _, count -> (count - 1).takeIf { it > 0 } }
         navigationPip?.restore()
         navigationPip = null
         clearVoiceSession()

@@ -413,8 +413,8 @@ internal fun ChannelTabBar(selected: ChannelTab, onAction: (ChannelAction) -> Un
             strip.indicatorPositioned = true
         }
         coroutineScope {
-            launch { strip.indicatorLeft.animateTo(left.toFloat(), tween(motionDuration(220, motionScale), easing = LinearOutSlowInEasing)) }
-            launch { strip.indicatorWidth.animateTo((right - left).toFloat(), tween(motionDuration(220, motionScale), easing = LinearOutSlowInEasing)) }
+            launch { strip.indicatorLeft.animateTo(left.toFloat(), tween(motionDuration(160, motionScale), easing = LinearOutSlowInEasing)) }
+            launch { strip.indicatorWidth.animateTo((right - left).toFloat(), tween(motionDuration(160, motionScale), easing = LinearOutSlowInEasing)) }
             val scrollTarget = when {
                 left < scroll.value -> left
                 right > scroll.value + viewport -> right - viewport
@@ -422,7 +422,7 @@ internal fun ChannelTabBar(selected: ChannelTab, onAction: (ChannelAction) -> Un
             }
             if (scrollTarget != null) {
                 if (motionScale <= 0f) scroll.scrollTo(scrollTarget)
-                else scroll.animateScrollTo(scrollTarget, tween(motionDuration(220, motionScale), easing = LinearOutSlowInEasing))
+                else scroll.animateScrollTo(scrollTarget, tween(motionDuration(160, motionScale), easing = LinearOutSlowInEasing))
             }
         }
     }

@@ -98,7 +98,7 @@ private class QuickBringIntoView(private val base: androidx.compose.foundation.g
         base.calculateScrollDistance(offset, size, containerSize)
 }
 
-private const val SCROLL_GLIDE_MS = 140
+private const val SCROLL_GLIDE_MS = 110
 
 /**
  * Menus and side panels: the list jumps to the focused row at once, with no glide, and keeps
