@@ -1,5 +1,11 @@
 package com.hhst.youtubelite.tv.browse
 
+import com.hhst.youtubelite.tv.pickedMark
+
+import androidx.compose.ui.draw.drawWithContent
+
+import androidx.compose.foundation.border
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -250,12 +256,24 @@ internal fun SettingsSection(
         // The groups.
         com.hhst.youtubelite.tv.TvMenuScroll {
         LazyColumn(
-            modifier = Modifier.width(GROUPS_WIDTH).fillMaxHeight().background(TvMenu.Panel)
+            modifier = Modifier.width(GROUPS_WIDTH).fillMaxHeight().background(com.hhst.youtubelite.tv.TvSharp.SlabFill)
+                .drawWithContent {
+                    drawContent()
+                    drawRect(com.hhst.youtubelite.tv.TvSharp.Edge, androidx.compose.ui.geometry.Offset(size.width - 1.dp.toPx(), 0f),
+                        androidx.compose.ui.geometry.Size(1.dp.toPx(), size.height))
+                }
                 .focusRestorer(groupFocus[selected]),
             contentPadding = PaddingValues(start = 20.dp, top = 28.dp, end = 16.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            item { TvMenuHeader("Settings", "Puretube $version") }
+            // The title, then the version under it, the same as the group's title and note on the right, on one line with them.
+            item {
+                Column(Modifier.padding(start = 8.dp, bottom = 12.dp)) {
+                    Text("Settings", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = TvColors.Text)
+                    Text("Puretube $version", style = MaterialTheme.typography.bodyMedium, color = TvColors.Muted,
+                        maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+                }
+            }
             items(TV_SETTING_GROUPS.size, key = { TV_SETTING_GROUPS[it].title }) { index ->
                 val item = TV_SETTING_GROUPS[index]
                 val count = item.toggles.count { it is TvToggle || it is TvChoice }
@@ -263,8 +281,9 @@ internal fun SettingsSection(
                     item.title,
                     { runCatching { firstSetting.requestFocus() } },
                     Modifier.focusRequester(groupFocus[index]).onFocusChanged { if (it.isFocused) selected = index }
-                        // The open group keeps a soft pill while you're in its settings.
-                        .then(if (index == selected) Modifier.background(Color(0x1FFFFFFF), TvMenu.RowShape) else Modifier),
+                        // The open group keeps a soft fill and the accent mark while you're in its settings.
+                        .then(if (index == selected) Modifier.background(com.hhst.youtubelite.tv.TvSharp.Picked, TvMenu.RowShape) else Modifier)
+                        .pickedMark(index == selected, com.hhst.youtubelite.ui.design.DesignTokens.Accent),
                     icon = item.icon,
                     value = count.takeIf { it > 1 }?.toString(),
                     checked = index == selected,
@@ -290,12 +309,14 @@ internal fun SettingsSection(
                 items(group.toggles.size, key = { group.toggles[it].title }) { index ->
                     val setting = group.toggles[index]
                     val base = if (index == 0) Modifier.focusRequester(firstSetting) else Modifier
-                    val cell = Modifier.heightIn(min = 72.dp).background(TvMenu.Card, TvMenu.RowShape)
+                    // Every card the same height, so a two-line note never makes one taller than its neighbour.
+                    val cell = Modifier.height(SETTING_CARD).background(com.hhst.youtubelite.tv.TvSharp.SlabFill, TvMenu.RowShape)
+                        .border(com.hhst.youtubelite.tv.TvSharp.EdgeStroke, TvMenu.RowShape)
                     when (setting) {
                         is TvToggle -> {
                             val on = values[setting.key] == true
                             TvMenuRow(setting.title, { settings.set(setting.key, !on) }, base.then(cell),
-                                summary = setting.summary) { TvSwitch(on) }
+                                summary = setting.summary, fill = true) { TvSwitch(on) }
                         }
                         is TvChoice -> {
                             val options = com.hhst.youtubelite.extension.PreferenceChoices.setting(setting.key)
@@ -304,12 +325,12 @@ internal fun SettingsSection(
                             TvMenuRow(setting.title, {
                                 picking = setting
                                 returnToRow = me
-                            }, base.then(cell).focusRequester(me), summary = options?.label(current), opens = true)
+                            }, base.then(cell).focusRequester(me), summary = options?.label(current), opens = true, fill = true)
                         }
                         is TvAction -> TvMenuRow(actionTitle(setting, account), { act(setting) },
                             base.then(cell).then(if (setting.id == ACTION_SEND_LOG) Modifier.focusRequester(logRow) else Modifier),
                             summary = actionSummary(setting, account, link, version),
-                            enabled = setting.id != ACTION_PHONES || link.pairedPhones.isNotEmpty())
+                            enabled = setting.id != ACTION_PHONES || link.pairedPhones.isNotEmpty(), fill = true)
                     }
                 }
             }
@@ -417,3 +438,6 @@ private fun LogSharePanel(share: LogShareUi, onDone: () -> Unit) {
         TvMenuRow("Done", onDone, Modifier.focusRequester(done))
     }
 }
+
+/** A setting's card: room for its name and a two-line note. */
+private val SETTING_CARD = 84.dp

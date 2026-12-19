@@ -88,6 +88,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.launch
 import com.hhst.youtubelite.tv.FrostPill
+import com.hhst.youtubelite.tv.pickedMark
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
 import com.hhst.youtubelite.tv.TvColors
 import com.hhst.youtubelite.tv.TvLinkUiState
 import com.hhst.youtubelite.tv.requestFocusSoon
@@ -456,6 +459,7 @@ private fun Sidebar(
 ) {
     // The drawer animates its own width between closed and open.
     val width = if (open) SIDEBAR_OPEN else SIDEBAR_COLLAPSED
+    val accent = com.hhst.youtubelite.ui.design.DesignTokens.Accent
     val row: @Composable (TvSection) -> Unit = { section ->
         val isSelected = section == selected
         Surface(
@@ -467,10 +471,12 @@ private fun Sidebar(
                 .then(if (section == lastHeld && heldFocus != null) Modifier.focusRequester(heldFocus) else Modifier)
                 // Holding OK on a section opens its menu under it; a section with nothing
                 // to refresh has no menu, and a hold there is a plain press.
-                .okPress(section, onHold = if (section in REFRESHABLE) ({ onHold(section) }) else null),
-            shape = ClickableSurfaceDefaults.shape(com.hhst.youtubelite.tv.TvMenu.RowShape),
+                .okPress(section, onHold = if (section in REFRESHABLE) ({ onHold(section) }) else null)
+                // The section on screen: a bar of the accent on its edge, open or closed.
+                .pickedMark(isSelected, accent),
+            shape = ClickableSurfaceDefaults.shape(com.hhst.youtubelite.tv.TvSharp.Control),
             colors = ClickableSurfaceDefaults.colors(
-                containerColor = if (isSelected && open) TvColors.Frost else Color.Transparent,
+                containerColor = if (isSelected && open) com.hhst.youtubelite.tv.TvSharp.Picked else Color.Transparent,
                 contentColor = TvColors.Text,
                 focusedContainerColor = TvColors.Focused,
                 focusedContentColor = TvColors.OnFocused,
@@ -481,7 +487,7 @@ private fun Sidebar(
                 AppIcon(
                     section.icon,
                     Modifier.size(24.dp),
-                    color = if (isSelected && !open) TvColors.Red else androidx.tv.material3.LocalContentColor.current,
+                    color = if (isSelected && !open) accent else androidx.tv.material3.LocalContentColor.current,
                 )
                 if (open) {
                     Spacer(Modifier.width(16.dp))
@@ -496,7 +502,12 @@ private fun Sidebar(
             .width(width)
             .fillMaxHeight()
             // Solid when open, so nothing behind it (the Home hero, the search bar) shows through.
-            .then(if (open) Modifier.background(SIDEBAR_BACKGROUND) else Modifier)
+            .then(if (open) Modifier.background(SIDEBAR_BACKGROUND).drawWithContent {
+                drawContent()
+                // A hairline down its open edge, like every other slab.
+                drawRect(com.hhst.youtubelite.tv.TvSharp.Edge, androidx.compose.ui.geometry.Offset(size.width - 1.dp.toPx(), 0f),
+                    androidx.compose.ui.geometry.Size(1.dp.toPx(), size.height))
+            } else Modifier)
             // Coming in from anywhere lands on the section on screen, not on the hold menu
             // inside or whatever row is nearest.
             .focusProperties { onEnter = { focus.requestFocus() } }
@@ -515,7 +526,7 @@ private fun Sidebar(
             }
             SIDEBAR_GROUPS.forEachIndexed { index, group ->
                 if (index > 0) {
-                    Box(Modifier.padding(vertical = 6.dp).fillMaxWidth().height(1.dp).background(TvColors.Frost))
+                    Box(Modifier.padding(vertical = 6.dp).fillMaxWidth().height(1.dp).background(com.hhst.youtubelite.tv.TvSharp.Edge))
                 }
                 group.filter { it !in hidden }.forEach { section -> row(section) }
             }
@@ -716,7 +727,10 @@ internal fun VideoTile(card: TvCard, onClick: () -> Unit, onFocused: () -> Unit 
                 previews?.focus(null)
                 onClick()
             },
-            modifier = Modifier.fillMaxWidth().aspectRatio(if (tall) 9f / 16f else 16f / 9f).focusRequester(self)
+            modifier = Modifier.fillMaxWidth().aspectRatio(if (tall) 9f / 16f else 16f / 9f)
+                // Still pictures only: the tile drawn as focused, ring and lift, by its key.
+                .then(if (com.hhst.youtubelite.tv.LocalShownFocus.current == card.key) Modifier.shownFocus() else Modifier)
+                .focusRequester(self)
                 // Holding OK opens the tile's menu (Play next, Watch later, Open channel, Not
                 // interested); the menu gets this tile's focus handle to give focus back.
                 .okPress(card.key, onHold = menu?.let { open -> { open(card, self) } })
@@ -735,11 +749,11 @@ internal fun VideoTile(card: TvCard, onClick: () -> Unit, onFocused: () -> Unit 
                     previews?.blur(card.videoId)
                 }
             },
-            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
+            shape = ClickableSurfaceDefaults.shape(com.hhst.youtubelite.tv.TvSharp.Tile),
             colors = ClickableSurfaceDefaults.colors(containerColor = Color(0xFF272727), focusedContainerColor = Color(0xFF272727)),
             border = ClickableSurfaceDefaults.border(
                 // A clean white ring just outside the thumbnail, never over the picture.
-                focusedBorder = Border(BorderStroke(3.dp, TvColors.Focused), inset = 3.dp, shape = RoundedCornerShape(15.dp)),
+                focusedBorder = Border(BorderStroke(3.dp, TvColors.Focused), inset = 3.dp, shape = com.hhst.youtubelite.tv.TvSharp.TileRing),
             ),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
         ) {
@@ -758,7 +772,7 @@ internal fun VideoTile(card: TvCard, onClick: () -> Unit, onFocused: () -> Unit 
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(8.dp)
-                            .background(if (card.live) TvColors.Red else Color.Black.copy(alpha = 0.8f), RoundedCornerShape(4.dp))
+                            .background(if (card.live) TvColors.Red else Color.Black.copy(alpha = 0.8f), RoundedCornerShape(3.dp))
                             .padding(horizontal = 5.dp, vertical = 1.dp),
                     )
                 }
@@ -795,6 +809,15 @@ internal fun VideoTile(card: TvCard, onClick: () -> Unit, onFocused: () -> Unit 
     }
 }
 
+/** The focused tile's white ring and lift, for still pictures, where nothing has real focus. */
+private fun Modifier.shownFocus(): Modifier = graphicsLayer { scaleX = 1.05f; scaleY = 1.05f }.drawWithContent {
+    drawContent()
+    val gap = 4.5.dp.toPx()
+    drawRoundRect(TvColors.Focused, androidx.compose.ui.geometry.Offset(-gap, -gap),
+        androidx.compose.ui.geometry.Size(size.width + 2 * gap, size.height + 2 * gap),
+        androidx.compose.ui.geometry.CornerRadius(11.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
+}
+
 /** A channel: its round picture, with the name and subscriber count under it. */
 @Composable
 private fun ChannelTile(card: TvCard, onClick: () -> Unit, onFocused: () -> Unit, modifier: Modifier = Modifier) {
@@ -811,16 +834,16 @@ private fun ChannelTile(card: TvCard, onClick: () -> Unit, onFocused: () -> Unit
         ) {
             Artwork(card.artwork, Modifier.fillMaxSize().clip(CircleShape))
         }
-        if (card.fresh) {
-            // A small blue dot, as YouTube marks channels with new videos.
-            Box(Modifier.padding(top = 6.dp).size(8.dp).background(androidx.compose.ui.graphics.Color(0xFF3EA6FF), CircleShape))
+        // The name and the line under it always take the same room, with or without a
+        // subscriber count, so every channel in a row is the same height. A small blue dot
+        // before the name marks a channel with new videos, as on YouTube.
+        Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (card.fresh) Box(Modifier.padding(end = 6.dp).size(8.dp).background(androidx.compose.ui.graphics.Color(0xFF3EA6FF), CircleShape))
+            Text(card.title, color = TvColors.Text, style = MaterialTheme.typography.titleSmall, maxLines = 1,
+                overflow = TextOverflow.Ellipsis)
         }
-        Text(card.title, color = TvColors.Text, style = MaterialTheme.typography.titleSmall, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 10.dp))
-        if (card.subtitle.isNotBlank()) {
-            Text(card.subtitle, color = TvColors.Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1,
-                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
-        }
+        Text(card.subtitle.ifBlank { " " }, color = TvColors.Muted, style = MaterialTheme.typography.bodySmall, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
     }
 }
 
@@ -888,9 +911,11 @@ private fun SearchSection(browse: TvBrowseModels, onPlay: (TvCard, List<TvCard>)
             // The remote's keyboard first, as on YouTube TV; its keyboard key opens the TV's own.
             onClick = openKeyboard,
             modifier = Modifier.widthIn(max = 720.dp).weight(1f, fill = false).focusRequester(bar),
-            shape = ClickableSurfaceDefaults.shape(com.hhst.youtubelite.tv.TvMenu.RowShape),
-            colors = ClickableSurfaceDefaults.colors(containerColor = TvColors.Frost, focusedContainerColor = TvColors.Frost),
-            border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, TvColors.Focused), shape = com.hhst.youtubelite.tv.TvMenu.RowShape)),
+            shape = ClickableSurfaceDefaults.shape(com.hhst.youtubelite.tv.TvSharp.Control),
+            colors = ClickableSurfaceDefaults.colors(containerColor = com.hhst.youtubelite.tv.TvSharp.SlabFill,
+                focusedContainerColor = com.hhst.youtubelite.tv.TvSharp.SlabFill),
+            border = ClickableSurfaceDefaults.border(border = Border(com.hhst.youtubelite.tv.TvSharp.EdgeStroke),
+                focusedBorder = Border(BorderStroke(2.dp, TvColors.Focused), shape = com.hhst.youtubelite.tv.TvSharp.Control)),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1.01f),
         ) {
             OutlinedTextField(
@@ -903,7 +928,7 @@ private fun SearchSection(browse: TvBrowseModels, onPlay: (TvCard, List<TvCard>)
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = TvColors.Text, unfocusedTextColor = TvColors.Text,
                     focusedBorderColor = Color.Transparent, unfocusedBorderColor = Color.Transparent,
-                    cursorColor = TvColors.Red,
+                    cursorColor = com.hhst.youtubelite.ui.design.DesignTokens.Accent,
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -918,7 +943,7 @@ private fun SearchSection(browse: TvBrowseModels, onPlay: (TvCard, List<TvCard>)
             )
         }
         Spacer(Modifier.width(12.dp))
-        VoiceButton(onHeard = runSearch)
+        VoiceButton(size = com.hhst.youtubelite.tv.PILL_HEIGHT + 12.dp, onHeard = runSearch)
       }
         SearchFilterPills(filters, browse::filterSearch, Modifier.padding(start = 40.dp, top = 14.dp), first = filterPills)
         if (keyboard || typed.trim() != query) {
@@ -956,9 +981,9 @@ private fun SearchSection(browse: TvBrowseModels, onPlay: (TvCard, List<TvCard>)
 
 @Composable
 private fun PhoneSection(link: TvLinkUiState) {
-    Column(Modifier.fillMaxSize().padding(start = 40.dp, top = 28.dp, end = 48.dp)) {
-        Text("Phone", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = TvColors.Text)
-        Spacer(Modifier.height(16.dp))
+  Column(Modifier.fillMaxSize()) {
+    SectionTitle("Phone")
+    Column(Modifier.padding(start = 40.dp, top = 8.dp, end = 48.dp)) {
         link.connectedPhone?.let {
             Text("Connected to $it.", style = MaterialTheme.typography.titleLarge, color = TvColors.Text)
             Spacer(Modifier.height(20.dp))
@@ -967,11 +992,13 @@ private fun PhoneSection(link: TvLinkUiState) {
         Surface(
             onClick = {},
             modifier = Modifier.widthIn(max = 640.dp),
-            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(20.dp)),
-            colors = ClickableSurfaceDefaults.colors(containerColor = TvColors.Frost, focusedContainerColor = TvColors.Frost,
+            shape = ClickableSurfaceDefaults.shape(com.hhst.youtubelite.tv.TvSharp.Slab),
+            colors = ClickableSurfaceDefaults.colors(containerColor = com.hhst.youtubelite.tv.TvSharp.SlabFill,
+                focusedContainerColor = com.hhst.youtubelite.tv.TvSharp.SlabFill,
                 contentColor = TvColors.Text, focusedContentColor = TvColors.Text),
             border = ClickableSurfaceDefaults.border(
-                focusedBorder = Border(BorderStroke(2.dp, TvColors.Focused), shape = RoundedCornerShape(20.dp)),
+                border = Border(com.hhst.youtubelite.tv.TvSharp.EdgeStroke),
+                focusedBorder = Border(BorderStroke(2.dp, TvColors.Focused), shape = com.hhst.youtubelite.tv.TvSharp.Slab),
             ),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         ) {
@@ -1003,13 +1030,14 @@ private fun PhoneSection(link: TvLinkUiState) {
         }
         }
     }
+  }
 }
 
 /** Downloads keep to the phone's download manager, which works with the remote too. */
 @Composable
 private fun DownloadsSection(onOpen: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(start = 40.dp, top = 28.dp, end = 48.dp)) {
-        Text("Downloads", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = TvColors.Text)
+    Column(Modifier.fillMaxSize()) {
+        SectionTitle("Downloads")
         Message("Save videos to this TV from the player's Settings, then watch them here.")
         Spacer(Modifier.height(16.dp))
         FrostPill("Open downloads", onOpen, modifier = Modifier.padding(start = 40.dp))
@@ -1018,11 +1046,11 @@ private fun DownloadsSection(onOpen: () -> Unit) {
 
 @Composable
 private fun NeedsAccount(section: TvSection, onSignIn: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(start = 40.dp, top = 28.dp)) {
-        Text(section.label, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = TvColors.Text)
+    Column(Modifier.fillMaxSize()) {
+        SectionTitle(section.label)
         Message("Sign in to see your ${section.label.lowercase()} here.")
         Spacer(Modifier.height(16.dp))
-        Button(onClick = onSignIn, modifier = Modifier.padding(start = 40.dp)) { Text("Sign in") }
+        FrostPill("Sign in", onSignIn, modifier = Modifier.padding(start = 40.dp))
     }
 }
 
@@ -1037,7 +1065,7 @@ internal fun RetryMessage(text: String, onRetry: () -> Unit) {
     Column(Modifier.padding(start = 40.dp, top = 24.dp)) {
         Text(text, color = TvColors.Muted, style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(12.dp))
-        Button(onClick = onRetry) { Text("Try again") }
+        FrostPill("Try again", onRetry)
     }
 }
 
@@ -1067,7 +1095,7 @@ internal val SIDEBAR_GROUPS = listOf(
 private val SIDEBAR_ROW = 38.dp
 private val SIDEBAR_COLLAPSED = 72.dp
 private val SIDEBAR_OPEN = 300.dp
-private val SIDEBAR_BACKGROUND = Color(0xFF161616)
+private val SIDEBAR_BACKGROUND = com.hhst.youtubelite.tv.TvSharp.SlabFill
 private const val PREFETCH_ROWS = 2
 private const val COLUMNS = 4
 private const val TALL_COLUMNS = 6

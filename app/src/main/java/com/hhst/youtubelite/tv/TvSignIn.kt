@@ -92,7 +92,7 @@ internal fun TvSignInScreen(openSession: () -> TvSignInSession, onClose: () -> U
                         fontWeight = FontWeight.Bold,
                         color = TvColors.Text,
                         modifier = Modifier
-                            .background(TvColors.Frost, RoundedCornerShape(20.dp))
+                            .background(TvColors.Frost, TvSharp.Slab)
                             .padding(horizontal = 32.dp, vertical = 12.dp),
                     )
                     Spacer(Modifier.height(20.dp))

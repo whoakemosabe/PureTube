@@ -1,5 +1,7 @@
 package com.hhst.youtubelite.tv.browse
 
+import androidx.compose.foundation.border
+
 import android.content.Intent
 import android.speech.RecognizerIntent
 import androidx.activity.compose.BackHandler
@@ -260,7 +262,8 @@ internal fun SectionMenu(
         Modifier
             .fillMaxWidth()
             .padding(top = 4.dp, bottom = 6.dp)
-            .background(SECTION_MENU_BACKGROUND, RoundedCornerShape(18.dp))
+            .background(SECTION_MENU_BACKGROUND, com.hhst.youtubelite.tv.TvSharp.Slab)
+            .border(com.hhst.youtubelite.tv.TvSharp.EdgeStroke, com.hhst.youtubelite.tv.TvSharp.Slab)
             .padding(4.dp)
             .onFocusChanged {
                 // Up past its first row or down past its last closes it, as leaving a dropdown does.
@@ -440,7 +443,8 @@ internal fun BrowseNotice(text: String?, onDone: () -> Unit, modifier: Modifier 
         onDone()
     }
     Text(text, color = TvColors.Text, style = MaterialTheme.typography.titleMedium,
-        modifier = modifier.padding(top = 24.dp).background(Color.Black.copy(alpha = 0.85f), RoundedCornerShape(24.dp))
+        modifier = modifier.padding(top = 24.dp).background(Color.Black.copy(alpha = 0.85f), com.hhst.youtubelite.tv.TvSharp.Slab)
+            .border(com.hhst.youtubelite.tv.TvSharp.EdgeStroke, com.hhst.youtubelite.tv.TvSharp.Slab)
             .padding(horizontal = 24.dp, vertical = 10.dp))
 }
 

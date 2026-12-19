@@ -99,13 +99,15 @@ private fun KeyCap(onClick: () -> Unit, modifier: Modifier = Modifier, width: Dp
     Surface(
         onClick = onClick,
         modifier = modifier.width(width).height(KEY),
-        shape = ClickableSurfaceDefaults.shape(CircleShape),
+        // Squared keys, like every control on the phone and in the player's dock.
+        shape = ClickableSurfaceDefaults.shape(androidx.compose.foundation.shape.RoundedCornerShape(6.dp)),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = TvColors.Frost,
+            containerColor = com.hhst.youtubelite.tv.TvSharp.Fill,
             contentColor = TvColors.Text,
             focusedContainerColor = TvColors.Focused,
             focusedContentColor = TvColors.OnFocused,
         ),
+        border = ClickableSurfaceDefaults.border(border = androidx.tv.material3.Border(com.hhst.youtubelite.tv.TvSharp.EdgeStroke)),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() }

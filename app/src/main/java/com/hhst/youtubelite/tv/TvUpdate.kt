@@ -63,7 +63,7 @@ internal fun TvUpdatePanel() {
         Column(
             Modifier
                 .width(620.dp)
-                .background(Color(0xFF212121), RoundedCornerShape(24.dp))
+                .background(Color(0xFF212121), TvSharp.Slab)
                 .padding(36.dp)
                 // The panel is in front of everything: the D-pad stays on its buttons, and
                 // nothing behind it can pull focus away, until it closes.

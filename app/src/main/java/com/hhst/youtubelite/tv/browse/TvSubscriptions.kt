@@ -1,5 +1,7 @@
 package com.hhst.youtubelite.tv.browse
 
+import com.hhst.youtubelite.tv.pickedMark
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -111,11 +113,12 @@ internal fun SubscriptionsSection(
                 }
             }
         }
-        Box(Modifier.padding(top = 96.dp, bottom = 24.dp).width(1.dp).fillMaxHeight().background(TvColors.Frost))
+        Box(Modifier.padding(top = 96.dp, bottom = 24.dp).width(1.dp).fillMaxHeight().background(com.hhst.youtubelite.tv.TvSharp.Edge))
         Column(Modifier.weight(1f).fillMaxHeight()) {
-            Text(pickedCard?.title ?: "Most relevant", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold,
-                color = TvColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 24.dp, top = 40.dp, end = 48.dp, bottom = 8.dp))
+            // On the same line as "Subscriptions" on the left, in the same size, a step quieter.
+            Text(pickedCard?.title ?: "Most relevant", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold,
+                color = TvColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 24.dp, top = 28.dp, end = 48.dp, bottom = 8.dp))
             if (pickedCard == null) {
                 // The filters stay where they are while the list under them changes, so the one just pressed keeps focus.
                 ChipRow(TV_SUBSCRIPTION_FILTERS, filter, { it.label() }, browse::filterSubscriptions,
@@ -144,14 +147,15 @@ private fun SubscriptionChannelRow(
     onFocused: () -> Unit,
     onClick: () -> Unit,
 ) {
-    // A pill, like every other highlight on the TV.
-    val shape = com.hhst.youtubelite.tv.TvMenu.RowShape
+    // Squared like every other highlight on the TV; the channel on the right carries the accent mark.
+    val shape = com.hhst.youtubelite.tv.TvSharp.Control
     Surface(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(44.dp).onFocusChanged { if (it.isFocused) onFocused() },
+        modifier = Modifier.fillMaxWidth().height(44.dp).onFocusChanged { if (it.isFocused) onFocused() }
+            .pickedMark(selected, com.hhst.youtubelite.ui.design.DesignTokens.Accent),
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (selected) TvColors.Frost else Color.Transparent,
+            containerColor = if (selected) com.hhst.youtubelite.tv.TvSharp.Picked else Color.Transparent,
             contentColor = TvColors.Text,
             focusedContainerColor = TvColors.Focused,
             focusedContentColor = TvColors.OnFocused,

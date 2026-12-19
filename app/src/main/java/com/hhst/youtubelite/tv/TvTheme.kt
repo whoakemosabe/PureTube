@@ -29,6 +29,7 @@ import androidx.tv.material3.Text
 import com.hhst.youtubelite.ui.design.AppIcon
 import com.hhst.youtubelite.ui.design.Artwork
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -60,6 +61,52 @@ internal object TvColors {
     val OnFocused = Color(0xFF0F0F0F)
     val Sponsor = Color(0xFFF2C94C)
 }
+
+/**
+ * The sharp look the TV shares with the phone and the player's dock: squared slabs with a
+ * hairline edge instead of bubbles of glass, bare icons, white focus, and one accent colour
+ * for whatever is picked.
+ */
+internal object TvSharp {
+    /** Thumbnails. */
+    val Tile = RoundedCornerShape(8.dp)
+    /** The white focus ring, 3 dp outside a [Tile]. */
+    val TileRing = RoundedCornerShape(11.dp)
+    /** Buttons, keys, rows, search bars. */
+    val Control = RoundedCornerShape(8.dp)
+    /** Panels and cards. */
+    val Slab = RoundedCornerShape(12.dp)
+    /** A slab on the black page: lists, cards, the open sidebar. */
+    val SlabFill = Color(0xFF17191B)
+    /** The same slab over a picture (Home's search bar over the big thumbnail). */
+    val SlabOverPicture = Color(0xD917191B)
+    /** The 1 dp edge of every slab and control. */
+    val Edge = Color(0x1FFFFFFF)
+    /** A control at rest. */
+    val Fill = Color(0x1AFFFFFF)
+    /** The picked control of a row (a chip, the open group), unfocused. */
+    val Picked = Color(0x2EFFFFFF)
+    val EdgeStroke = BorderStroke(1.dp, Edge)
+}
+
+/**
+ * The picked item's mark: a short bar of the accent on its leading edge, the way the phone's
+ * rail marks its tab. Drawn over the item, so it stays when focus turns it white.
+ */
+internal fun Modifier.pickedMark(on: Boolean, color: Color, bottom: Boolean = false): Modifier = if (!on) this else
+    drawWithContent {
+        drawContent()
+        val thick = 3.dp.toPx()
+        if (bottom) {
+            val long = 18.dp.toPx()
+            drawRoundRect(color, androidx.compose.ui.geometry.Offset((size.width - long) / 2f, size.height - thick - 5.dp.toPx()),
+                androidx.compose.ui.geometry.Size(long, thick), androidx.compose.ui.geometry.CornerRadius(thick / 2f))
+        } else {
+            val long = size.height * 0.5f
+            drawRoundRect(color, androidx.compose.ui.geometry.Offset(0f, (size.height - long) / 2f),
+                androidx.compose.ui.geometry.Size(thick, long), androidx.compose.ui.geometry.CornerRadius(thick / 2f))
+        }
+    }
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -248,7 +295,7 @@ internal val DockTileShape = androidx.compose.foundation.shape.RoundedCornerShap
 
 @Composable
 private fun FrostShell(onClick: () -> Unit, modifier: Modifier, size: Dp, glass: Boolean, label: String? = null,
-    filled: Boolean = false, forced: Boolean = false, content: @Composable () -> Unit) {
+    filled: Boolean = false, forced: Boolean = false, round: Boolean = false, content: @Composable () -> Unit) {
     val dock = LocalInDock.current
     val accent = com.hhst.youtubelite.ui.design.DesignTokens.Accent
     // A pale accent (white, yellow) takes the dark icon.
@@ -270,7 +317,8 @@ private fun FrostShell(onClick: () -> Unit, modifier: Modifier, size: Dp, glass:
         onClick = onClick,
         // Play, the dock's one filled button, is wider than it is tall.
         modifier = if (dock && filled) modifier.size(width = size * 1.5f, height = size) else modifier.size(size),
-        shape = ClickableSurfaceDefaults.shape(if (dock) DockTileShape else CircleShape),
+        // Squared like the dock's tiles everywhere; only a channel's picture stays round.
+        shape = ClickableSurfaceDefaults.shape(if (round) CircleShape else if (dock) DockTileShape else TvSharp.Control),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = rest,
             contentColor = restContent,
@@ -280,8 +328,8 @@ private fun FrostShell(onClick: () -> Unit, modifier: Modifier, size: Dp, glass:
             pressedContentColor = TvColors.OnFocused,
         ),
         border = ClickableSurfaceDefaults.border(
-            border = if (glass && !dock) Border(BorderStroke(1.dp, litEdge)) else Border.None,
-            focusedBorder = if (dock) Border.None else Border(BorderStroke(1.dp, litEdge)),
+            border = if (glass && !dock) Border(TvSharp.EdgeStroke) else Border.None,
+            focusedBorder = Border.None,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
         // A soft white glow round the focused button, so it's plain from the sofa which one it is.
@@ -305,12 +353,13 @@ internal fun FrostPill(
     /** The chosen tab of a row of pills: brighter glass, so it reads as picked even unfocused. */
     selected: Boolean = false,
 ) {
+    val accent = com.hhst.youtubelite.ui.design.DesignTokens.Accent
     Surface(
         onClick = onClick,
-        modifier = modifier.height(48.dp),
-        shape = ClickableSurfaceDefaults.shape(TvMenu.RowShape),
+        modifier = modifier.height(PILL_HEIGHT).pickedMark(selected, accent, bottom = true),
+        shape = ClickableSurfaceDefaults.shape(TvSharp.Control),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (selected) TvColors.FrostSelected else TvColors.Frost,
+            containerColor = if (selected) TvSharp.Picked else TvSharp.Fill,
             contentColor = if (active) TvColors.Muted else TvColors.Text,
             focusedContainerColor = TvColors.Focused,
             focusedContentColor = TvColors.OnFocused,
@@ -318,16 +367,20 @@ internal fun FrostPill(
             pressedContentColor = TvColors.OnFocused,
         ),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, litEdge)),
-            focusedBorder = Border(BorderStroke(1.dp, litEdge)),
+            border = Border(TvSharp.EdgeStroke),
+            focusedBorder = Border.None,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
     ) {
         Box(Modifier.fillMaxHeight().padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
-            Text(text, style = MaterialTheme.typography.titleSmall, maxLines = 1)
+            Text(text, style = MaterialTheme.typography.titleSmall, maxLines = 1,
+                fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium)
         }
     }
 }
+
+/** Every text button and chip is this tall. */
+internal val PILL_HEIGHT = 44.dp
 
 /** The channel's picture in a glass ring, far left of the player's bottom row. */
 @Composable
@@ -335,7 +388,7 @@ internal fun FrostAvatar(artwork: String?, contentDescription: String, onClick: 
     var focused by remember { mutableStateOf(false) }
     // Focused, the channel's name shows small above the picture.
     FrostShell(onClick, modifier.onFocusChanged { focused = it.isFocused }.semantics { this.contentDescription = contentDescription },
-        48.dp, glass = true, label = contentDescription.takeIf { focused && it.isNotBlank() }) {
+        48.dp, glass = true, label = contentDescription.takeIf { focused && it.isNotBlank() }, round = true) {
         if (artwork.isNullOrBlank()) {
             AppIcon(AppIcon.You, Modifier.fillMaxSize().padding(12.dp), color = LocalContentColor.current)
         } else {
@@ -360,7 +413,7 @@ private fun FocusLabel(text: String) {
             Text(text, style = MaterialTheme.typography.labelLarge, color = TvColors.OnFocused, maxLines = 1,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 320.dp).background(TvColors.Focused, if (LocalInDock.current) androidx.compose.foundation.shape.RoundedCornerShape(5.dp) else CircleShape)
+                modifier = Modifier.widthIn(max = 320.dp).background(TvColors.Focused, RoundedCornerShape(5.dp))
                     .padding(horizontal = 12.dp, vertical = 3.dp))
         }
         return
@@ -401,8 +454,8 @@ private val LABEL_GAP = 8.dp
 internal fun FrostGroup(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     Row(
         modifier = modifier
-            .background(TvColors.Frost, CircleShape)
-            .border(BorderStroke(1.dp, litEdge), CircleShape)
+            .background(TvColors.Frost, TvSharp.Slab)
+            .border(TvSharp.EdgeStroke, TvSharp.Slab)
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,

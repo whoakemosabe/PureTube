@@ -572,7 +572,7 @@ private fun PlayerScreen(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = 32.dp)
-                    .background(Color.Black.copy(alpha = 0.8f), RoundedCornerShape(24.dp))
+                    .background(Color.Black.copy(alpha = 0.8f), TvSharp.Slab)
                     .padding(horizontal = 24.dp, vertical = 10.dp),
             )
         }
@@ -1239,7 +1239,7 @@ private fun UpNextCard(card: TvCard, remainingMs: () -> Long?, onPlay: () -> Uni
         }
         onPlay()
     }
-    Column(modifier.width(380.dp).background(Color(0xE6181818), RoundedCornerShape(18.dp)).padding(18.dp)) {
+    Column(modifier.width(380.dp).background(Color(0xE6181818), TvSharp.Slab).padding(18.dp)) {
         Text("Up next in $left", style = MaterialTheme.typography.titleSmall, color = TvColors.Muted)
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1263,7 +1263,7 @@ private fun UpNextCard(card: TvCard, remainingMs: () -> Long?, onPlay: () -> Uni
 private fun EndCard(onReplay: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { requestFocusSoon(focus) }
-    Row(modifier.background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(18.dp)).padding(18.dp),
+    Row(modifier.background(Color.Black.copy(alpha = 0.6f), TvSharp.Slab).padding(18.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         FrostPill("Replay", onReplay, Modifier.focusRequester(focus))
         FrostPill("Back", onBack)

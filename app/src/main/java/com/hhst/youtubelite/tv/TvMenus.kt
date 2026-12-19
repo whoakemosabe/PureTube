@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -30,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -55,7 +57,7 @@ internal object TvMenu {
     val Card = Color(0xFF242424)
     val Hairline = Color(0x1AFFFFFF)
     val Scrim = Color(0x8C000000)
-    val PanelShape = RoundedCornerShape(14.dp)
+    val PanelShape = RoundedCornerShape(12.dp)
     val CardShape = RoundedCornerShape(12.dp)
     /** Every focus highlight: rows, sidebar items, text buttons, search bars. Squared, like every control on the phone. */
     val RowShape = RoundedCornerShape(8.dp)
@@ -97,9 +99,12 @@ internal fun TvMenuRow(
     enabled: Boolean = true,
     /** Shorter rows for a small menu, such as the one under a sidebar section. */
     compact: Boolean = false,
-    trailing: (@Composable () -> Unit)? = null,
+    /** The row is given a fixed height (a Settings card): its contents centre in all of it. */
+    fill: Boolean = false,
     /** Replaces [icon] with something of its own, such as an account's picture. */
     leading: (@Composable () -> Unit)? = null,
+    /** Last, so a trailing lambda (a switch) lands on the right, not in place of the icon. */
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     // The focused row's label goes bold, so dark text on the white focus reads from the sofa.
     var focused by remember { mutableStateOf(false) }
@@ -122,7 +127,7 @@ internal fun TvMenuRow(
         val gap = if (compact) 12.dp else 16.dp
         // The row itself holds the minimum height, so its contents centre in it. Set on the
         // Surface instead, the extra height all went below the text.
-        Row(Modifier.fillMaxWidth().heightIn(min = if (compact) TvMenu.CompactRowHeight else TvMenu.RowHeight).padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 6.dp else 10.dp),
+        Row(Modifier.fillMaxWidth().then(if (fill) Modifier.fillMaxHeight() else Modifier).heightIn(min = if (compact) TvMenu.CompactRowHeight else TvMenu.RowHeight).padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 6.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically) {
             when {
                 leading != null -> {
@@ -162,18 +167,21 @@ internal fun TvMenuRow(
     }
 }
 
-/** A plain on/off pill; it follows the row's focus colours. */
+/** A squared on/off switch, as on the phone, in the accent when on; it follows the row's focus colours. */
 @Composable
 internal fun TvSwitch(on: Boolean) {
     val ink = LocalContentColor.current
+    val accent = com.hhst.youtubelite.ui.design.DesignTokens.Accent
+    // A pale accent (white, yellow) takes a dark knob.
+    val knob = if (on && accent.luminance() > 0.6f) TvColors.OnFocused else Color.White
     Box(
         Modifier
             .size(width = 44.dp, height = 24.dp)
-            .background(if (on) TvColors.Red else ink.copy(alpha = 0.3f), androidx.compose.foundation.shape.CircleShape)
+            .background(if (on) accent else ink.copy(alpha = 0.3f), RoundedCornerShape(6.dp))
             .padding(3.dp),
         contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
-        Box(Modifier.size(18.dp).background(Color.White, androidx.compose.foundation.shape.CircleShape))
+        Box(Modifier.size(18.dp).background(knob, RoundedCornerShape(4.dp)))
     }
 }
 

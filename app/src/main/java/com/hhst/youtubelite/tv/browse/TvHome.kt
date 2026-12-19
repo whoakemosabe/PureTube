@@ -1,5 +1,11 @@
 package com.hhst.youtubelite.tv.browse
 
+import androidx.compose.foundation.layout.heightIn
+
+import androidx.compose.ui.semantics.clearAndSetSemantics
+
+import androidx.compose.ui.draw.alpha
+
 import androidx.compose.animation.Crossfade
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -216,15 +222,16 @@ private fun SearchBar(onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         modifier = Modifier.width(420.dp).height(SEARCH_BAR_HEIGHT),
-        shape = ClickableSurfaceDefaults.shape(com.hhst.youtubelite.tv.TvMenu.RowShape),
+        shape = ClickableSurfaceDefaults.shape(com.hhst.youtubelite.tv.TvSharp.Control),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color.Black.copy(alpha = 0.45f),
+            containerColor = com.hhst.youtubelite.tv.TvSharp.SlabOverPicture,
             contentColor = TvColors.Muted,
             focusedContainerColor = TvColors.Focused,
             focusedContentColor = TvColors.OnFocused,
         ),
         border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, TvColors.Frost), shape = com.hhst.youtubelite.tv.TvMenu.RowShape),
+            border = Border(com.hhst.youtubelite.tv.TvSharp.EdgeStroke, shape = com.hhst.youtubelite.tv.TvSharp.Control),
+            focusedBorder = Border.None,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
     ) {
@@ -243,7 +250,7 @@ private fun Hero(card: TvCard?, dataSaver: Boolean) {
         Crossfade(card?.key, animationSpec = tween(HERO_FADE_MS), label = "hero") { key ->
             val shown = card?.takeIf { it.key == key } ?: return@Crossfade
             Box(Modifier.fillMaxSize()) {
-                val big = shown.videoId?.takeUnless { shown.short || dataSaver }?.let { "https://i.ytimg.com/vi/$it/maxresdefault.jpg" }
+                val big = shown.videoId?.takeUnless { shown.short || dataSaver || shown.artwork.isBundledSample() }?.let { "https://i.ytimg.com/vi/$it/maxresdefault.jpg" }
                 Artwork(big ?: shown.artwork, Modifier.align(Alignment.TopEnd).fillMaxWidth(0.68f).fillMaxHeight(),
                     fallback = shown.artwork.takeIf { big != null })
             }
@@ -263,7 +270,8 @@ private fun HeroText(card: TvCard?, row: String, modifier: Modifier) {
         val title = rememberDeArrowTitle(card.videoId, card.title)
         Row(Modifier.height(22.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // Where this video comes from: "RECOMMENDED", "CONTINUE WATCHING"…
-            Text(row.uppercase(), fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = HERO_EYEBROW)
+            Text(row.uppercase(), fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
+                color = com.hhst.youtubelite.ui.design.DesignTokens.Accent)
             val tag = when {
                 card.live -> "LIVE"
                 card.short -> "SHORTS"
@@ -272,19 +280,39 @@ private fun HeroText(card: TvCard?, row: String, modifier: Modifier) {
             }
             tag?.let {
                 Text(it, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White,
-                    modifier = Modifier.background(if (card.live || card.short) TvColors.Red else TvColors.Frost, RoundedCornerShape(4.dp))
+                    modifier = Modifier.background(if (card.live || card.short) TvColors.Red else com.hhst.youtubelite.tv.TvSharp.Picked, RoundedCornerShape(3.dp))
                         .padding(horizontal = 6.dp, vertical = 2.dp))
             }
         }
-        Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = TvColors.Text,
-            minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp).widthIn(max = 560.dp))
-        // The title keeps two lines and the line under it always stays, so nothing here moves between videos.
-        Text(card.subtitle, style = MaterialTheme.typography.titleSmall, color = TvColors.Text.copy(alpha = 0.85f), minLines = 1, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp).widthIn(max = 560.dp))
+        // The block always takes the room of a two-line title, so the rows below never move between
+        // videos, but the text sits together at the top of it: the channel line comes straight under
+        // the title whether that is one line or two, and a one-line title leaves the spare room below.
+        Box {
+            Column(Modifier.alpha(0f).clearAndSetSemantics {}) {
+                Text(" ", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, minLines = 2, maxLines = 2,
+                    modifier = Modifier.padding(top = 8.dp))
+                HeroDetails(card, Modifier.padding(top = 8.dp))
+            }
+            Column {
+                Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = TvColors.Text,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp).widthIn(max = 560.dp))
+                HeroDetails(card, Modifier.padding(top = 8.dp))
+            }
+        }
+    }
+}
+
+/** Under the big title: the channel and views line, then the length and how far you got. */
+@Composable
+private fun HeroDetails(card: TvCard, modifier: Modifier) {
+    Column(modifier) {
+        Text(card.subtitle.ifBlank { " " }, style = MaterialTheme.typography.titleSmall, color = TvColors.Text.copy(alpha = 0.85f), maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 560.dp))
         // Length, then how far you got and what's left, as YouTube TV shows it.
         val local = com.hhst.youtubelite.ui.design.LocalWatchProgress.current
         val progress = (card.videoId?.let(local::get) ?: card.progress)?.takeIf { it > 0f && it < 1f }
-        Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.padding(top = 10.dp).heightIn(min = HERO_BADGE_ROW), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (card.duration.isNotBlank()) HeroBadge(card.duration)
             if (progress != null) {
                 Box(Modifier.width(140.dp).height(4.dp).background(Color.White.copy(alpha = 0.25f), RoundedCornerShape(2.dp))) {
@@ -425,7 +453,7 @@ private const val HERO_SETTLE_MS = 200L
 @Composable
 private fun HeroBadge(text: String) {
     Text(text, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TvColors.Text,
-        modifier = Modifier.background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(5.dp)).padding(horizontal = 7.dp, vertical = 2.dp))
+        modifier = Modifier.background(com.hhst.youtubelite.tv.TvSharp.Picked, RoundedCornerShape(3.dp)).padding(horizontal = 7.dp, vertical = 2.dp))
 }
 
 /** "26 min left" from a "30:12" length and how far you got; null when the length can't be read. */
@@ -442,7 +470,8 @@ private val HoldStill = object : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = 0f
 }
 
-private val HERO_EYEBROW = Color(0xFFFF6B85)
+/** The length badge's row keeps its height when a video has no length (a live stream). */
+private val HERO_BADGE_ROW = 22.dp
 private val HERO_HEIGHT = 186.dp
 /** The search bar and the mic beside it are the same height. */
 private val SEARCH_BAR_HEIGHT = 46.dp
@@ -457,3 +486,6 @@ private const val ROW_SNAP_MS = 120
 private const val SHELF_PREFETCH = 4
 private const val SHELF_MIN_TILES = 40
 private const val SHELF_EMPTY_PAGES = 5
+
+/** A picture that ships in the app (screenshots), which has no bigger copy online. */
+private fun String.isBundledSample() = com.hhst.youtubelite.ui.design.artworkSource(this) is com.hhst.youtubelite.ui.design.ArtworkSource.Sample
