@@ -45,8 +45,12 @@ object PlayerUi {
 
     val YtRed = Color(0xFFFF0000)
     val Icon = Color.White.copy(alpha = 0.92f)
-    val Unplayed = Color(0x99FFFFFF)
-    val Buffered = Color.White
+    /** Cinematic line: a faint track, a softer buffered part, the accent for played. */
+    val Unplayed = Color(0x40FFFFFF)
+    val Buffered = Color(0x80FFFFFF)
+    /** Solid white play button with a dark glyph; prev/next and chips are glass. */
+    val PlayFill = Color.White
+    val PlayGlyph = Color(0xFF0F0F0F)
     val HintBg = Color(0xCC000000)
     private val Author = Color.White.copy(alpha = 0.7f)
     /** Top/bottom chrome scrim. */
@@ -59,9 +63,13 @@ object PlayerUi {
     val GlassBg = Color(0x66000000)
     val GlassStroke = Color(0x24FFFFFF)
 
-    /** Time bar: 2 dp track, 48 dp minimum accessibility hit area, 100 dp edge gradients. */
+    /** Time bar: 3 dp hairline (6 dp while dragging), 10 dp white thumb, 48 dp hit area, 100 dp edge gradients. */
     const val TIME_BAR_HIT_DP = 48
-    const val TIME_BAR_THICKNESS_DP = 2
+    const val TIME_BAR_THICKNESS_DP = 3
+    const val TIME_BAR_DRAG_THICKNESS_DP = 6
+    const val TIME_BAR_THUMB_DP = 10
+    /** Value chips under the bar (CC, speed, quality) and the comments chip. */
+    const val CHIP_HEIGHT_DP = 32
     const val TIME_BAR_OVERLAP_DP = 2
     const val GRADIENT_DP = 100
     const val TOP_ACTION_DP = 48
@@ -104,7 +112,7 @@ object PlayerUi {
         color = Color.White,
         fontSize = 17.sp,
         lineHeight = 23.sp,
-        fontWeight = FontWeight.Normal,
+        fontWeight = FontWeight.Light,
         platformStyle = PlatformTextStyle(includeFontPadding = false),
     )
 
@@ -243,6 +251,34 @@ object PlayerUi {
         if (decoded == null) return declared
         val declaredHeight = declared.takeWhile { it.isDigit() }.toIntOrNull() ?: 0
         return if (declaredHeight > 0 && declaredHeight != videoHeight) decoded else declared
+    }
+
+    /** Speed chip under the bar: `1×`, `1.25×`. */
+    fun chipSpeedLabel(speed: Float): String {
+        val whole = speed.toInt()
+        return if (speed == whole.toFloat()) "$whole\u00D7" else "${trimFloat(speed)}\u00D7"
+    }
+
+    /** Quality chip: the pinned choice, else what is playing, else [auto]. */
+    fun chipQualityLabel(pinned: String?, active: String?, videoHeight: Int, auto: String): String =
+        pinned?.takeIf { it.isNotBlank() } ?: playingQuality(active, videoHeight) ?: auto
+
+    /** Right end of the bar: time left, with a real minus sign. */
+    fun remainingLabel(positionMs: Long, durationMs: Long): String =
+        "\u2212" + formatTime((durationMs - positionMs).coerceAtLeast(0))
+
+    /** Value chips and video actions get their own row under the bar in fullscreen and on wide players. */
+    fun showChipRow(fullscreen: Boolean, widthDp: Float, compact: Boolean): Boolean =
+        fullscreen || (!compact && widthDp >= CHIP_ROW_MIN_WIDTH_DP)
+
+    const val CHIP_ROW_MIN_WIDTH_DP = 600f
+
+    /** Under the big drag time: `CHAPTER NAME · +2:19`, or just the offset with no chapters. */
+    fun scrubCaption(chapters: List<com.hhst.youtubelite.extractor.Chapter>, targetMs: Long, deltaMs: Long): String {
+        val sign = if (deltaMs < 0) "\u2212" else "+"
+        val offset = sign + formatTime(kotlin.math.abs(deltaMs))
+        val title = chapters.getOrNull(chapterIndexAt(chapters, targetMs))?.title?.trim().orEmpty()
+        return if (title.isBlank()) offset else "${title.uppercase()} \u00B7 $offset"
     }
 
     fun qualityButtonLabel(

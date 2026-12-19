@@ -72,18 +72,19 @@ fun ChapterEntryChip(
         modifier = modifier
             .semantics { contentDescription = "$chaptersLabel: $text" }
             .clip(CircleShape)
-            .background(PlayerUi.HintBg)
             .clickable(role = Role.Button, onClick = onOpen)
             .padding(horizontal = 6.dp)
-            .heightIn(min = 28.dp)
+            .heightIn(min = 32.dp)
             .testTag("player-chapter-entry"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Centred over the bar in small caps-style letter spacing, no box.
         Text(
-            text = text,
-            color = Color.White,
+            text = text.uppercase(),
+            color = Color.White.copy(alpha = 0.85f),
             fontSize = textSizeSp.sp,
             fontWeight = FontWeight.Medium,
+            letterSpacing = 1.2.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),

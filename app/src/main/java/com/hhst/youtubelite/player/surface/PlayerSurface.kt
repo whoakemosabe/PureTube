@@ -102,6 +102,9 @@ fun PlayerSurface(
     transitionFrame: android.graphics.Bitmap? = null,
     chromeAlpha: () -> Float = { 1f },
     showPipLoadingIndicator: Boolean = true,
+    /** Comment count for the fullscreen Comments chip; the chip shows only with [onOpenComments]. */
+    commentsLabel: String? = null,
+    onOpenComments: (() -> Unit)? = null,
 ) {
     var sheet by remember { mutableStateOf<PlayerSheet?>(null) }
     var dialog by remember { mutableStateOf<PlayerDialog?>(null) }
@@ -264,6 +267,7 @@ fun PlayerSurface(
         val compactChrome = PlayerUi.compactChrome(maxWidth.value - chromeLeft - chromeRight,
             density.fontScale, state.casting || state.castDevices.isNotEmpty())
         val chromeSizing = PlayerUi.chromeSizing(maxWidth.value - chromeLeft - chromeRight, maxHeight.value)
+        val chipRow = PlayerUi.showChipRow(state.fullscreen, maxWidth.value - chromeLeft - chromeRight, compactChrome)
         val centerHeightDp = maxHeight.value - with(density) { (topBarHeightPx + bottomBarHeightPx).toDp().value }
         val showChromeAuthor = maxHeight >= 280.dp || density.fontScale < 1.3f
         val subtitleScale = if (state.mini || miniTransition || pip) (maxWidth.value / 390f).coerceIn(0.35f, 1f) else 1f
@@ -415,7 +419,7 @@ fun PlayerSurface(
                             TopBar(
                                 state = state,
                                 positionState = previewPosition,
-                                menu = menu,
+                                menu = menu.takeUnless { chipRow },
                                 onBack = callbacks::onBack,
                                 onMore = { sheet = PlayerSheet.More },
                                 onSubtitle = { menu = PlayerAnchorMenu.Subtitles },
@@ -424,7 +428,12 @@ fun PlayerSurface(
                                 callbacks = callbacks,
                                 showAuthor = showChromeAuthor,
                                 sizing = chromeSizing,
-                                modifier = Modifier.align(Alignment.TopCenter).onSizeChanged { topBarHeightPx = it.height },
+                                showCaptions = !chipRow,
+                                onCast = { dialog = PlayerDialog.Cast },
+                                // Dragging the bar leaves only the bar and the big time on screen.
+                                modifier = Modifier.align(Alignment.TopCenter)
+                                    .graphicsLayer { alpha = if (seekGestureActive) 0f else 1f }
+                                    .onSizeChanged { topBarHeightPx = it.height },
                             )
                             BottomBar(
                                 state = state,
@@ -439,6 +448,22 @@ fun PlayerSurface(
                                 compact = compactChrome,
                                 sizing = chromeSizing,
                                 onTrackAnchor = { trackClearancePx = it },
+                                scrubbing = seekGestureActive,
+                                showChipRow = chipRow,
+                                chips = PlayerChipActions(
+                                    onCaptionsMenu = { menu = PlayerAnchorMenu.Subtitles },
+                                    onCaptionStyle = { sheet = PlayerSheet.SubtitleStyle },
+                                    onSpeed = { dialog = PlayerDialog.Speed },
+                                    onQuality = { dialog = PlayerDialog.Quality },
+                                    onLoop = { dialog = PlayerDialog.EndBehavior },
+                                    onQueue = { sheet = PlayerSheet.Queue },
+                                    onPip = callbacks::onPip,
+                                    // The top bar's CC dropdown is not on screen when the chips carry CC.
+                                    menu = menu.takeIf { chipRow },
+                                    onDismissMenu = { menu = null },
+                                    commentsLabel = commentsLabel,
+                                    onComments = onOpenComments,
+                                ),
                                 modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { bottomBarHeightPx = it.height },
                             )
                         }
@@ -590,6 +615,9 @@ fun PlayerSurface(
                 if (!pip && !state.locked) {
                     GestureOverlays(
                         gestureState = gestureState,
+                        chapters = state.chapters,
+                        // The surface shows the real frame while scrubbing; a cast has no local frame.
+                        showPreviewFrame = state.casting,
                         insetDp = maxOf(leftInsetDp, rightInsetDp),
                         modifier = Modifier.fillMaxSize(),
                     )

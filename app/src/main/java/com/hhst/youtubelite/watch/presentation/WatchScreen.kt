@@ -559,63 +559,93 @@ private fun WatchActionBar(video: WatchVideo, pending: Boolean, pendingAction: W
                 Modifier.testTag("watch-action-subscribe"), enabled = video.channelId.isNotBlank() && !pending,
                 pending = pendingAction == WatchAction.Subscribe, onDarkSurface = false, channelId = video.channelId)
         }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("watch-actions")
-            .padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            listOf(
-                Triple(AppIcon.Like, stringResource(R.string.ui_like_this_video), WatchAction.Like),
-                Triple(AppIcon.Dislike, stringResource(R.string.ui_dislike_this_video), WatchAction.Dislike),
-                Triple(AppIcon.Download, stringResource(R.string.download), WatchAction.Download),
-                Triple(AppIcon.QueueAdd, stringResource(R.string.add_to_queue), WatchAction.Queue),
-                Triple(AppIcon.Bookmark, stringResource(R.string.comments_composer_save), WatchAction.Save),
-                Triple(AppIcon.OpenWith, stringResource(R.string.open_with), WatchAction.OpenWith),
-                Triple(AppIcon.Share, stringResource(R.string.share), WatchAction.Share),
-                Triple(AppIcon.Report, stringResource(R.string.ui_report), WatchAction.Report),
-            // Report's submission needs a feedback token the page never carries; it hides in production.
-            ).filter { !live || it.third != WatchAction.Report }.forEachIndexed { index, (icon, description, action) ->
-                WatchSlotButton(icon, description,
-                    label = when (index) { 0 -> video.likeCount ?: video.likes.removeSuffix(" likes").takeIf { it.isNotBlank() }; 1 -> video.dislikeCount; else -> null },
-                    selected = (index == 0 && video.rating == VideoRating.Like) || (index == 1 && video.rating == VideoRating.Dislike),
-                    enabled = index > 1 || !pending,
-                    pending = pendingAction == action,
-                    testTag = "watch-action-${listOf("like", "dislike", "download", "queue", "save", "open-with", "share", "report")[index]}",
-                    onClick = { onAction(action) })
-            }
+        // Equal tiles that always fit the width: no sideways scrolling. Comments sit
+        // beside Like so they are one tap away; rarer actions live under More.
+        var moreOpen by remember { mutableStateOf(false) }
+        val extras = watchMoreActions(live)
+        Row(Modifier.fillMaxWidth().testTag("watch-actions").padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.Top) {
+            val tile = Modifier.weight(1f)
+            WatchActionTile(AppIcon.Like, stringResource(R.string.ui_like_this_video),
+                video.likeCount ?: video.likes.removeSuffix(" likes").takeIf { it.isNotBlank() } ?: stringResource(R.string.watch_tile_like),
+                "watch-action-like", tile, selected = video.rating == VideoRating.Like, enabled = !pending,
+                pending = pendingAction == WatchAction.Like) { onAction(WatchAction.Like) }
+            WatchActionTile(AppIcon.Dislike, stringResource(R.string.ui_dislike_this_video),
+                video.dislikeCount?.takeIf { it.isNotBlank() } ?: stringResource(R.string.watch_tile_dislike),
+                "watch-action-dislike", tile, selected = video.rating == VideoRating.Dislike, enabled = !pending,
+                pending = pendingAction == WatchAction.Dislike) { onAction(WatchAction.Dislike) }
+            val commentsLabel = if (video.live) stringResource(R.string.chat_live) else stringResource(R.string.comments_title)
+            WatchActionTile(AppIcon.Comment, commentsLabel,
+                video.commentCount.takeIf { !video.live && it.isNotBlank() } ?: commentsLabel,
+                "watch-action-comments", tile) { onAction(WatchAction.OpenComments(video.id)) }
+            WatchActionTile(AppIcon.Bookmark, stringResource(R.string.comments_composer_save), stringResource(R.string.comments_composer_save),
+                "watch-action-save", tile, pending = pendingAction == WatchAction.Save) { onAction(WatchAction.Save) }
+            WatchActionTile(AppIcon.Share, stringResource(R.string.share), stringResource(R.string.share),
+                "watch-action-share", tile, pending = pendingAction == WatchAction.Share) { onAction(WatchAction.Share) }
+            WatchActionTile(AppIcon.Download, stringResource(R.string.download), stringResource(R.string.download),
+                "watch-action-download", tile, pending = pendingAction == WatchAction.Download) { onAction(WatchAction.Download) }
+            WatchActionTile(AppIcon.More, stringResource(R.string.a11y_more_options), stringResource(R.string.a11y_more),
+                "watch-action-more", tile) { moreOpen = true }
         }
+        if (moreOpen) MenuBottomSheet(
+            items = extras.map { (icon, label, action) -> MenuSheetItem(icon, stringResource(label), "watch-action-${watchActionTag(action)}") },
+            onDismiss = { moreOpen = false },
+            onSelect = { index -> moreOpen = false; onAction(extras[index].third) },
+            tag = "watch-more-actions",
+            fillWatchHeight = false,
+        )
     }
 }
 
+/** The watch page's rarer actions, behind the More tile. Report hides on live videos. */
+internal fun watchMoreActions(live: Boolean): List<Triple<AppIcon, Int, WatchAction>> = listOfNotNull(
+    Triple(AppIcon.QueueAdd, R.string.add_to_queue, WatchAction.Queue),
+    Triple(AppIcon.OpenWith, R.string.open_with, WatchAction.OpenWith),
+    // Report's submission needs a feedback token the page never carries.
+    if (live) null else Triple(AppIcon.Report, R.string.ui_report, WatchAction.Report),
+)
+
+internal fun watchActionTag(action: WatchAction): String = when (action) {
+    WatchAction.Queue -> "queue"
+    WatchAction.OpenWith -> "open-with"
+    WatchAction.Report -> "report"
+    else -> action.toString().lowercase()
+}
+
+/** One equal-width tile under the video: icon over a short label, at least 48dp tall. */
 @Composable
-private fun WatchSlotButton(
+private fun WatchActionTile(
     icon: AppIcon,
     description: String,
+    label: String,
     testTag: String,
-    onClick: () -> Unit,
-    label: String? = null,
+    modifier: Modifier = Modifier,
     selected: Boolean = false,
     enabled: Boolean = true,
     pending: Boolean = false,
+    onClick: () -> Unit,
 ) {
-    val surfaceHeight = with(LocalDensity.current) { maxOf(36.dp, 20.sp.toDp() + 12.dp) }
     val haptic = com.hhst.youtubelite.ui.design.rememberHapticAction()
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
-    Box(
-        Modifier.heightIn(min = surfaceHeight + 12.dp).widthIn(min = 48.dp)
+    Column(
+        modifier.heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp))
+            .background(if (pressed) DesignTokens.Ghost else Color.Transparent)
             .clickable(enabled = enabled, interactionSource = interactions, indication = null, role = Role.Button) { haptic(); onClick() }
-            .semantics { contentDescription = description; this.selected = selected }
-            .testTag(testTag),
-        contentAlignment = Alignment.Center,
+            .semantics(mergeDescendants = true) { contentDescription = description; this.selected = selected }
+            .testTag(testTag)
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
-        Row(Modifier.heightIn(min = surfaceHeight).clip(RoundedCornerShape(18.dp))
-            .background(if (selected) DesignTokens.Accent.copy(alpha = 0.12f) else if (pressed) DesignTokens.Ghost else DesignTokens.Surface)
-            .testTag("$testTag-surface").padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(24.dp).testTag("$testTag-surface"), contentAlignment = Alignment.Center) {
             if (pending) com.hhst.youtubelite.ui.design.ActionProgress()
-            else AppIcon(icon, Modifier.testTag("$testTag-icon"), color = if (selected) DesignTokens.Accent else DesignTokens.Ink)
-            if (!label.isNullOrBlank()) {
-                Spacer(Modifier.width(8.dp))
-                AppText(label, Modifier.testTag("$testTag-count"), size = 14, line = 20, maxLines = 1)
-            }
+            else AppIcon(if (selected && icon == AppIcon.Like) AppIcon.LikeFilled else if (selected && icon == AppIcon.Dislike) AppIcon.DislikeFilled else icon,
+                Modifier.testTag("$testTag-icon"), color = if (selected) DesignTokens.Accent else DesignTokens.Ink)
         }
+        Spacer(Modifier.height(4.dp))
+        AppText(label, Modifier.testTag("$testTag-count").padding(horizontal = 2.dp), size = 11, line = 14, maxLines = 1,
+            color = if (selected) DesignTokens.Accent else DesignTokens.Secondary)
     }
 }
 

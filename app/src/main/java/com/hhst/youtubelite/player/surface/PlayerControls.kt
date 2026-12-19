@@ -10,6 +10,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.border
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -20,8 +22,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -169,6 +169,9 @@ fun TopBar(
     showAuthor: Boolean = true,
     sizing: PlayerUi.ChromeSizing = PlayerUi.CompactChromeSizing,
     showTitle: Boolean = com.hhst.youtubelite.ui.design.rememberShowPlayerTitle(),
+    /** False when the chip row under the bar carries CC. */
+    showCaptions: Boolean = true,
+    onCast: (() -> Unit)? = null,
 ) {
     Row(
         modifier = modifier.fillMaxWidth().testTag("player-topbar")
@@ -209,7 +212,14 @@ fun TopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(0.dp),
         ) {
-            Box {
+            if (onCast != null) PlayerIconButton(
+                icon = if (state.casting) R.drawable.ic_cast_connected else R.drawable.ic_cast,
+                contentDescription = stringResource(R.string.cast),
+                onClick = onCast,
+                modifier = Modifier.width(40.dp).testTag("player-cast"),
+                iconSize = (sizing.iconDp * 5 / 6).coerceAtLeast(20),
+            )
+            if (showCaptions) Box {
                 PlayerIconButton(
                     icon = if (state.subtitleEnabled) {
                         R.drawable.ic_subtitles_on
@@ -274,7 +284,7 @@ fun CenterControls(
             contentDescription = stringResource(R.string.action_previous),
             onClick = onPrevious,
             enabled = state.hasPrevious,
-            modifier = Modifier.size(skipSizeDp.dp),
+            modifier = Modifier.size(skipSizeDp.dp).glassCircle(),
             iconSize = iconSize,
         )
         Box(
@@ -282,6 +292,9 @@ fun CenterControls(
                 .padding(horizontal = gapDp.dp)
                 .size(playSizeDp.dp)
                 .clip(CircleShape)
+                // Solid white play button with a dark glyph: the one bright thing on screen.
+                .background(PlayerUi.PlayFill)
+                .testTag("player-play")
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = ripple(bounded = false, radius = (playSizeDp / 2).dp),
@@ -290,13 +303,13 @@ fun CenterControls(
             contentAlignment = Alignment.Center,
         ) {
             if (action == PlayerUi.PlayPauseAction.Loading) {
-                PlaybackLoadingIndicator(Modifier.size(minOf(36, playSizeDp - 16).dp))
+                PlaybackLoadingIndicator(Modifier.size(minOf(36, playSizeDp - 16).dp), PlayerUi.PlayGlyph)
             } else {
                 Icon(
                     painter = painterResource(action.playerIcon),
                     contentDescription = stringResource(action.label),
-                    tint = Color.White,
-                    modifier = Modifier.size((playSizeDp * 0.65f).dp),
+                    tint = PlayerUi.PlayGlyph,
+                    modifier = Modifier.size((playSizeDp * 0.5f).dp),
                 )
             }
         }
@@ -305,20 +318,28 @@ fun CenterControls(
             contentDescription = stringResource(R.string.action_next),
             onClick = onNext,
             enabled = state.hasNext,
-            modifier = Modifier.size(skipSizeDp.dp),
+            modifier = Modifier.size(skipSizeDp.dp).glassCircle(),
             iconSize = iconSize,
         )
     }
 }
 
+/** Frosted glass circle behind prev/next and the lock. */
+internal fun Modifier.glassCircle(): Modifier = this.clip(CircleShape)
+    .background(PlayerUi.GlassBg)
+    .border(0.5.dp, PlayerUi.GlassStroke, CircleShape)
+
 /**
+ * Cinematic line: times sit at the ends of a hairline bar with the chapter name
+ * centred above it. In fullscreen and on wide players a row of glass chips sits
+ * under the bar: how you watch on the left (CC, speed, quality), this video on the
+ * right (comments, loop, queue, PiP, exit fullscreen).
+ *
  * Position/buffered arrive as [State]s and are consumed only by the time bar
- * and [PositionText], so 4 Hz playback ticks never recompose this bar.
+ * and the time labels, so 4 Hz playback ticks never recompose this bar.
  * [onTrackAnchor] reports the px distance from this bar's bottom edge to the
- * visible track center so overlays anchor to the measured track, not a guessed
- * constant (the controls row grows with font scale and wrapping).
+ * visible track center so overlays anchor to the measured track.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BottomBar(
     state: PlayerUiState,
@@ -334,70 +355,228 @@ fun BottomBar(
     compact: Boolean = false,
     sizing: PlayerUi.ChromeSizing = PlayerUi.CompactChromeSizing,
     onTrackAnchor: (Int) -> Unit = {},
+    scrubbing: Boolean = false,
+    chips: PlayerChipActions? = null,
+    /** The surface decides once (it also moves CC out of the top bar); null works it out here. */
+    showChipRow: Boolean? = null,
 ) {
     val trackMeasurements = remember { IntArray(2) }
     fun reportTrackAnchor() = onTrackAnchor((trackMeasurements[0] - trackMeasurements[1]).coerceAtLeast(0))
-    Column(modifier = modifier.fillMaxWidth().onSizeChanged { trackMeasurements[0] = it.height; reportTrackAnchor() }) {
-        PlayerTimeBar(
-            positionState = positionState,
-            bufferedPositionState = bufferedPositionState,
-            durationMs = state.durationMs,
-            segments = state.sponsorSegments,
-            chapterStarts = state.chapters.map { it.startSeconds.toLong() * 1000 },
-            onSeek = onSeek,
-            onPreview = { target -> callbacks?.onTimeBarPreview(target) },
-            onCommit = { callbacks?.onTimeBarCommit() },
-            // Shares the 48 dp slot's lower half with the controls row; the visible
-            // track sits at the halved slot's bottom edge. onGloballyPositioned must
-            // precede the layout modifier — after it, size.height would be the full
-            // 48 dp canvas.
-            modifier = Modifier.onGloballyPositioned { coords ->
-                trackMeasurements[1] = coords.positionInParent().y.roundToInt() + coords.size.height
-                reportTrackAnchor()
-            }.layout { measurable, constraints ->
-                val placeable = measurable.measure(constraints)
-                layout(placeable.width, placeable.height / 2) { placeable.place(0, 0) }
-            },
-        )
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val chipMaxWidth = maxWidth * 0.4f
-            FlowRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val widthDp = maxWidth.value
+        val chipRow = chips != null && (showChipRow ?: PlayerUi.showChipRow(state.fullscreen, widthDp, compact))
+        Column(Modifier.fillMaxWidth().onSizeChanged { trackMeasurements[0] = it.height; reportTrackAnchor() }) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 28.dp).testTag("player-times"),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(Modifier.heightIn(min = PlayerUi.BOTTOM_ROW_DP.dp).align(Alignment.CenterVertically),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    PositionText(
-                        positionState = positionState,
-                        durationMs = state.durationMs,
-                        isLive = state.isLive,
-                        textSizeSp = sizing.textSp,
-                    )
-                    // Part of the always-shown bottom readout; compact mode drops only
-                    // the secondary action buttons, never this chip.
+                ElapsedText(positionState, state.isLive, sizing.textSp)
+                Box(Modifier.weight(1f).padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
                     ChapterEntryChip(
                         chapters = chapters,
                         hasSegments = hasSegments,
                         positionState = positionState,
                         onOpen = onOpenChapters,
-                        textSizeSp = sizing.textSp,
-                        modifier = Modifier.padding(start = 6.dp).widthIn(max = chipMaxWidth),
+                        textSizeSp = (sizing.textSp - 2).coerceAtLeast(11),
                     )
                 }
+                RemainingText(positionState, state.durationMs, state.isLive, sizing.textSp)
+                if (!chipRow && !scrubbing) PlayerIconButton(
+                    icon = if (state.fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
+                    contentDescription = stringResource(R.string.action_fullscreen),
+                    onClick = onFullscreen,
+                    iconSize = sizing.iconDp,
+                    modifier = Modifier.padding(start = 4.dp).testTag("player-fullscreen"),
+                )
+            }
+            PlayerTimeBar(
+                positionState = positionState,
+                bufferedPositionState = bufferedPositionState,
+                durationMs = state.durationMs,
+                segments = state.sponsorSegments,
+                chapterStarts = state.chapters.map { it.startSeconds.toLong() * 1000 },
+                onSeek = onSeek,
+                onPreview = { target -> callbacks?.onTimeBarPreview(target) },
+                onCommit = { callbacks?.onTimeBarCommit() },
+                // With a chip row below, the bar shares the 48 dp slot's lower half with
+                // it, so the track sits close to the chips. onGloballyPositioned must
+                // precede the layout modifier: after it, size.height would be the full
+                // 48 dp canvas.
+                modifier = Modifier.padding(horizontal = 8.dp).onGloballyPositioned { coords ->
+                    trackMeasurements[1] = coords.positionInParent().y.roundToInt() +
+                        if (chipRow) coords.size.height else coords.size.height / 2
+                    reportTrackAnchor()
+                }.then(if (chipRow) Modifier.layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints)
+                    layout(placeable.width, placeable.height / 2) { placeable.place(0, 0) }
+                } else Modifier),
+            )
+            if (chipRow && chips != null) {
+                // Hidden while dragging so only the bar and the time stay on screen.
                 Row(
-                    modifier = Modifier.heightIn(min = PlayerUi.BOTTOM_ROW_DP.dp),
-                    horizontalArrangement = Arrangement.End,
+                    Modifier.fillMaxWidth().heightIn(min = PlayerUi.BOTTOM_ROW_DP.dp).padding(horizontal = 8.dp)
+                        .graphicsLayer { alpha = if (scrubbing) 0f else 1f }.testTag("player-chip-row"),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PlayerIconButton(
-                        icon = if (state.fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
-                        contentDescription = stringResource(R.string.action_fullscreen),
-                        onClick = onFullscreen,
-                        iconSize = sizing.iconDp,
-                    )
+                    PlayerValueChips(state, positionState, callbacks, chips, sizing)
+                    Spacer(Modifier.weight(1f))
+                    PlayerVideoActions(state, chips, sizing, wide = LocalConfiguration.current.smallestScreenWidthDp >= 600,
+                        onFullscreen = onFullscreen)
                 }
+            }
+        }
+    }
+}
+
+/** What the chip row can open; the surface owns the sheets and dialogs. */
+class PlayerChipActions(
+    val onCaptionsMenu: () -> Unit,
+    val onCaptionStyle: () -> Unit,
+    val onSpeed: () -> Unit,
+    val onQuality: () -> Unit,
+    val onLoop: () -> Unit,
+    val onQueue: () -> Unit,
+    val onPip: () -> Unit,
+    val menu: PlayerAnchorMenu?,
+    val onDismissMenu: () -> Unit,
+    val commentsLabel: String? = null,
+    val onComments: (() -> Unit)? = null,
+)
+
+@Composable
+private fun PlayerValueChips(
+    state: PlayerUiState,
+    positionState: State<Long>,
+    callbacks: PlayerSurfaceCallbacks?,
+    chips: PlayerChipActions,
+    sizing: PlayerUi.ChromeSizing,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box {
+            GlassChip(
+                text = "CC",
+                description = stringResource(R.string.subtitles),
+                onClick = chips.onCaptionsMenu,
+                onLongClick = chips.onCaptionStyle,
+                dot = state.subtitleEnabled,
+                textSp = sizing.textSp,
+                modifier = Modifier.testTag("player-chip-cc"),
+            )
+            if (chips.menu == PlayerAnchorMenu.Subtitles && callbacks != null) {
+                PlayerAnchorDropdown(chips.menu, state, positionState, callbacks, chips.onDismissMenu,
+                    onSubtitleStyle = { chips.onDismissMenu(); chips.onCaptionStyle() })
+            }
+        }
+        GlassChip(
+            text = PlayerUi.chipSpeedLabel(state.speed),
+            description = stringResource(R.string.info_playback_speed),
+            onClick = chips.onSpeed,
+            textSp = sizing.textSp,
+            modifier = Modifier.testTag("player-chip-speed"),
+        )
+        GlassChip(
+            text = PlayerUi.chipQualityLabel(state.qualityLabel, state.activeQuality, state.videoHeight,
+                stringResource(R.string.player_quality_auto)),
+            description = stringResource(R.string.player_info_quality),
+            onClick = chips.onQuality,
+            textSp = sizing.textSp,
+            modifier = Modifier.testTag("player-chip-quality"),
+        )
+    }
+}
+
+@Composable
+private fun PlayerVideoActions(
+    state: PlayerUiState,
+    chips: PlayerChipActions,
+    sizing: PlayerUi.ChromeSizing,
+    wide: Boolean,
+    onFullscreen: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        chips.onComments?.let { open ->
+            GlassChip(
+                text = chips.commentsLabel ?: stringResource(R.string.comments_title),
+                description = stringResource(R.string.comments_title),
+                onClick = open,
+                textSp = sizing.textSp,
+                leading = com.hhst.youtubelite.ui.design.AppIcon.Comment,
+                modifier = Modifier.padding(end = 4.dp).testTag("player-chip-comments"),
+            )
+        }
+        PlayerIconButton(
+            icon = PlayerUi.loopIcon(state.loopMode),
+            contentDescription = stringResource(PlayerUi.loopLabelRes(state.loopMode)),
+            onClick = chips.onLoop,
+            iconSize = sizing.iconDp,
+            modifier = Modifier.testTag("player-loop"),
+        )
+        PlayerIconButton(
+            icon = R.drawable.ic_queue,
+            contentDescription = stringResource(R.string.queue),
+            onClick = chips.onQueue,
+            iconSize = sizing.iconDp,
+            modifier = Modifier.testTag("player-queue"),
+        )
+        if (wide && state.pipAvailable) PlayerIconButton(
+            icon = R.drawable.ic_pip,
+            contentDescription = stringResource(R.string.pip),
+            onClick = chips.onPip,
+            iconSize = sizing.iconDp,
+            modifier = Modifier.testTag("player-pip"),
+        )
+        PlayerIconButton(
+            icon = if (state.fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
+            contentDescription = stringResource(R.string.action_fullscreen),
+            onClick = onFullscreen,
+            iconSize = sizing.iconDp,
+            modifier = Modifier.testTag("player-fullscreen"),
+        )
+    }
+}
+
+/** Frosted capsule: 32 dp tall inside a 48 dp touch target. Hold opens a quick list where offered. */
+@Composable
+internal fun GlassChip(
+    text: String,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
+    dot: Boolean = false,
+    textSp: Int = PlayerUi.CHROME_TEXT_SP,
+    leading: com.hhst.youtubelite.ui.design.AppIcon? = null,
+) {
+    val haptic = com.hhst.youtubelite.ui.design.rememberHapticAction()
+    val shape = RoundedCornerShape(50)
+    Box(
+        modifier.heightIn(min = 48.dp)
+            .semantics(mergeDescendants = true) { contentDescription = "$description: $text" }
+            .combinedClickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Button,
+                onClick = { haptic(); onClick() },
+                onLongClick = onLongClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            Modifier.height(PlayerUi.CHIP_HEIGHT_DP.dp).clip(shape)
+                .background(PlayerUi.GlassBg)
+                .border(0.5.dp, PlayerUi.GlassStroke, shape)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (leading != null) {
+                com.hhst.youtubelite.ui.design.AppIcon(leading, Modifier.size(16.dp), color = Color.White)
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(text, color = Color.White, fontSize = (textSp - 1).sp, fontWeight = FontWeight.Medium, maxLines = 1,
+                modifier = Modifier.clearAndSetSemantics {})
+            if (dot) {
+                Spacer(Modifier.width(6.dp))
+                Box(Modifier.size(6.dp).clip(CircleShape).background(PlayerUi.YtRed).testTag("player-chip-dot"))
             }
         }
     }
@@ -405,20 +584,19 @@ fun BottomBar(
 
 /** Isolated so position ticks stay inside this leaf. */
 @Composable
-private fun PositionText(
-    positionState: State<Long>,
-    durationMs: Long,
-    isLive: Boolean,
-    textSizeSp: Int = PlayerUi.CHROME_TEXT_SP,
-) {
-    val positionMs = positionState.value
+private fun ElapsedText(positionState: State<Long>, isLive: Boolean, textSizeSp: Int) {
     Text(
-        text = PlayerUi.formatTime(positionMs),
+        text = PlayerUi.formatTime(positionState.value),
         color = Color.White,
         fontSize = textSizeSp.sp,
         maxLines = 1,
+        style = TimeStyle,
+        modifier = Modifier.testTag("player-time-elapsed"),
     )
-    Text(" / ", color = Color.White, fontSize = textSizeSp.sp, maxLines = 1)
+}
+
+@Composable
+private fun RemainingText(positionState: State<Long>, durationMs: Long, isLive: Boolean, textSizeSp: Int) {
     if (isLive) {
         Text(
             text = stringResource(R.string.player_live),
@@ -426,16 +604,25 @@ private fun PositionText(
             fontSize = textSizeSp.sp,
             maxLines = 1,
             fontWeight = FontWeight.Medium,
+            modifier = Modifier.testTag("player-time-remaining"),
         )
     } else {
         Text(
-            text = PlayerUi.formatTime(durationMs),
-            color = Color.White,
+            text = PlayerUi.remainingLabel(positionState.value, durationMs),
+            color = Color.White.copy(alpha = 0.75f),
             fontSize = textSizeSp.sp,
             maxLines = 1,
+            style = TimeStyle,
+            modifier = Modifier.testTag("player-time-remaining"),
         )
     }
 }
+
+/** Tabular digits so the times don't jitter as they tick. */
+private val TimeStyle = TextStyle(
+    fontFeatureSettings = "tnum",
+    shadow = androidx.compose.ui.graphics.Shadow(Color(0x66000000), blurRadius = 6f),
+)
 
 @Composable
 fun ControlScrims(modifier: Modifier = Modifier) {
@@ -608,7 +795,7 @@ fun LockAffordance(
         icon = PlayerUi.lockIconRes(locked),
         contentDescription = stringResource(PlayerUi.lockContentDescriptionRes(locked)),
         onClick = onToggle,
-        modifier = modifier,
+        modifier = modifier.glassCircle(),
         iconSize = iconSize,
     )
 }

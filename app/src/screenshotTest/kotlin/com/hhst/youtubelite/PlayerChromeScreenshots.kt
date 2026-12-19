@@ -1,0 +1,88 @@
+package com.hhst.youtubelite
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.android.tools.screenshot.PreviewTest
+import com.hhst.youtubelite.extractor.Chapter
+import com.hhst.youtubelite.player.GestureUi
+import com.hhst.youtubelite.player.PlayerUiState
+import com.hhst.youtubelite.player.sponsor.SponsorBlockManager
+import com.hhst.youtubelite.player.surface.BottomBar
+import com.hhst.youtubelite.player.surface.CenterControls
+import com.hhst.youtubelite.player.surface.ControlScrims
+import com.hhst.youtubelite.player.surface.GestureOverlays
+import com.hhst.youtubelite.player.surface.PlayerChipActions
+import com.hhst.youtubelite.player.surface.PlayerUi
+import com.hhst.youtubelite.player.surface.TopBar
+
+private val SampleState = PlayerUiState(
+    title = "Building a tiny cabin in the woods, start to finish",
+    author = "Northwood Builds",
+    durationMs = 1_412_000,
+    isPlaying = true, userWantsPlay = true, prepared = true, firstFrameRendered = true,
+    hasNext = true, hasPrevious = true, speed = 1f, activeQuality = "1080p", videoHeight = 1080,
+    subtitleEnabled = true,
+    chapters = listOf(Chapter("Intro", 0), Chapter("Foundation", 140), Chapter("Framing the walls", 330),
+        Chapter("Roof", 720), Chapter("Finishing", 1100)),
+    sponsorSegments = listOf(SponsorBlockManager.Segment(60_000, 95_000, "sponsor")),
+)
+
+/** Stand-in video: a warm dusk gradient, so the glass and the white Play read as they do over a real frame. */
+private val FakeFrame = Brush.verticalGradient(listOf(Color(0xFF3A4A5E), Color(0xFF8C6A4F), Color(0xFF2B2420)))
+
+@Composable
+private fun PlayerChrome(state: PlayerUiState, scrubbing: Boolean = false) = ScreenshotHost {
+    val position = remember { mutableLongStateOf(if (scrubbing) 391_000 else 391_000) }
+    val buffered = remember { mutableLongStateOf(520_000) }
+    BoxWithConstraints(Modifier.fillMaxSize().background(FakeFrame)) {
+        val sizing = PlayerUi.chromeSizing(maxWidth.value, maxHeight.value)
+        val chipRow = PlayerUi.showChipRow(state.fullscreen, maxWidth.value, PlayerUi.compactChrome(maxWidth.value, 1f, true))
+        if (!scrubbing) ControlScrims()
+        Box(Modifier.fillMaxSize().padding(horizontal = if (state.fullscreen) 16.dp else 0.dp)) {
+            if (!scrubbing) TopBar(state, position, onBack = {}, onMore = {}, onSubtitle = {}, sizing = sizing,
+                showTitle = true, showCaptions = !chipRow, onCast = {}, modifier = Modifier.align(Alignment.TopCenter))
+            if (!scrubbing) CenterControls(state, onPlayPause = {}, modifier = Modifier.align(Alignment.Center),
+                playSizeDp = sizing.playDp, skipSizeDp = sizing.skipDp, iconSize = sizing.iconDp, gapDp = sizing.centerGapDp)
+            BottomBar(state, position, buffered, onSeek = {}, onFullscreen = {}, chapters = state.chapters,
+                hasSegments = true, sizing = sizing, scrubbing = scrubbing, showChipRow = chipRow,
+                chips = PlayerChipActions({}, {}, {}, {}, {}, {}, {}, menu = null, onDismissMenu = {},
+                    commentsLabel = "1.2K", onComments = {}),
+                modifier = Modifier.align(Alignment.BottomCenter))
+        }
+        if (scrubbing) GestureOverlays(remember { mutableStateOf<GestureUi?>(GestureUi.Scrub(391_000, 139_000)) },
+            Modifier.fillMaxSize(), chapters = state.chapters)
+    }
+}
+
+@PreviewTest
+@Preview(name = "Phone upright", widthDp = 390, heightDp = 219)
+@Composable
+fun PlayerChromePhoneScreenshot() = PlayerChrome(SampleState)
+
+@PreviewTest
+@Preview(name = "Phone sideways", widthDp = 844, heightDp = 390)
+@Composable
+fun PlayerChromeSidewaysScreenshot() = PlayerChrome(SampleState.copy(fullscreen = true))
+
+@PreviewTest
+@Preview(name = "Tablet", widthDp = 1280, heightDp = 720)
+@Composable
+fun PlayerChromeTabletScreenshot() = PlayerChrome(SampleState.copy(fullscreen = true))
+
+@PreviewTest
+@Preview(name = "Dragging", widthDp = 844, heightDp = 390)
+@Composable
+fun PlayerChromeDraggingScreenshot() = PlayerChrome(SampleState.copy(fullscreen = true), scrubbing = true)

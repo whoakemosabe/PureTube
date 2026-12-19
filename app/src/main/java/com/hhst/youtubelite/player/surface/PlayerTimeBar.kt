@@ -115,21 +115,25 @@ fun PlayerTimeBar(
         val fraction = if (dragging) dragFraction else PlayerUi.progressFraction(positionMs, durationMs)
         val buffered = PlayerUi.bufferedFraction(bufferedPositionState.value, durationMs)
 
-        val thickness = PlayerUi.TIME_BAR_THICKNESS_DP.dp.toPx()
+        // A hairline at rest that thickens while dragging, with rounded ends.
+        val thickness = (if (dragging) PlayerUi.TIME_BAR_DRAG_THICKNESS_DP else PlayerUi.TIME_BAR_THICKNESS_DP).dp.toPx()
         val centerY = size.height / 2f
         val y = centerY - thickness / 2f
+        val radius = androidx.compose.ui.geometry.CornerRadius(thickness / 2f)
         val barSize = Size(size.width, thickness)
 
-        drawRect(PlayerUi.Unplayed, topLeft = Offset(0f, y), size = barSize)
-        drawRect(
+        drawRoundRect(PlayerUi.Unplayed, topLeft = Offset(0f, y), size = barSize, cornerRadius = radius)
+        drawRoundRect(
             PlayerUi.Buffered,
             topLeft = Offset(0f, y),
             size = Size(size.width * buffered, thickness),
+            cornerRadius = radius,
         )
-        drawRect(
+        drawRoundRect(
             played,
             topLeft = Offset(0f, y),
             size = Size(size.width * fraction, thickness),
+            cornerRadius = radius,
         )
         // Markers last so they stay visible over played and unplayed regions.
         segments.forEach { segment ->
@@ -153,11 +157,19 @@ fun PlayerTimeBar(
             drawRect(androidx.compose.ui.graphics.Color.Black, Offset(x - gap / 2, y), Size(gap, thickness),
                 blendMode = androidx.compose.ui.graphics.BlendMode.Clear)
         }
-        val thumbR = if (dragging) 7.dp.toPx() else 5.dp.toPx()
-        drawCircle(
-            color = played,
-            radius = thumbR,
-            center = Offset(size.width * fraction, centerY),
-        )
+        if (dragging) {
+            // While dragging, a white playhead line marks the spot on the thick bar.
+            val lineW = 2.dp.toPx()
+            val lineH = thickness + 10.dp.toPx()
+            drawRoundRect(androidx.compose.ui.graphics.Color.White,
+                topLeft = Offset(size.width * fraction - lineW / 2f, centerY - lineH / 2f),
+                size = Size(lineW, lineH), cornerRadius = androidx.compose.ui.geometry.CornerRadius(lineW / 2f))
+        } else {
+            drawCircle(
+                color = androidx.compose.ui.graphics.Color.White,
+                radius = PlayerUi.TIME_BAR_THUMB_DP.dp.toPx() / 2f,
+                center = Offset(size.width * fraction, centerY),
+            )
+        }
     }
 }

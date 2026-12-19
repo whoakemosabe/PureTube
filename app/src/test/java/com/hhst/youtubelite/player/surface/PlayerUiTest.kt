@@ -281,4 +281,40 @@ class PlayerUiTest {
         assertEquals(2, PlayerUi.chapterIndexAt(chapters, 9_999_999L))
         assertEquals(-1, PlayerUi.chapterIndexAt(emptyList(), 100L))
     }
+
+    // Player bar redesign (cinematic line + white Play), 2026-12-19.
+    @Test fun speedChipShowsAMultiplicationSignAndTrimsWholeSpeeds() {
+        assertEquals("1\u00D7", PlayerUi.chipSpeedLabel(1f))
+        assertEquals("1.25\u00D7", PlayerUi.chipSpeedLabel(1.25f))
+        assertEquals("2\u00D7", PlayerUi.chipSpeedLabel(2f))
+    }
+
+    @Test fun qualityChipPrefersThePinnedChoiceThenWhatIsPlayingThenAuto() {
+        assertEquals("720p", PlayerUi.chipQualityLabel("720p", "1080p", 1080, "Auto"))
+        assertEquals("1080p", PlayerUi.chipQualityLabel(null, "1080p", 1080, "Auto"))
+        assertEquals("480p", PlayerUi.chipQualityLabel(null, null, 480, "Auto"))
+        assertEquals("Auto", PlayerUi.chipQualityLabel(null, null, 0, "Auto"))
+    }
+
+    @Test fun remainingTimeUsesARealMinusAndNeverGoesNegative() {
+        assertEquals("\u22122:00", PlayerUi.remainingLabel(60_000, 180_000))
+        assertEquals("\u22120:00", PlayerUi.remainingLabel(200_000, 180_000))
+    }
+
+    @Test fun chipRowShowsInFullscreenAndOnWidePlayersOnly() {
+        assertTrue(PlayerUi.showChipRow(fullscreen = true, widthDp = 360f, compact = true))
+        assertFalse(PlayerUi.showChipRow(fullscreen = false, widthDp = 411f, compact = true))
+        assertTrue(PlayerUi.showChipRow(fullscreen = false, widthDp = 800f, compact = false))
+        assertFalse(PlayerUi.showChipRow(fullscreen = false, widthDp = 800f, compact = true))
+    }
+
+    @Test fun dragCaptionNamesTheChapterUnderTheFingerAndTheSignedOffset() {
+        val chapters = listOf(
+            com.hhst.youtubelite.extractor.Chapter("Intro", 0),
+            com.hhst.youtubelite.extractor.Chapter("The build", 60),
+        )
+        assertEquals("THE BUILD \u00B7 +2:19", PlayerUi.scrubCaption(chapters, 90_000, 139_000))
+        assertEquals("INTRO \u00B7 \u22120:30", PlayerUi.scrubCaption(chapters, 10_000, -30_000))
+        assertEquals("+0:05", PlayerUi.scrubCaption(emptyList(), 5_000, 5_000))
+    }
 }

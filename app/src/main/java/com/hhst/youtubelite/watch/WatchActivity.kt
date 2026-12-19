@@ -609,8 +609,15 @@ class WatchActivity : com.hhst.youtubelite.player.PlaybackActivity(), com.hhst.y
                     onDismiss = playerViewModel::onMiniClose,
                     modifier = Modifier.then(if (panelsCover) Modifier.clearAndSetSemantics {} else Modifier),
                 ) {
+                    val pageVideo = (state.content as? WatchContent.Ready)?.page?.video
                     WatchPlayer(Modifier.fillMaxSize(), { onBackPressedDispatcher.onBackPressed() }, pip, presentationState = miniHandoffState,
-                        chromeAlpha = { watchPageAlpha(pageProgress()) }, autoFullscreen = true)
+                        chromeAlpha = { watchPageAlpha(pageProgress()) }, autoFullscreen = true,
+                        // The fullscreen bar's Comments chip leaves fullscreen and opens the page's comments.
+                        commentsLabel = pageVideo?.takeUnless { it.live }?.commentCount?.ifBlank { null },
+                        onOpenComments = pageVideo?.takeUnless { it.live }?.let { video -> {
+                            if (playerViewModel.uiState.value.fullscreen) playerViewModel.onFullscreenToggle()
+                            watchViewModel.onAction(WatchAction.OpenComments(video.id))
+                        } })
                 }
                 if (state.searchOpen) Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
                     val query = state.draftQuery.trim()

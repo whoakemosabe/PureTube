@@ -46,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
@@ -868,7 +869,9 @@ internal fun PlayerButtons(
         }
     }
     Box(Modifier.fillMaxWidth()) {
-    Row(
+    // Three groups, as on the phone: how you watch on the left, playback in the
+    // middle with Play dead centre, this video's actions on the right.
+    Box(
         // Down from the bar lands on the button used last, else Play/Pause, as on
         // YouTube TV. Up from Recommended still goes to the button above the tile.
         Modifier
@@ -882,16 +885,9 @@ internal fun PlayerButtons(
             }
             .fillMaxWidth()
             .focusGroup(),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP), verticalAlignment = Alignment.CenterVertically) {
-            if (canSkip) Slot("Previous") { FrostButton(R.drawable.ic_player_previous, "Previous", onPrevious, it, size = CONTROL_SIZE, focusLabel = true) }
-            Slot("Play") {
-                FrostButton(if (snapshot.userWantsPlay) R.drawable.ic_player_pause else R.drawable.ic_player_play,
-                    if (snapshot.userWantsPlay) "Pause" else "Play", onPlayPause, it.focusRequester(playButton), size = PLAY_SIZE, focusLabel = true)
-            }
-            if (canSkip) Slot("Next") { FrostButton(R.drawable.ic_player_next, "Next", onNext, it, size = CONTROL_SIZE, focusLabel = true) }
-            Spacer(Modifier.width(GROUP_GAP - BUTTON_GAP))
+        Row(Modifier.align(Alignment.CenterStart), horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP),
+            verticalAlignment = Alignment.CenterVertically) {
             if (snapshot.subtitleTracks.isNotEmpty()) Slot("Captions") {
                 // Lit red while captions show.
                 FrostButton(if (snapshot.subtitleEnabled) R.drawable.ic_subtitles_on else R.drawable.ic_subtitles_off,
@@ -904,15 +900,27 @@ internal fun PlayerButtons(
                 if (playing != null) FrostTextButton(playing, "Quality", { onPanel(TvPanel.Quality) }, it.returnsFrom(TvPanel.Quality), size = CONTROL_SIZE)
                 else FrostButton(AppIcon.Sparkle, "Quality", { onPanel(TvPanel.Quality) }, it.returnsFrom(TvPanel.Quality), size = CONTROL_SIZE)
             }
-            Slot("Speed") { FrostButton(AppIcon.Clock, "Speed", { onPanel(TvPanel.Speed) }, it.returnsFrom(TvPanel.Speed), size = CONTROL_SIZE) }
+            // The speed itself, "1×", in place of a clock.
+            Slot("Speed") {
+                FrostTextButton(com.hhst.youtubelite.player.surface.PlayerUi.chipSpeedLabel(snapshot.speed), "Speed",
+                    { onPanel(TvPanel.Speed) }, it.returnsFrom(TvPanel.Speed), size = CONTROL_SIZE)
+            }
             Slot("Loop") {
                 FrostButton(AppIcon.Refresh, "Loop", onLoop, it, size = CONTROL_SIZE,
                     active = snapshot.loopMode == com.hhst.youtubelite.player.engine.LoopMode.LOOP_ONE)
             }
             Slot("Settings") { FrostButton(AppIcon.Settings, "Settings", { onPanel(TvPanel.Settings) }, it.returnsFrom(TvPanel.Settings), size = CONTROL_SIZE) }
         }
-        Spacer(Modifier.weight(1f))
-        Row(Modifier.alpha(if (video.busy) 0.55f else 1f), horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP),
+        Row(Modifier.align(Alignment.Center).testTag("tv-player-transport"), horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP),
+            verticalAlignment = Alignment.CenterVertically) {
+            if (canSkip) Slot("Previous") { FrostButton(R.drawable.ic_player_previous, "Previous", onPrevious, it, size = CONTROL_SIZE, focusLabel = true) }
+            Slot("Play") {
+                FrostButton(if (snapshot.userWantsPlay) R.drawable.ic_player_pause else R.drawable.ic_player_play,
+                    if (snapshot.userWantsPlay) "Pause" else "Play", onPlayPause, it.focusRequester(playButton), size = PLAY_SIZE, focusLabel = true)
+            }
+            if (canSkip) Slot("Next") { FrostButton(R.drawable.ic_player_next, "Next", onNext, it, size = CONTROL_SIZE, focusLabel = true) }
+        }
+        Row(Modifier.align(Alignment.CenterEnd).alpha(if (video.busy) 0.55f else 1f), horizontalArrangement = Arrangement.spacedBy(BUTTON_GAP),
             verticalAlignment = Alignment.CenterVertically) {
             // Pressed thumbs and a saved video fill in, as on YouTube; dimmed while YouTube is still answering.
             Slot("Like") {
@@ -1110,27 +1118,32 @@ private fun ChapterLabels(live: () -> PlaybackSnapshot) {
 }
 
 /**
- * Under the bar: "2:04 / 30:11 • chapter" on the left and the time left on the right; the
- * only text that changes as the video plays.
+ * Under the bar, as on the phone: where you are at the left end, the time left (−12:40) at
+ * the right end. The chapter sits centred between them when the labels above the bar
+ * aren't shown; the only text that changes as the video plays.
  */
 @Composable
 private fun TimeRow(live: () -> PlaybackSnapshot) {
     val snapshot = live()
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        val chapter = currentChapter(snapshot)
-        val length = if (snapshot.isLive || snapshot.durationMs <= 0) "" else " / " + PlayerUi.formatTime(snapshot.durationMs)
         Text(
-            PlayerUi.formatTime(snapshot.positionMs) + length + (chapter?.let { "  •  $it" } ?: ""),
-            color = TvColors.Text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+            PlayerUi.formatTime(snapshot.positionMs),
+            color = TvColors.Text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1,
+        )
+        val chapter = currentChapter(snapshot)?.takeIf { snapshot.chapters.size < 2 }
+        Text(
+            chapter?.uppercase().orEmpty(),
+            color = TvColors.Text.copy(alpha = 0.85f), style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Medium, letterSpacing = 1.4.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 16.dp),
         )
         Text(
             when {
                 snapshot.isLive -> "LIVE"
                 snapshot.durationMs <= 0 -> ""
-                else -> PlayerUi.formatTime((snapshot.durationMs - snapshot.positionMs).coerceAtLeast(0)) + " left"
+                else -> PlayerUi.remainingLabel(snapshot.positionMs, snapshot.durationMs)
             },
-            color = if (snapshot.isLive) TvColors.Red else TvColors.Text.copy(alpha = 0.85f),
+            color = if (snapshot.isLive) TvColors.Red else TvColors.Text.copy(alpha = 0.75f),
             style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1,
         )
     }
@@ -1213,7 +1226,6 @@ internal fun qualityBadge(label: String?): String? {
 }
 private val CONTROL_SIZE = 38.dp
 private val PLAY_SIZE = 44.dp
-private val GROUP_GAP = 20.dp
 /** A chapter under 5% of the bar, about 43 dp, is too narrow for its name. */
 private const val MIN_LABEL_SHARE = 0.05f
 private const val OVERLAY_DARK = 0.94f

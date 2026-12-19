@@ -34,7 +34,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
@@ -62,7 +61,6 @@ import com.hhst.youtubelite.player.GestureUi
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private const val HINT_VERTICAL_BIAS = -0.5f
 
 /** Pointer-rate feedback is composed independently of the playback controls. */
 @Composable
@@ -70,6 +68,8 @@ fun GestureOverlays(
     gestureState: State<GestureUi?>,
     modifier: Modifier = Modifier,
     insetDp: Int = 0,
+    chapters: List<com.hhst.youtubelite.extractor.Chapter> = emptyList(),
+    showPreviewFrame: Boolean = false,
 ) {
     // Read the pointer-rate state here, not in the caller: gesture updates
     // then recompose only this overlay tree.
@@ -90,7 +90,9 @@ fun GestureOverlays(
             )
             is GestureUi.Scrub -> ScrubBubbleOverlay(
                 state = g,
-                modifier = Modifier.align(BiasAlignment(0f, HINT_VERTICAL_BIAS)),
+                chapters = chapters,
+                showPreviewFrame = showPreviewFrame,
+                modifier = Modifier.align(Alignment.Center),
             )
             is GestureUi.EdgeSlider -> EdgeSliderOverlay(
                 state = g,
@@ -217,15 +219,39 @@ private fun SpeedHoldOverlay(modifier: Modifier = Modifier) {
     }
 }
 
-/** Shows only the signed offset; the time bar carries the target position. */
+/**
+ * Dragging: the video itself shows the frame under the finger, so the overlay is
+ * just a big light time readout with the chapter name and the signed offset under it.
+ * The storyboard picture comes back only when there is no local frame (casting).
+ */
 @Composable
-private fun ScrubBubbleOverlay(state: GestureUi.Scrub, modifier: Modifier = Modifier) {
-    val deltaLabel = PlayerUi.offsetHint(state.deltaMs)
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        state.frame?.let { StoryboardPreview(it) }
-        GesturePill(shape = RoundedCornerShape(16.dp)) {
-            Text(deltaLabel, Modifier.testTag("player-seek-offset"), color = Color.White, fontSize = 14.sp)
-        }
+private fun ScrubBubbleOverlay(
+    state: GestureUi.Scrub,
+    modifier: Modifier = Modifier,
+    chapters: List<com.hhst.youtubelite.extractor.Chapter> = emptyList(),
+    showPreviewFrame: Boolean = false,
+) {
+    val caption = PlayerUi.scrubCaption(chapters, state.targetMs, state.deltaMs)
+    val shadow = androidx.compose.ui.graphics.Shadow(Color(0x99000000), blurRadius = 18f)
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (showPreviewFrame) state.frame?.let { StoryboardPreview(it) }
+        Text(
+            PlayerUi.formatTime(state.targetMs),
+            Modifier.testTag("player-seek-time"),
+            color = Color.White,
+            fontSize = 56.sp,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Light,
+            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum", shadow = shadow),
+        )
+        Text(
+            caption,
+            Modifier.testTag("player-seek-offset"),
+            color = Color.White.copy(alpha = 0.85f),
+            fontSize = 12.sp,
+            letterSpacing = 1.4.sp,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+            style = androidx.compose.ui.text.TextStyle(shadow = shadow),
+        )
     }
 }
 
