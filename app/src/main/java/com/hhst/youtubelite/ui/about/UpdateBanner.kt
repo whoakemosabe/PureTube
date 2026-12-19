@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -53,9 +54,10 @@ internal fun updateBannerState(waiting: String?, hidden: String?, ui: UpdateUi, 
 }
 
 /**
- * Dropi's update banner at the top of Home: it appears when a newer version is waiting. A tap
- * opens the What's new window (changelog, Download with a progress bar, then Install); while
- * downloading, the banner shows the same progress. × hides it until the next version.
+ * The update bar pinned under Home's header and chips: it appears when a newer version is
+ * waiting and stays in view while the feed scrolls. A tap
+ * on the bar opens the What's new window; its Update button downloads at once, with the
+ * progress in the bar, then turns into Install. × hides it until the next version.
  */
 @Composable
 fun UpdateBanner(modifier: Modifier = Modifier) {
@@ -68,21 +70,28 @@ fun UpdateBanner(modifier: Modifier = Modifier) {
     AnimatedVisibility(state != null, modifier, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
         val shown = state ?: return@AnimatedVisibility
         val act: () -> Unit = { UpdateWatch.bannerTap(context) }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(12.dp)).background(DesignTokens.Surface)
+        val accentLine = DesignTokens.Accent.copy(alpha = 0.3f)
+        // A full-width strip pinned under Home's chips: solid, so the feed never shows through,
+        // with a red tint and a hairline so it reads as news and not as another video row.
+        Column(Modifier.fillMaxWidth()
+            .background(DesignTokens.Surface).background(DesignTokens.Accent.copy(alpha = 0.14f))
+            .drawBehind {
+                drawRect(accentLine, androidx.compose.ui.geometry.Offset(0f, size.height - 1.dp.toPx()),
+                    androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
+            }
             .clickable(enabled = shown.action != null, role = Role.Button, onClick = act)
-            .padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp)
+            .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)
             .testTag("update-banner")) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AppIcon(AppIcon.Download, color = DesignTokens.Accent)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    AppText("PureTube ${shown.version} is out", size = 15, line = 20, weight = FontWeight.SemiBold, maxLines = 1)
+                    AppText("Puretube ${shown.version} is out", size = 15, line = 20, weight = FontWeight.SemiBold, maxLines = 1)
                     AppText(shown.detail, size = 13, line = 18, color = DesignTokens.Secondary, maxLines = 2)
                 }
                 shown.action?.let { label ->
                     Box(Modifier.padding(start = 8.dp).clip(RoundedCornerShape(18.dp)).background(DesignTokens.Accent)
-                        .clickable(role = Role.Button, onClick = act).padding(horizontal = 14.dp, vertical = 8.dp)
+                        .clickable(role = Role.Button) { UpdateWatch.updateNow(context) }.padding(horizontal = 14.dp, vertical = 8.dp)
                         .testTag("update-banner-action")) {
                         AppText(label, size = 13, line = 18, weight = FontWeight.SemiBold, color = androidx.compose.ui.graphics.Color.White)
                     }

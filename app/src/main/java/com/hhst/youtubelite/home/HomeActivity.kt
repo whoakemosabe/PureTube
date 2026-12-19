@@ -96,6 +96,12 @@ class HomeActivity : com.hhst.youtubelite.ui.ContentActivity() {
         if (!deferUntilReturn) initializeHome(savedInstanceState)
         AppShortcuts.publish(this)
         if (savedInstanceState == null) openShortcut(intent)
+        // A release that comes out while Home is on screen shows within a couple of minutes.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                com.hhst.youtubelite.update.UpdateWatch.watchWhileShown(this@HomeActivity)
+            }
+        }
         // Register once per Activity, including a synthetic parent whose Home
         // ViewModel is created only after its playback child exits.
         lifecycleScope.launch {
@@ -249,7 +255,7 @@ class HomeActivity : com.hhst.youtubelite.ui.ContentActivity() {
         }
         refreshHomeSession()
         homeViewModel.applyCachedAvatars()
-        // The update bar at the top of Home: ask GitHub on every return, at most every 10 minutes.
+        // The update bar at the top of Home: ask GitHub on every return (a cheap tag check first).
         com.hhst.youtubelite.update.UpdateWatch.onHomeShown(this)
     }
 

@@ -219,7 +219,6 @@ internal fun TvApp(receiver: TvReceiver, engine: PlaybackApi, browse: TvBrowseMo
                     onSignOut = onSignOut, onSignIn = { signingIn = true }, onOpenDownloads = onOpenDownloads,
                     onDownload = onDownload, onExit = onExit)
             }
-            if (tvUpdateWaiting()) TvUpdatePanel()
         }
         // Idle with nothing playing (browsing, or a paused video): Home's pictures fill the
         // screen. Not over the sign-in code, which waits for a phone for minutes on end.

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.hhst.youtubelite.App
 import com.hhst.youtubelite.data.media.ContentRepositories
 import com.hhst.youtubelite.data.media.MediaSession
@@ -88,6 +89,12 @@ class TvActivity : ComponentActivity() {
         }, getKoin().getOrNull<PlaybackWatchReporting>())
         browse = TvBrowseModels(lifecycleScope, RepositoryTvBrowseSource(get<ContentRepositories>()) { FeedVisibility.fromPreferences(prefs) })
         settings = ExtensionTvSettings(prefs)
+        // A release that comes out while the TV app is open shows within a couple of minutes.
+        lifecycleScope.launch {
+            repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                UpdateWatch.watchWhileShown(this@TvActivity)
+            }
+        }
         lifecycleScope.launch {
             // Hide Shorts and Hide watched change what the lists hold: read them again.
             settings.values.map { values -> LIST_KEYS.associateWith { values[it] } }.distinctUntilChanged().drop(1)

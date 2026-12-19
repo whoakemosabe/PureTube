@@ -44,15 +44,21 @@ sealed class UpdateUi {
 }
 
 /**
- * Notices new releases on its own, like Dropi: a background check asks GitHub about every
- * 6 hours and posts one quiet notification per version; opening the app asks at most every
- * 10 minutes. The notification opens About, where the What's new window downloads (with
- * progress) and then installs.
+ * Notices new releases on its own, like Dropi: a background check runs every 15 minutes
+ * (Android's shortest) and posts one notification per version; Home and the TV ask each time
+ * they come to the front and every 2 minutes while they stay there. Each ask first reads
+ * which tag github.com's latest-release link points to (a cheap redirect, outside the API's
+ * 60-an-hour limit) and only asks the API when the tag changed. The notification opens About,
+ * where the What's new window downloads (with progress) and then installs.
  */
 object UpdateWatch {
-    private const val BACKGROUND_EVERY = 6 * 60 * 60_000L
-    private const val OPEN_EVERY = 10 * 60_000L
-    private const val CHANNEL = "updates"
+    private const val BACKGROUND_EVERY = 14 * 60_000L
+    private const val OPEN_EVERY = 30_000L
+    /** How often Home and the TV look again while they stay on screen. */
+    const val WHILE_SHOWN_EVERY = 2 * 60_000L
+    /** The first channel was silent (low importance), and a channel's importance can't be raised later. */
+    private const val CHANNEL = "updates_alert"
+    private const val OLD_CHANNEL = "updates"
     private const val NOTIFICATION_ID = 4_0_1
     private const val WORK = "puretube-update-check"
     const val EXTRA_OPEN = "puretube.open_update"
@@ -67,6 +73,8 @@ object UpdateWatch {
 
     /** Seams for tests; the real ones talk to GitHub. */
     internal var checker: suspend (Context) -> Updater.Check = { Updater.check(it) }
+    /** The latest release's tag from github.com's redirect, or null when it can't be read. */
+    internal var latestTag: suspend (Context) -> String? = { Updater.latestTag() }
     internal var downloader: suspend (Context, Updater.Release, (Float) -> Unit) -> File =
         { c, r, p -> Updater.download(c, r, p) }
 
@@ -133,21 +141,58 @@ object UpdateWatch {
         }
     }
 
+    /**
+     * The bar's Update button: downloads right away, with the progress in the bar itself, then
+     * Install. A background check only knew the version, so it asks GitHub for the file first.
+     */
+    fun updateNow(context: Context) {
+        val app = context.applicationContext
+        when (ui) {
+            is UpdateUi.Available, is UpdateUi.Ready -> tap(app)
+            is UpdateUi.Downloading, UpdateUi.Checking -> {}
+            else -> work.launch {
+                runCheck(app)
+                if (ui is UpdateUi.Available) tap(app)
+            }
+        }
+    }
+
     /** Asks GitHub if it's been long enough (or [force]); returns the release waiting. */
     private suspend fun check(context: Context, background: Boolean, force: Boolean = false): Updater.Release? {
         val p = prefs(context)
         val now = System.currentTimeMillis()
         if (!force && !checkDue(now, p.getLong("last_check", 0L), background)) return null
+        val tag = runCatching { latestTag(context) }.getOrNull()
+        // Same release as last time: nothing new, and no API request spent finding that out.
+        if (!force && unchanged(tag, p.getString("latest_tag", null))) {
+            p.edit().putLong("last_check", now).apply()
+            return null
+        }
         return when (val r = checker(context)) {
             // Only an answer counts as checked: a failed ask (offline, GitHub busy) tries again next time.
-            is Updater.Check.Available -> r.release.also { p.edit().putLong("last_check", now).apply(); remember(context, it) }
-            Updater.Check.UpToDate -> null.also { p.edit().putLong("last_check", now).apply(); remember(context, null) }
+            is Updater.Check.Available -> r.release.also { answered(p, now, tag); remember(context, it) }
+            Updater.Check.UpToDate -> null.also { answered(p, now, tag); remember(context, null) }
             is Updater.Check.Failed -> null
         }
     }
 
+    private fun answered(p: android.content.SharedPreferences, now: Long, tag: String?) {
+        p.edit().putLong("last_check", now).putString("latest_tag", tag).apply()
+    }
+
+    /** True when the redirect names the release the API already answered about. */
+    internal fun unchanged(tag: String?, answeredTag: String?): Boolean = tag != null && tag == answeredTag
+
     internal fun checkDue(now: Long, lastAnswered: Long, background: Boolean): Boolean =
         now - lastAnswered >= if (background) BACKGROUND_EVERY else OPEN_EVERY
+
+    /** Home or the TV in front: look again every [WHILE_SHOWN_EVERY] until it leaves. */
+    suspend fun watchWhileShown(context: Context) {
+        while (true) {
+            kotlinx.coroutines.delay(WHILE_SHOWN_EVERY)
+            onHomeShown(context)
+        }
+    }
 
     private val homeCheckRunning = java.util.concurrent.atomic.AtomicBoolean(false)
 
@@ -223,10 +268,11 @@ object UpdateWatch {
     }
 
     private fun schedule(context: Context) {
-        val request = PeriodicWorkRequestBuilder<UpdateCheckWorker>(6, TimeUnit.HOURS)
+        val request = PeriodicWorkRequestBuilder<UpdateCheckWorker>(15, TimeUnit.MINUTES)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
-        WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, request)
+        // UPDATE, not KEEP: phones that already have the old 6-hour check move to 15 minutes.
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
     private fun post(context: Context, version: String) {
@@ -234,9 +280,10 @@ object UpdateWatch {
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = context.getSystemService(NotificationManager::class.java)
+            manager?.deleteNotificationChannel(OLD_CHANNEL)
             if (manager?.getNotificationChannel(CHANNEL) == null) {
                 manager?.createNotificationChannel(
-                    NotificationChannel(CHANNEL, "App updates", NotificationManager.IMPORTANCE_LOW)
+                    NotificationChannel(CHANNEL, "App updates", NotificationManager.IMPORTANCE_DEFAULT)
                         .apply { description = "When a new PureTube version is out" })
             }
         }
@@ -250,7 +297,7 @@ object UpdateWatch {
             .setContentText("Tap to see what's new and update.")
             .setContentIntent(open)
             .setAutoCancel(true)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()
         runCatching { NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, n) }
     }

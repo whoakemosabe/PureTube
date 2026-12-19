@@ -140,6 +140,28 @@ object Updater {
         }
     }
 
+    /**
+     * The tag the latest release has, read from where github.com's /releases/latest link
+     * redirects (…/releases/tag/v1.1.40). It's one small web request outside the REST API, so
+     * it can be asked often without using up the API's 60 requests an hour.
+     */
+    suspend fun latestTag(): String? = withContext(Dispatchers.IO) {
+        try {
+            val c = open("$RELEASES_URL/latest", "text/html").apply {
+                instanceFollowRedirects = false
+                requestMethod = "HEAD"
+            }
+            val location = if (c.responseCode in 300..399) c.getHeaderField("Location") else null
+            c.disconnect()
+            tagFromLocation(location)
+        } catch (e: Exception) { null }
+    }
+
+    /** "https://github.com/o/r/releases/tag/v1.1.40" → "v1.1.40"; anything else → null. */
+    fun tagFromLocation(location: String?): String? =
+        location?.substringAfter("/releases/tag/", "")?.substringBefore('?')?.substringBefore('#')
+            ?.let { java.net.URLDecoder.decode(it, "UTF-8") }?.takeIf { it.isNotBlank() && '/' !in it }
+
     /** Downloads the APK into the app cache, reporting progress 0..1. */
     suspend fun download(context: Context, release: Release, progress: (Float) -> Unit): File =
         withContext(Dispatchers.IO) {

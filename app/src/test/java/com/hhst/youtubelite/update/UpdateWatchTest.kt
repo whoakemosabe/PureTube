@@ -58,13 +58,31 @@ class UpdateWatchTest {
 class UpdateCheckScheduleTest {
     private val minute = 60_000L
 
-    @Test fun openingHomeAsksAgainAfterTenMinutes() {
-        assertTrue(UpdateWatch.checkDue(now = 11 * minute, lastAnswered = 0, background = false))
-        org.junit.Assert.assertFalse(UpdateWatch.checkDue(now = 9 * minute, lastAnswered = 0, background = false))
+    @Test fun openingHomeAsksAgainAfterHalfAMinute() {
+        assertTrue(UpdateWatch.checkDue(now = minute, lastAnswered = 0, background = false))
+        org.junit.Assert.assertFalse(UpdateWatch.checkDue(now = minute / 4, lastAnswered = 0, background = false))
     }
 
-    @Test fun theBackgroundCheckWaitsSixHours() {
-        org.junit.Assert.assertFalse(UpdateWatch.checkDue(now = 5 * 60 * minute, lastAnswered = 0, background = true))
-        assertTrue(UpdateWatch.checkDue(now = 6 * 60 * minute, lastAnswered = 0, background = true))
+    @Test fun theBackgroundCheckRunsEveryQuarterHour() {
+        org.junit.Assert.assertFalse(UpdateWatch.checkDue(now = 10 * minute, lastAnswered = 0, background = true))
+        assertTrue(UpdateWatch.checkDue(now = 15 * minute, lastAnswered = 0, background = true))
+    }
+
+    @Test fun theSameTagSkipsTheApi() {
+        assertTrue(UpdateWatch.unchanged("v1.1.33", "v1.1.33"))
+        org.junit.Assert.assertFalse(UpdateWatch.unchanged("v1.1.34", "v1.1.33"))
+        // Couldn't read the tag, or never asked the API: ask it.
+        org.junit.Assert.assertFalse(UpdateWatch.unchanged(null, "v1.1.33"))
+        org.junit.Assert.assertFalse(UpdateWatch.unchanged("v1.1.33", null))
+    }
+}
+
+class LatestTagTest {
+    @Test fun readsTheTagFromTheRedirect() =
+        assertEquals("v1.1.33", Updater.tagFromLocation("https://github.com/whoakemosabe/Puretube/releases/tag/v1.1.33"))
+
+    @Test fun noRedirectNoTag() {
+        org.junit.Assert.assertNull(Updater.tagFromLocation(null))
+        org.junit.Assert.assertNull(Updater.tagFromLocation("https://github.com/whoakemosabe/Puretube/releases"))
     }
 }

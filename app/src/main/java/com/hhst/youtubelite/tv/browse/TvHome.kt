@@ -154,6 +154,9 @@ internal fun HomeSection(
                 SearchBar(onSearch)
                 Spacer(Modifier.width(12.dp))
                 VoiceButton(size = SEARCH_BAR_HEIGHT) { heard -> browse.search(heard); browse.select(TvSection.Search) }
+                // A newer Puretube: the update bar takes the rest of the line, so Home's rows don't move.
+                Spacer(Modifier.width(16.dp))
+                com.hhst.youtubelite.tv.TvUpdateBar(SEARCH_BAR_HEIGHT, Modifier.weight(1f).padding(end = 40.dp))
             }
             HeroText(shownHero, if (hero == null) "Recommended" else focusedRow, Modifier.height(HERO_HEIGHT))
             when {

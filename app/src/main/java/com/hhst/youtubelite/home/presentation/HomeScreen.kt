@@ -28,6 +28,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
@@ -87,6 +88,9 @@ fun HomeScreen(state: HomeUiState, onAction: (HomeAction) -> Unit, modifier: Mod
             val chipExtraHeight = with(LocalDensity.current) { (20.sp.toDp() - 20.dp).coerceAtLeast(0.dp) }
             val feedTopInset = (if (width < 528f) 98.dp else 110.dp) + chipExtraHeight
             val chromeTravel = 108f + chipExtraHeight.value
+            // The update bar is pinned under the chips; the feed starts below it while it shows.
+            var updateBarPx by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+            val updateBar = with(LocalDensity.current) { updateBarPx.toDp() }
             val grid = rememberLazyGridState()
             var chromeHidden by rememberSaveable { mutableStateOf(false) }
             var displayedFilter by rememberSaveable { mutableStateOf(state.selectedChip) }
@@ -204,7 +208,7 @@ fun HomeScreen(state: HomeUiState, onAction: (HomeAction) -> Unit, modifier: Mod
                         is HomeContent.Feed -> Box(Modifier.fillMaxSize()) {
                             // Pull moves the feed rows only; the chrome stack keeps its place.
                             Column(Modifier.fillMaxSize().layerBackdrop(glass).graphicsLayer { translationY = pullMotion.offset }) {
-                            if (content.refreshFailed) Box(Modifier.graphicsLayer { translationY = (96f + chipExtraHeight.value - chromeTravel * chromeOffset) * density }) {
+                            if (content.refreshFailed) Box(Modifier.graphicsLayer { translationY = (96f + chipExtraHeight.value + updateBar.value - chromeTravel * chromeOffset) * density }) {
                                 RetryRow(stringResource(R.string.ui_couldn_t_refresh_try_again)) { onAction(HomeAction.Refresh) }
                             }
                             val layout = com.hhst.youtubelite.ui.design.LocalFeedLayout.current
@@ -212,15 +216,11 @@ fun HomeScreen(state: HomeUiState, onAction: (HomeAction) -> Unit, modifier: Mod
                             LazyVerticalGrid(
                                 columns = GridCells.Fixed(layout.columns(HomeLayout.columns(width), width)), state = grid,
                                 modifier = Modifier.fillMaxSize().testTag("home-feed"),
-                                contentPadding = PaddingValues(start = sidePadding, end = sidePadding, top = feedTopInset,
+                                contentPadding = PaddingValues(start = sidePadding, end = sidePadding, top = feedTopInset + updateBar,
                                     // The tab bar floats over the feed, so the last row can scroll clear of it.
                                     bottom = 24.dp + bottomBarSpace + navExtra),
                                 horizontalArrangement = Arrangement.spacedBy(layout.columnGap(DesignTokens.GridGap.value).dp),
                             ) {
-                                // A newer PureTube shows at the top of the feed until it's installed or hidden.
-                                item(key = "update-banner", span = { GridItemSpan(maxLineSpan) }) {
-                                    com.hhst.youtubelite.ui.about.UpdateBanner()
-                                }
                                 homeCards(visibleItems, currentWidth, state.live, onAction, postInteractions, layout)
                                 item(span = { GridItemSpan(maxLineSpan) }) {
                                     when (content.append) {
@@ -234,6 +234,13 @@ fun HomeScreen(state: HomeUiState, onAction: (HomeAction) -> Unit, modifier: Mod
                                     }
                                 }
                             }
+                            }
+                            // A newer Puretube: a bar pinned under the chips that never scrolls away. When the
+                            // header slides off, the bar rides up to the top edge and stays there.
+                            Box(Modifier.fillMaxWidth()
+                                .graphicsLayer { translationY = maxOf(0f, 96f + chipExtraHeight.value - chromeTravel * chromeOffset) * density }
+                                .onSizeChanged { updateBarPx = it.height }) {
+                                com.hhst.youtubelite.ui.about.UpdateBanner()
                             }
                             // One glass pane behind the top bar and the chips, so the header reads as one piece.
                             val topBarHeight = DesignTokens.TopBarHeight.value
@@ -257,7 +264,7 @@ fun HomeScreen(state: HomeUiState, onAction: (HomeAction) -> Unit, modifier: Mod
                     // the slide recomposes that alone and not the whole screen.
                     val overFeed = state.content is HomeContent.Feed
                     HomeRefreshIndicator(pullMotion) {
-                        if (overFeed) (96f + chipExtraHeight.value - chromeTravel * chromeOffset).dp else 0.dp
+                        if (overFeed) (96f + chipExtraHeight.value + updateBar.value - chromeTravel * chromeOffset).dp else 0.dp
                     }
                 }
                 // Without a feed there is nothing to scroll under the tab bar: keep its space.
