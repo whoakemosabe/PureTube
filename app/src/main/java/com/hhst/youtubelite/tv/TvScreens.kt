@@ -1393,7 +1393,10 @@ internal fun ProgressBar(snapshot: PlaybackSnapshot, thick: Boolean = false, hea
             drawRect(Color.Black, topLeft = Offset(size.width * start - gap / 2, 0f), size = Size(gap, size.height),
                 blendMode = androidx.compose.ui.graphics.BlendMode.Clear)
         }
-        // The white thumb, a little bigger while the bar has focus.
+    }
+    // The white thumb, a little bigger while the bar has focus. Drawn outside the offscreen layer,
+    // which clips to the bar: at 0:00 and at the end half the thumb hangs past the bar's ends.
+    Canvas(Modifier.fillMaxWidth().height(THUMB_SIZE * 1.6f)) {
         val r = (if (thick) THUMB_SIZE * 1.4f else THUMB_SIZE).toPx() / 2
         drawCircle(Color.Black.copy(alpha = 0.35f), radius = r + 2.dp.toPx(), center = Offset(size.width * played, size.height / 2 + 1.dp.toPx()))
         drawCircle(Color.White, radius = r, center = Offset(size.width * played, size.height / 2))

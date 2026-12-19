@@ -55,3 +55,17 @@ fun TvPlayerBarScreenshot() = ScreenshotHost {
         }
     }
 }
+
+@PreviewTest
+@Preview(name = "TV bar at the start", widthDp = 960, heightDp = 120)
+@Composable
+fun TvPlayerBarStartScreenshot() = ScreenshotHost {
+    TvTheme {
+        Column(Modifier.fillMaxSize().background(Color(0xFF2E4A2A)).padding(start = 48.dp, end = 48.dp, top = 30.dp)) {
+            val start = TvSample.copy(positionMs = 0, bufferedPositionMs = 60_000)
+            TimeRow { start }
+            ProgressBar(start)
+            ProgressBar(start.copy(positionMs = start.durationMs), thick = true)
+        }
+    }
+}
