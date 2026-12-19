@@ -22,6 +22,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.tools.screenshot.PreviewTest
@@ -68,6 +69,8 @@ internal fun sampleFrost(widthPx: Int, heightPx: Int): com.hhst.youtubelite.ui.d
     val scope = androidx.compose.ui.graphics.drawscope.CanvasDrawScope()
     scope.draw(androidx.compose.ui.unit.Density(1f), androidx.compose.ui.unit.LayoutDirection.Ltr,
         androidx.compose.ui.graphics.Canvas(image), Size(96f, 54f)) { brightVideo() }
+    // Softened the same way the app softens each copy of the frame.
+    com.hhst.youtubelite.ui.design.softenFrame(image.asAndroidBitmap())
     return com.hhst.youtubelite.ui.design.VideoFrost().apply {
         show(image, androidx.compose.ui.unit.IntRect(0, 0, widthPx, heightPx))
     }

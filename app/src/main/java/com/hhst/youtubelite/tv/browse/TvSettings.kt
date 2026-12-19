@@ -81,6 +81,9 @@ internal interface TvSettingsStore {
     val choices: StateFlow<Map<String, String>> get() = MutableStateFlow(emptyMap())
     fun choose(key: String, value: String) {}
     fun clearSearchHistory() {}
+    /** The accent colour, shared with the phone screens. */
+    val accent: com.hhst.youtubelite.ui.theme.AccentColor get() = com.hhst.youtubelite.ui.theme.AppAppearance.accent
+    fun setAccent(color: com.hhst.youtubelite.ui.theme.AccentColor) = com.hhst.youtubelite.ui.theme.AppAppearance.updateAccent(color)
 }
 
 internal class ExtensionTvSettings(private val prefs: ExtensionManager) : TvSettingsStore {
@@ -98,6 +101,11 @@ internal class ExtensionTvSettings(private val prefs: ExtensionManager) : TvSett
     override fun set(key: String, enabled: Boolean) = prefs.setEnabled(key, enabled)
 
     override fun choose(key: String, value: String) = prefs.setChoice(key, value)
+
+    override fun setAccent(color: com.hhst.youtubelite.ui.theme.AccentColor) {
+        prefs.setAccentColor(color)
+        com.hhst.youtubelite.ui.theme.AppAppearance.updateAccent(color)
+    }
 
     override fun clearSearchHistory() {
         org.koin.java.KoinJavaComponent.get<com.hhst.youtubelite.data.media.ContentRepositories>(
@@ -130,30 +138,40 @@ internal const val ACTION_PHONES = "phones"
 internal const val ACTION_UPDATES = "updates"
 internal const val ACTION_CLEAR_SEARCH = "clear_search"
 internal const val ACTION_SEND_LOG = "send_log"
+internal const val ACTION_ACCENT = "accent"
 
-/** Every phone setting that means something on a TV. Gestures, PiP and haptics don't. */
+/**
+ * Every phone setting that means something on a TV (gestures, PiP and haptics don't), in
+ * groups of what you'd look for together: who you are, what the feeds show, how videos
+ * play and what the player shows, sound and captions, SponsorBlock, privacy, the look, and
+ * the app itself.
+ */
 internal val TV_SETTING_GROUPS = listOf(
-    TvToggleGroup("Account", listOf(TvAction(ACTION_ACCOUNT, "Account")), AppIcon.You),
-    TvToggleGroup("Phones", listOf(TvAction(ACTION_PHONES, "Forget paired phones")), AppIcon.Device),
-    TvToggleGroup("Feed", listOf(
+    TvToggleGroup(GROUP_ACCOUNT, listOf(
+        TvAction(ACTION_ACCOUNT, "Account"),
+        TvAction(ACTION_PHONES, "Forget paired phones"),
+    ), AppIcon.You),
+    TvToggleGroup("Home and feeds", listOf(
         TvToggle(PreferenceKeys.ENABLE_HIDE_SHORTS, "Hide Shorts", "Leave Shorts out of Home, Subscriptions and Explore"),
         TvToggle(PreferenceKeys.ENABLE_HIDE_WATCHED, "Hide watched videos", "Leave out videos you've already watched"),
-        TvToggle(PreferenceKeys.ENABLE_HIDE_RELATED, "Hide recommended videos", "No recommended row under the player"),
         TvChoice(com.hhst.youtubelite.extension.PreferenceChoices.FEED_PREVIEWS, "Video previews"),
         TvToggle(PreferenceKeys.FEED_PREVIEW_SOUND, "Preview sound", "Previews play with sound, unless music is playing"),
+        TvToggle(PreferenceKeys.DEARROW_TITLES, "Better titles (DeArrow)", "Crowd-sourced titles instead of clickbait"),
+        TvToggle(PreferenceKeys.DEARROW_THUMBNAILS, "Better thumbnails (DeArrow)", "Crowd-sourced thumbnails instead of clickbait"),
+        TvToggle(PreferenceKeys.USE_ORIGINAL_TITLE, "Original titles", "Show titles in their original language, not translated"),
     ), AppIcon.Home),
     TvToggleGroup("Playback", listOf(
-        TvToggle(PreferenceKeys.ENABLE_AUTOPLAY, "Autoplay", "Next video when one ends"),
-        TvToggle(PreferenceKeys.SHORTS_AUTO_ADVANCE, "Shorts auto-advance", "Next Short when one ends"),
-        TvChoice(com.hhst.youtubelite.extension.PreferenceChoices.DEFAULT_QUALITY_WIFI, "Default quality"),
-        TvChoice(com.hhst.youtubelite.extension.PreferenceChoices.SEEK_STEP, "Skip step"),
-        TvToggle(PreferenceKeys.MATCH_FRAME_RATE, "Match frame rate", "Smoother films: the screen follows the video's frame rate"),
+        TvToggle(PreferenceKeys.ENABLE_AUTOPLAY, "Autoplay", "Play the next video when one ends"),
+        TvToggle(PreferenceKeys.SHORTS_AUTO_ADVANCE, "Shorts auto-advance", "Play the next Short when one ends"),
         TvToggle(PreferenceKeys.REMEMBER_LAST_POSITION, "Resume videos", "Start where you left off"),
-        TvToggle(PreferenceKeys.REMEMBER_QUALITY, "Remember quality"),
-        TvToggle(PreferenceKeys.REMEMBER_PLAYBACK_SPEED, "Remember speed"),
-        TvToggle(PreferenceKeys.ENABLE_SHOW_LIKES, "Show likes", "Like counts on videos"),
-        TvToggle(PreferenceKeys.ENABLE_DISPLAY_DISLIKES, "Show dislikes", "From Return YouTube Dislike"),
-        TvToggle(PreferenceKeys.USE_ORIGINAL_TITLE, "Original titles", "In their original language"),
+        TvChoice(com.hhst.youtubelite.extension.PreferenceChoices.DEFAULT_QUALITY_WIFI, "Default quality"),
+        TvToggle(PreferenceKeys.REMEMBER_QUALITY, "Remember quality", "Keep the quality you last picked for the next video"),
+        TvToggle(PreferenceKeys.REMEMBER_PLAYBACK_SPEED, "Remember speed", "Keep the speed you last picked for the next video"),
+        TvChoice(com.hhst.youtubelite.extension.PreferenceChoices.SEEK_STEP, "Skip step"),
+        TvToggle(PreferenceKeys.MATCH_FRAME_RATE, "Match frame rate", "Smoother films: the TV follows the video's frame rate"),
+        TvToggle(PreferenceKeys.ENABLE_SHOW_LIKES, "Show likes", "Like counts on the video's info"),
+        TvToggle(PreferenceKeys.ENABLE_DISPLAY_DISLIKES, "Show dislikes", "Dislike counts from Return YouTube Dislike"),
+        TvToggle(PreferenceKeys.ENABLE_HIDE_RELATED, "Hide recommended videos", "No recommended row under the player"),
         TvToggle(PreferenceKeys.FAST_CONNECTION, "Fast connection (HTTP/3)", "Turn off if videos stop loading"),
     ), AppIcon.Play),
     TvToggleGroup("Captions & audio", listOf(
@@ -165,34 +183,43 @@ internal val TV_SETTING_GROUPS = listOf(
         TvToggle(PreferenceKeys.SKIP_SILENCE, "Skip silence", "Skip quiet parts in talks and podcasts"),
     ), AppIcon.Comment),
     TvToggleGroup("SponsorBlock", listOf(
-        TvToggle(PreferenceKeys.SKIP_SPONSORS, "Skip sponsors"),
-        TvToggle(PreferenceKeys.SKIP_SELF_PROMO, "Skip self-promotion"),
-        TvToggle(PreferenceKeys.SKIP_INTERACTION, "Skip subscribe reminders"),
-        TvToggle(PreferenceKeys.SKIP_INTRO, "Skip intros"),
-        TvToggle(PreferenceKeys.SKIP_OUTRO, "Skip end cards"),
-        TvToggle(PreferenceKeys.SKIP_PREVIEW, "Skip previews and recaps"),
-        TvToggle(PreferenceKeys.SKIP_MUSIC_OFFTOPIC, "Skip non-music parts", "In music videos"),
-        TvToggle(PreferenceKeys.SKIP_FILLER, "Skip filler"),
-        TvToggle(PreferenceKeys.SKIP_POI_HIGHLIGHT, "Jump to the highlight"),
-        TvToggle(PreferenceKeys.SPONSOR_COUNTDOWN, "Count down before skipping"),
+        TvToggle(PreferenceKeys.SKIP_SPONSORS, "Skip sponsors", "Paid ads read out in the video"),
+        TvToggle(PreferenceKeys.SKIP_SELF_PROMO, "Skip self-promotion", "Merch, Patreon and the creator's other channels"),
+        TvToggle(PreferenceKeys.SKIP_INTERACTION, "Skip subscribe reminders", "\"Like and subscribe\" asks"),
+        TvToggle(PreferenceKeys.SKIP_INTRO, "Skip intros", "Opening animations and intro music"),
+        TvToggle(PreferenceKeys.SKIP_OUTRO, "Skip end cards", "Credits and end screens"),
+        TvToggle(PreferenceKeys.SKIP_PREVIEW, "Skip previews and recaps", "Clips of what's coming or what happened before"),
+        TvToggle(PreferenceKeys.SKIP_FILLER, "Skip filler", "Tangents and jokes that aren't the main content"),
+        TvToggle(PreferenceKeys.SKIP_MUSIC_OFFTOPIC, "Skip non-music parts", "Talking in music videos"),
+        TvToggle(PreferenceKeys.SKIP_POI_HIGHLIGHT, "Jump to the highlight", "Start at the part most people came for"),
+        TvToggle(PreferenceKeys.SPONSOR_COUNTDOWN, "Count down before skipping", "A few seconds' warning, so you can stay"),
         TvToggle(PreferenceKeys.SPONSOR_LABELS, "Label sponsored videos", "A tag on videos that are one long ad"),
     ), AppIcon.Block),
-    TvToggleGroup("DeArrow", listOf(
-        TvToggle(PreferenceKeys.DEARROW_TITLES, "Better titles", "Crowd-sourced titles instead of clickbait"),
-        TvToggle(PreferenceKeys.DEARROW_THUMBNAILS, "Better thumbnails", "Crowd-sourced thumbnails instead of clickbait"),
-    ), AppIcon.Sparkle),
     TvToggleGroup("Privacy and data", listOf(
         TvToggle(PreferenceKeys.PRIVATE_BROWSING, "Private browsing", "Don't add what you watch to your history"),
         TvToggle(PreferenceKeys.SEARCH_HISTORY_PAUSED, "Pause search history", "Don't save what you search for"),
         TvAction(ACTION_CLEAR_SEARCH, "Clear search history"),
         TvToggle(PreferenceKeys.DATA_SAVER, "Data saver", "Lower quality and smaller thumbnails"),
     ), AppIcon.Lock),
-    TvToggleGroup("Screen", listOf(
+    TvToggleGroup("Look and screen", listOf(
+        TvAction(ACTION_ACCENT, "Accent colour"),
         TvToggle(PreferenceKeys.TV_SCREENSAVER, "Screensaver", "Pictures from Home after 3 minutes idle; the TV sleeps as usual after 30 more"),
     ), AppIcon.Moon),
     TvToggleGroup("About", listOf(TvAction(ACTION_UPDATES, "Check for updates"),
         TvAction(ACTION_SEND_LOG, "Send diagnostic log")), AppIcon.Info),
 )
+
+/** The group Settings opens on: the first, except in still pictures of the others. */
+internal val LocalSettingsGroup = androidx.compose.runtime.staticCompositionLocalOf { 0 }
+
+private const val GROUP_ACCOUNT = "Account and phones"
+
+/** The accent colours a TV offers, in the order Accent colour steps through them (no wallpaper on a TV). */
+internal val TV_ACCENTS = com.hhst.youtubelite.ui.theme.AccentColor.entries - com.hhst.youtubelite.ui.theme.AccentColor.Wallpaper
+
+/** The accent after [current], round to the first again. */
+internal fun nextTvAccent(current: com.hhst.youtubelite.ui.theme.AccentColor): com.hhst.youtubelite.ui.theme.AccentColor =
+    TV_ACCENTS[(TV_ACCENTS.indexOf(current) + 1) % TV_ACCENTS.size]
 
 /**
  * Settings in two panes: the groups down the left, the picked group's settings in two
@@ -213,7 +240,8 @@ internal fun SettingsSection(
     val values by settings.values.collectAsStateWithLifecycle()
     val choices by settings.choices.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var selected by rememberSaveable { mutableIntStateOf(0) }
+    val startGroup = LocalSettingsGroup.current
+    var selected by rememberSaveable { mutableIntStateOf(startGroup) }
     val groupFocus = remember { TV_SETTING_GROUPS.map { FocusRequester() } }
     val firstSetting = remember { FocusRequester() }
     var picking by remember { mutableStateOf<TvChoice?>(null) }
@@ -230,6 +258,7 @@ internal fun SettingsSection(
     fun act(action: TvAction) { when (action.id) {
         ACTION_ACCOUNT -> if (account != null) onSignOut() else onSignIn()
         ACTION_PHONES -> onForgetPhones()
+        ACTION_ACCENT -> settings.setAccent(nextTvAccent(settings.accent))
         ACTION_SEND_LOG -> {
             logShare = LogShareUi.Writing
             scope.launch {
@@ -253,27 +282,28 @@ internal fun SettingsSection(
 
     Box(Modifier.fillMaxSize()) {
     Row(Modifier.fillMaxSize()) {
-        // The groups.
-        com.hhst.youtubelite.tv.TvMenuScroll {
-        LazyColumn(
-            modifier = Modifier.width(GROUPS_WIDTH).fillMaxHeight().background(com.hhst.youtubelite.tv.TvSharp.SlabFill)
+        // The groups, under a header that stays put: the list scrolls beneath it, so coming back
+        // up from the bottom never leaves "Settings" half off the top of the screen.
+        Column(
+            Modifier.width(GROUPS_WIDTH).fillMaxHeight().background(com.hhst.youtubelite.tv.TvSharp.SlabFill)
                 .drawWithContent {
                     drawContent()
                     drawRect(com.hhst.youtubelite.tv.TvSharp.Edge, androidx.compose.ui.geometry.Offset(size.width - 1.dp.toPx(), 0f),
                         androidx.compose.ui.geometry.Size(1.dp.toPx(), size.height))
-                }
-                .focusRestorer(groupFocus[selected]),
-            contentPadding = PaddingValues(start = 20.dp, top = 28.dp, end = 16.dp, bottom = 28.dp),
+                },
+        ) {
+        // The title, then the version under it, the same as the group's title and note on the right, on one line with them.
+        Column(Modifier.padding(start = 28.dp, top = 28.dp, end = 16.dp, bottom = 12.dp)) {
+            Text("Settings", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = TvColors.Text)
+            Text("Puretube $version", style = MaterialTheme.typography.bodyMedium, color = TvColors.Muted,
+                maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+        }
+        com.hhst.youtubelite.tv.TvMenuScroll {
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().weight(1f).focusRestorer(groupFocus[selected]),
+            contentPadding = PaddingValues(start = 20.dp, top = 4.dp, end = 16.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            // The title, then the version under it, the same as the group's title and note on the right, on one line with them.
-            item {
-                Column(Modifier.padding(start = 8.dp, bottom = 12.dp)) {
-                    Text("Settings", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = TvColors.Text)
-                    Text("Puretube $version", style = MaterialTheme.typography.bodyMedium, color = TvColors.Muted,
-                        maxLines = 1, modifier = Modifier.padding(top = 4.dp))
-                }
-            }
             items(TV_SETTING_GROUPS.size, key = { TV_SETTING_GROUPS[it].title }) { index ->
                 val item = TV_SETTING_GROUPS[index]
                 val count = item.toggles.count { it is TvToggle || it is TvChoice }
@@ -292,31 +322,33 @@ internal fun SettingsSection(
             }
         }
         }
+        }
         // The picked group's settings.
         Column(Modifier.weight(1f).fillMaxHeight().padding(start = 32.dp, top = 28.dp, end = 32.dp)) {
             Text(group.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = TvColors.Text)
             Text(groupNote(group, account, link), style = MaterialTheme.typography.bodyMedium, color = TvColors.Muted,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp, bottom = 16.dp))
+                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp, bottom = 16.dp))
             com.hhst.youtubelite.tv.TvMenuScroll {
             key(selected) {
             LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
+                // One column, as on Google TV: every name and note has the full width and wraps
+                // onto a second line instead of being cut short.
+                columns = GridCells.Fixed(1),
                 modifier = Modifier.fillMaxSize().focusRestorer(firstSetting),
                 contentPadding = PaddingValues(bottom = 32.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(group.toggles.size, key = { group.toggles[it].title }) { index ->
                     val setting = group.toggles[index]
                     val base = if (index == 0) Modifier.focusRequester(firstSetting) else Modifier
-                    // Every card the same height, so a two-line note never makes one taller than its neighbour.
-                    val cell = Modifier.height(SETTING_CARD).background(com.hhst.youtubelite.tv.TvSharp.SlabFill, TvMenu.RowShape)
+                    val cell = Modifier.heightIn(min = SETTING_CARD).background(com.hhst.youtubelite.tv.TvSharp.SlabFill, TvMenu.RowShape)
                         .border(com.hhst.youtubelite.tv.TvSharp.EdgeStroke, TvMenu.RowShape)
                     when (setting) {
                         is TvToggle -> {
                             val on = values[setting.key] == true
                             TvMenuRow(setting.title, { settings.set(setting.key, !on) }, base.then(cell),
-                                summary = setting.summary, fill = true) { TvSwitch(on) }
+                                summary = setting.summary) { TvSwitch(on) }
                         }
                         is TvChoice -> {
                             val options = com.hhst.youtubelite.extension.PreferenceChoices.setting(setting.key)
@@ -325,12 +357,12 @@ internal fun SettingsSection(
                             TvMenuRow(setting.title, {
                                 picking = setting
                                 returnToRow = me
-                            }, base.then(cell).focusRequester(me), summary = options?.label(current), opens = true, fill = true)
+                            }, base.then(cell).focusRequester(me), summary = options?.label(current), opens = true)
                         }
                         is TvAction -> TvMenuRow(actionTitle(setting, account), { act(setting) },
                             base.then(cell).then(if (setting.id == ACTION_SEND_LOG) Modifier.focusRequester(logRow) else Modifier),
                             summary = actionSummary(setting, account, link, version),
-                            enabled = setting.id != ACTION_PHONES || link.pairedPhones.isNotEmpty(), fill = true)
+                            enabled = setting.id != ACTION_PHONES || link.pairedPhones.isNotEmpty())
                     }
                 }
             }
@@ -377,8 +409,8 @@ internal fun SettingsSection(
 
 /** The line under a group's title. */
 private fun groupNote(group: TvToggleGroup, account: String?, link: TvLinkUiState): String = when (group.title) {
-    "Account" -> if (account != null) "Signed in as $account" else "Not signed in"
-    "Phones" -> "This TV is ${link.tvName}."
+    GROUP_ACCOUNT -> (if (account != null) "Signed in as $account" else "Not signed in") +
+        link.tvName.takeIf(String::isNotBlank)?.let { ". This TV is $it." }.orEmpty()
     else -> "Left goes back to the list. Changes save at once."
 }
 
@@ -392,6 +424,7 @@ private fun actionSummary(action: TvAction, account: String?, link: TvLinkUiStat
     ACTION_ACCOUNT -> if (account != null) "Signed in as $account" else "See your subscriptions, history and playlists"
     ACTION_PHONES -> if (link.pairedPhones.isEmpty()) "No paired phones" else link.pairedPhones.joinToString(", ")
     ACTION_CLEAR_SEARCH -> "Forget past searches on this TV"
+    ACTION_ACCENT -> "${com.hhst.youtubelite.ui.theme.AppAppearance.accent.name}. Press for the next colour"
     ACTION_SEND_LOG -> "Get this TV's log on your phone, to send when something goes wrong"
     ACTION_UPDATES -> updateSummary(UpdateWatch.ui, version, UpdateWatch.waitingVersion)
     else -> ""
@@ -439,5 +472,5 @@ private fun LogSharePanel(share: LogShareUi, onDone: () -> Unit) {
     }
 }
 
-/** A setting's card: room for its name and a two-line note. */
-private val SETTING_CARD = 84.dp
+/** A setting's card at its shortest: a name and one line of note. */
+private val SETTING_CARD = 68.dp

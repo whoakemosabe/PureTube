@@ -144,11 +144,12 @@ internal fun TvMenuRow(
                 }
             }
             Column(Modifier.weight(1f)) {
+                // A long name goes onto a second line rather than ending in "…", so every setting reads in full.
                 Text(label, style = MaterialTheme.typography.titleMedium,
-                    fontWeight = if (checked || focused) FontWeight.Bold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    fontWeight = if (checked || focused) FontWeight.Bold else FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (!summary.isNullOrBlank()) {
                     Text(summary, style = MaterialTheme.typography.bodyMedium, color = ink.copy(alpha = 0.7f),
-                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
                 }
             }
             if (trailing != null) {

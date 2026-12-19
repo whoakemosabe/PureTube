@@ -87,7 +87,7 @@ private class SampleSettings : TvSettingsStore {
 }
 
 @Composable
-private fun Browse(focus: String? = null, homeFirst: Int = 0, setup: TvBrowseModels.() -> Unit = {}) = ScreenshotHost {
+private fun Browse(focus: String? = null, homeFirst: Int = 0, settingsGroup: Int = 0, setup: TvBrowseModels.() -> Unit = {}) = ScreenshotHost {
     // Layoutlib never starts the lifecycle, so lists read before the first frame, not after it.
     val browse = remember {
         TvBrowseModels(CoroutineScope(Dispatchers.Unconfined), SampleSource(homeFirst)).apply {
@@ -102,7 +102,8 @@ private fun Browse(focus: String? = null, homeFirst: Int = 0, setup: TvBrowseMod
             }
         }
     }
-    TvTheme { androidx.compose.runtime.CompositionLocalProvider(LocalShownFocus provides focus) {
+    TvTheme { androidx.compose.runtime.CompositionLocalProvider(LocalShownFocus provides focus,
+        com.hhst.youtubelite.tv.browse.LocalSettingsGroup provides settingsGroup) {
         TvBrowse(
             browse = browse, link = TvLinkUiState(tvName = "Living room TV", code = "482913", listening = true, address = "192.168.1.40"),
             account = "Matt", accountPhoto = "sintel", settings = remember { SampleSettings() }, version = "1.1.53",
@@ -152,6 +153,16 @@ fun TvShortsScreenshot() = Browse { select(TvSection.Shorts) }
 @Preview(name = "TV", widthDp = 960, heightDp = 540)
 @Composable
 fun TvSettingsScreenshot() = Browse { select(TvSection.Settings) }
+
+@PreviewTest
+@Preview(name = "TV", widthDp = 960, heightDp = 540)
+@Composable
+fun TvSettingsPlaybackScreenshot() = Browse(settingsGroup = 2) { select(TvSection.Settings) }
+
+@PreviewTest
+@Preview(name = "TV", widthDp = 960, heightDp = 540)
+@Composable
+fun TvSettingsSponsorBlockScreenshot() = Browse(settingsGroup = 4) { select(TvSection.Settings) }
 
 @PreviewTest
 @Preview(name = "TV", widthDp = 960, heightDp = 540)

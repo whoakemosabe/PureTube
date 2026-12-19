@@ -80,6 +80,10 @@ fun VideoFrostSampler(
                 if (view != null && view.width > 0 && view.height > 0 && view.holder.surface?.isValid == true) {
                     val copy = Bitmap.createBitmap(FROST_WIDTH, FROST_HEIGHT, Bitmap.Config.ARGB_8888)
                     if (copyFrame(view, copy, handler)) {
+                        // Softened here, on the tiny copy, so the glass is evenly frosted on every TV and
+                        // phone: Modifier.blur does nothing before Android 12, and the stretched copy
+                        // then showed as hard light and dark blocks.
+                        softenFrame(copy)
                         val at = IntArray(2)
                         view.getLocationInWindow(at)
                         frost.show(copy.asImageBitmap(), IntRect(at[0], at[1], at[0] + view.width, at[1] + view.height))
@@ -100,6 +104,50 @@ private suspend fun copyFrame(view: SurfaceView, into: Bitmap, handler: Handler)
             PixelCopy.request(view, into, { result -> if (done.isActive) done.resume(result == PixelCopy.SUCCESS) }, handler)
         }.onFailure { if (done.isActive) done.resume(false) }
     }
+
+/**
+ * A light box blur of the small frame copy, in place: two passes over rows and columns with a
+ * [FROST_SOFTEN]-pixel radius. The copy is 96 x 54, so this costs next to nothing.
+ */
+internal fun softenFrame(bitmap: Bitmap, radius: Int = FROST_SOFTEN, passes: Int = 2) {
+    val w = bitmap.width
+    val h = bitmap.height
+    if (w == 0 || h == 0 || radius <= 0) return
+    val pixels = IntArray(w * h)
+    bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+    val spare = IntArray(w * h)
+    repeat(passes) {
+        boxPass(pixels, spare, w, h, radius, horizontal = true)
+        boxPass(spare, pixels, w, h, radius, horizontal = false)
+    }
+    bitmap.setPixels(pixels, 0, w, 0, 0, w, h)
+}
+
+/** One box-blur pass along rows or columns, from [src] into [dst]; edges repeat the last pixel. */
+internal fun boxPass(src: IntArray, dst: IntArray, w: Int, h: Int, radius: Int, horizontal: Boolean) {
+    val lines = if (horizontal) h else w
+    val length = if (horizontal) w else h
+    val span = 2 * radius + 1
+    for (line in 0 until lines) {
+        fun at(i: Int): Int {
+            val c = i.coerceIn(0, length - 1)
+            return src[if (horizontal) line * w + c else c * w + line]
+        }
+        var r = 0; var g = 0; var b = 0
+        for (i in -radius..radius) {
+            val p = at(i)
+            r += (p shr 16) and 0xFF; g += (p shr 8) and 0xFF; b += p and 0xFF
+        }
+        for (i in 0 until length) {
+            dst[if (horizontal) line * w + i else i * w + line] = (0xFF shl 24) or ((r / span) shl 16) or ((g / span) shl 8) or (b / span)
+            val out = at(i - radius)
+            val inn = at(i + radius + 1)
+            r += ((inn shr 16) and 0xFF) - ((out shr 16) and 0xFF)
+            g += ((inn shr 8) and 0xFF) - ((out shr 8) and 0xFF)
+            b += (inn and 0xFF) - (out and 0xFF)
+        }
+    }
+}
 
 /** A pane of frosted glass in [shape]: the blurred video behind it, a dark tint, a lit edge. */
 @Composable
@@ -124,7 +172,8 @@ fun FrostedPane(shape: Shape, modifier: Modifier = Modifier, content: @Composabl
                     frame,
                     dstOffset = IntOffset(video.left - at.x, video.top - at.y),
                     dstSize = IntSize(video.width, video.height),
-                    filterQuality = FilterQuality.Medium,
+                    // Bilinear: the softened copy stretches into smooth gradients, not blocks.
+                    filterQuality = FilterQuality.Low,
                 )
             }
             Box(Modifier.matchParentSize().background(FrostTint))
@@ -138,8 +187,10 @@ private const val FROST_WIDTH = 96
 private const val FROST_HEIGHT = 54
 private const val FROST_INTERVAL_MS = 200L
 private const val FROST_PAUSED_MS = 1_000L
-private val FROST_BLUR = 18.dp
+/** On Android 12 and up, a light extra blur on top of the softened copy. */
+private val FROST_BLUR = 8.dp
+private const val FROST_SOFTEN = 3
 /** Dark enough that white icons read over a bright, blurred sky. */
-private val FrostTint = Color(0x660C0E10)
+private val FrostTint = Color(0x9E0C0E10)
 private val FrostPlain = Color(0x73262A2E)
 private val FrostEdge = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.08f)))
