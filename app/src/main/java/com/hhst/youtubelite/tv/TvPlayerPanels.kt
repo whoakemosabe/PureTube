@@ -121,7 +121,7 @@ internal fun qualityRows(snapshot: PlaybackSnapshot) =
         snapshot.qualities.map { TvPanelRow(it, it, checked = it == snapshot.qualityLabel) }
 
 internal fun speedRows(snapshot: PlaybackSnapshot) =
-    PlayerUi.SpeedChoices.filter { it <= MAX_TV_SPEED }.map { TvPanelRow(it.toString(), speedLabel(it), checked = it == snapshot.speed) }
+    PlayerUi.SpeedChoices.map { TvPanelRow(it.toString(), speedLabel(it), checked = it == snapshot.speed) }
 
 internal fun captionRows(snapshot: PlaybackSnapshot) =
     listOf(TvPanelRow(OFF, "Off", checked = !snapshot.subtitleEnabled || snapshot.subtitleKey == null)) +
@@ -186,7 +186,6 @@ private const val DESCRIPTION_STEP = 240f
 internal const val AUTO = "auto"
 internal const val OFF = "off"
 internal const val LOOP = "loop"
-private const val MAX_TV_SPEED = 2f
 
 /**
  * A panel down the right of the player, like YouTube TV's settings sheet: a dark card that

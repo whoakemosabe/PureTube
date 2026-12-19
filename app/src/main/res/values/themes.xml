@@ -58,4 +58,10 @@
     <style name="Theme.App.Watch" parent="Theme.App.Home">
         <item name="android:windowDisablePreview">true</item>
     </style>
+
+    <!-- Player sheets and dialogs draw their own quick motion; the window adds none. -->
+    <style name="PlayerWindowBare">
+        <item name="android:windowEnterAnimation">@null</item>
+        <item name="android:windowExitAnimation">@null</item>
+    </style>
 </resources>

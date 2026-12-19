@@ -547,10 +547,11 @@ private fun PlayerScreen(
         // The last panel stays drawn while it fades out.
         var shownPanel by remember { mutableStateOf<TvPanel?>(null) }
         if (panel != null) shownPanel = panel
+        // Same timing as the phone's choice sheets: in at 140 ms, out at 100 ms.
         AnimatedVisibility(
             visible = panel != null,
-            enter = fadeIn(tween(FADE_IN_MS)),
-            exit = fadeOut(tween(FADE_OUT_MS)),
+            enter = fadeIn(tween(PANEL_IN_MS)) + androidx.compose.animation.slideInHorizontally(tween(PANEL_IN_MS)) { it / 10 },
+            exit = fadeOut(tween(PANEL_OUT_MS)),
         ) {
           shownPanel?.let { open ->
             PlayerPanel(open, panelOrigin, snapshot, video, sleep, engine, player, statsVisible, settingsReturn, chatState, captionStyle, captions::set,
@@ -1548,6 +1549,8 @@ private const val NOTICE_MS = 3_000L
 private val RELATED_PEEK = 32.dp
 private const val STATS = "stats"
 private const val FADE_IN_MS = 150
+private const val PANEL_IN_MS = com.hhst.youtubelite.player.surface.ChoiceMotion.ENTER_MS
+private const val PANEL_OUT_MS = com.hhst.youtubelite.player.surface.ChoiceMotion.EXIT_MS
 private const val SCRUB_SETTLE_MS = 650L
 private const val SCRUB_HOLD_MS = 400L
 private val PREVIEW_WIDTH = 240.dp

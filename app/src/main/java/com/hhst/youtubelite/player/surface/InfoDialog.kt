@@ -70,27 +70,16 @@ internal fun <T> OptionDialog(
     fullscreen: Boolean = false,
     tag: String = "player-dialog-options",
     header: (@Composable () -> Unit)? = null,
-) {
-    val haptic = com.hhst.youtubelite.ui.design.rememberHapticAction()
-    PlayerModalDialog(onDismiss, fullscreen, tag) {
-        header?.invoke()
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
-            rows.forEach { row ->
-                val selectedRow = row.value == selected
-                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    .selectable(selected = selectedRow, enabled = row.enabled, role = Role.RadioButton) { if (!selectedRow) haptic(); onPick(row.value) }
-                    .padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(row.label, Modifier.weight(1f), fontSize = 14.sp, lineHeight = 20.sp,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (row.enabled) 1f else 0.38f))
-                    Spacer(Modifier.size(12.dp))
-                    if (selectedRow) Icon(painterResource(R.drawable.ic_check), null,
-                        Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurface)
-                    else Spacer(Modifier.size(24.dp))
-                }
-            }
-        }
-    }
-}
+) = PlayerChoiceSheet(
+    title = title,
+    rows = rows,
+    selected = selected,
+    onPick = onPick,
+    onDismiss = onDismiss,
+    fullscreen = fullscreen,
+    tag = tag,
+    header = header,
+)
 
 @Composable
 internal fun InfoDialog(state: PlayerUiState, onDismiss: () -> Unit, onCopyHint: (String) -> Unit) {
@@ -221,7 +210,7 @@ internal fun SpeedStepper(speed: Float, onSpeed: (Float) -> Unit) {
 
 @Composable
 private fun SpeedStepButton(symbol: String, description: String, enabled: Boolean, onClick: () -> Unit) {
-    Box(Modifier.size(48.dp).clip(CircleShape)
+    Box(Modifier.size(48.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
         .clickable(enabled = enabled, role = Role.Button, onClickLabel = description, onClick = onClick)
         .semantics { contentDescription = description },
         contentAlignment = Alignment.Center) {

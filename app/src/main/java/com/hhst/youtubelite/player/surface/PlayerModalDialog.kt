@@ -15,20 +15,18 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import com.hhst.youtubelite.ui.theme.AppStyle
 
 @Composable
@@ -40,18 +38,16 @@ internal fun PlayerModalDialog(
 ) {
     Dialog(onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        val view = LocalView.current
-        SideEffect {
-            val window = (view.parent as? DialogWindowProvider)?.window
-            if (fullscreen && window != null) {
-                WindowCompat.getInsetsController(window, view).apply {
-                    systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                    hide(WindowInsetsCompat.Type.systemBars())
-                }
-            }
+        BarePlayerWindow(fullscreen)
+        // Our own quick fade replaces the platform's slower fade-and-zoom.
+        val motion = com.hhst.youtubelite.ui.design.LocalMotionScale.current
+        val shown = remember { androidx.compose.animation.core.Animatable(if (motion > 0f) 0f else 1f) }
+        LaunchedEffect(Unit) {
+            shown.animateTo(1f, androidx.compose.animation.core.tween(
+                com.hhst.youtubelite.ui.design.motionDuration(ChoiceMotion.ENTER_MS, motion)))
         }
-        Box(Modifier.fillMaxSize()) {
-            Box(Modifier.matchParentSize().testTag("player-dialog-scrim")
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown.value }) {
+            Box(Modifier.matchParentSize().background(com.hhst.youtubelite.ui.design.DesignTokens.MenuScrim).testTag("player-dialog-scrim")
                 .pointerInput(onDismiss) { detectTapGestures { onDismiss() } })
             BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(24.dp),
                 contentAlignment = Alignment.Center) {

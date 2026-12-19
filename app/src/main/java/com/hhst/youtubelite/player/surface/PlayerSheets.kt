@@ -85,6 +85,8 @@ internal class OptionRow<T>(
     val value: T?,
     val label: String,
     val enabled: Boolean = true,
+    /** Small grey text after the label, e.g. the quality Auto is playing right now. */
+    val detail: String? = null,
 )
 
 @Composable
@@ -251,7 +253,8 @@ fun PlayerDialogHost(
         )
         PlayerDialog.Quality -> OptionDialog(
             title = stringResource(R.string.player_info_quality),
-            rows = listOf(OptionRow<String>(null, stringResource(R.string.player_quality_auto))) +
+            rows = listOf(OptionRow<String>(null, stringResource(R.string.player_quality_auto),
+                detail = state.activeQuality.takeIf { state.qualityLabel == null })) +
                 state.qualities.map { OptionRow(it, it) },
             selected = state.qualityLabel,
             onPick = { callbacks.onQuality(it); onDismiss() },
