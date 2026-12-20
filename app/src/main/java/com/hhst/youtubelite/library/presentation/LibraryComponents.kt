@@ -68,18 +68,18 @@ internal fun LibraryMessageCard(title: String, message: String, tag: String, act
 internal fun LibrarySkeleton(tag: String) {
     Column(Modifier.fillMaxSize().testTag(tag).clearAndSetSemantics {}.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).background(DesignTokens.Ghost, CircleShape))
+            Box(Modifier.size(40.dp).skeleton(CircleShape))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(160.dp, 16.dp).background(DesignTokens.Ghost, RoundedCornerShape(2.dp)))
-                Box(Modifier.size(120.dp, 16.dp).background(DesignTokens.Ghost, RoundedCornerShape(2.dp)))
+                Box(Modifier.size(160.dp, 16.dp).skeleton(com.hhst.youtubelite.ui.design.SkeletonShapes.Text))
+                Box(Modifier.size(120.dp, 16.dp).skeleton(com.hhst.youtubelite.ui.design.SkeletonShapes.Text))
             }
         }
         repeat(4) {
-            Box(Modifier.fillMaxWidth().height(48.dp).background(DesignTokens.Ghost, RoundedCornerShape(8.dp)))
+            Box(Modifier.fillMaxWidth().height(48.dp).skeleton(com.hhst.youtubelite.ui.design.SkeletonShapes.Control))
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            repeat(3) { Box(Modifier.weight(1f).aspectRatio(16f / 9).background(DesignTokens.Ghost, RoundedCornerShape(12.dp))) }
+            repeat(3) { Box(Modifier.weight(1f).aspectRatio(16f / 9).skeleton(RoundedCornerShape(12.dp))) }
         }
     }
 }

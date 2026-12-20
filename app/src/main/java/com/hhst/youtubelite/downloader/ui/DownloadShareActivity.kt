@@ -1,5 +1,7 @@
 package com.hhst.youtubelite.downloader.ui
 
+import com.hhst.youtubelite.ui.showMessage
+
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
@@ -64,7 +66,7 @@ class DownloadShareActivity : Activity() {
             intent.dataString,
         )
         if (target == null) {
-            Toast.makeText(this, R.string.share_no_link_found, Toast.LENGTH_SHORT).show()
+            this.showMessage(R.string.share_no_link_found)
             finish()
             return
         }

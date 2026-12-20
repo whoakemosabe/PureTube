@@ -1,5 +1,7 @@
 package com.hhst.youtubelite.share
 
+import com.hhst.youtubelite.ui.showMessage
+
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -80,7 +82,7 @@ class ShareGateway(
             return false
         }
         lastCopiedUrl = url
-        Toast.makeText(activity, R.string.link_copied, Toast.LENGTH_SHORT).show()
+        activity.showMessage(R.string.link_copied)
         return true
     }
 }

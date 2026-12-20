@@ -51,6 +51,7 @@ fun <T> SelectField(
     val palette = LocalAppColors.current
     val dark = palette.dark
     val select by rememberUpdatedState(onSelect)
+    val pick = rememberHapticAction()
     Box {
         Row(
             Modifier.width(width.dp).height(chipHeight).testTag(tag)
@@ -86,6 +87,7 @@ fun <T> SelectField(
             val dialog = AlertDialog.Builder(pickerContext)
                 .setSingleChoiceItems(adapter, options.indexOf(selected)) { picker, index ->
                     expanded = false
+                    pick()
                     select(options[index])
                     picker.dismiss()
                 }

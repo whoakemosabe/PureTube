@@ -368,7 +368,7 @@ internal fun LibraryAppendRow(append: com.hhst.youtubelite.home.domain.AppendSta
         com.hhst.youtubelite.home.domain.AppendState.Loading -> Row(
             Modifier.fillMaxWidth().padding(vertical = 12.dp).testTag("library-append-loading"),
             horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            com.hhst.youtubelite.home.presentation.LoadingSpinner()
+            com.hhst.youtubelite.ui.design.SkeletonCards(2, wide = true)
         }
         com.hhst.youtubelite.home.domain.AppendState.Failed -> Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testTag("library-append-failed"),

@@ -492,6 +492,7 @@ private fun ChannelSortChips(
     selected: ChannelSortOption,
     onSelect: (ChannelSortOption) -> Unit,
 ) {
+    val pick = com.hhst.youtubelite.ui.design.rememberHapticAction()
     Column {
         Row(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp)
@@ -501,9 +502,9 @@ private fun ChannelSortChips(
             ChannelSortOption.entries.forEach { option ->
                 Box(
                     Modifier.defaultMinSize(minHeight = ChannelLayout.FilterChipHeight.dp)
-                        .clip(CircleShape)
+                        .clip(DesignTokens.ControlShape)
                         .background(if (option == selected) DesignTokens.Ink else DesignTokens.Surface)
-                        .clickable(role = Role.RadioButton) { onSelect(option) }
+                        .clickable(role = Role.RadioButton) { if (option != selected) pick(); onSelect(option) }
                         .padding(horizontal = 12.dp)
                         .testTag("channel-${tab.name.lowercase()}-sort-${option.name.lowercase()}"),
                     contentAlignment = Alignment.Center,

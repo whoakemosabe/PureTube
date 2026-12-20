@@ -1,5 +1,7 @@
 package com.hhst.youtubelite.settings
 
+import com.hhst.youtubelite.ui.showMessage
+
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -56,8 +58,7 @@ class AdvancedActivity : com.hhst.youtubelite.ui.NativeActivity() {
                     onChoose = { key, value -> extensionManager.setChoice(key, value) },
                     onClearSearchHistory = {
                         get<com.hhst.youtubelite.data.media.ContentRepositories>().suggestions.clear()
-                        android.widget.Toast.makeText(this@AdvancedActivity, R.string.settings_search_history_cleared,
-                            android.widget.Toast.LENGTH_SHORT).show()
+                        this@AdvancedActivity.showMessage(R.string.settings_search_history_cleared)
                     },
                     onBack = { finish() },
                     onOpenData = { data = true },

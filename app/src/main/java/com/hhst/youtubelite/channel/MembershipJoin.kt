@@ -1,5 +1,7 @@
 package com.hhst.youtubelite.channel
 
+import com.hhst.youtubelite.ui.showMessage
+
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -31,7 +33,7 @@ object MembershipJoin {
         val url = membershipJoinUrl(channelId)
         val app = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE).setPackage(YOUTUBE_APP)
         val opened = start(context, app) || start(context, LinkHandling.browserIntent(context, url))
-        if (!opened) Toast.makeText(context, R.string.channel_join_failed, Toast.LENGTH_SHORT).show()
+        if (!opened) context.showMessage(R.string.channel_join_failed)
     }
 
     private fun start(context: Context, intent: Intent): Boolean = try {

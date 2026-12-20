@@ -1,5 +1,7 @@
 package com.hhst.youtubelite.tv.browse
 
+import com.hhst.youtubelite.ui.showMessage
+
 import com.hhst.youtubelite.tv.pickedMark
 
 import androidx.compose.ui.draw.drawWithContent
@@ -271,7 +273,7 @@ internal fun SettingsSection(
         }
         ACTION_CLEAR_SEARCH -> {
             settings.clearSearchHistory()
-            android.widget.Toast.makeText(context, "Search history cleared", android.widget.Toast.LENGTH_SHORT).show()
+            context.showMessage("Search history cleared")
         }
         else -> {
             // A newer version opens its panel, even one closed with Not now before.

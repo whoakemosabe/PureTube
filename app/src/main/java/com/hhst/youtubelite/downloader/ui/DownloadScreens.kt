@@ -1,4 +1,6 @@
 package com.hhst.youtubelite.downloader.ui
+
+import com.hhst.youtubelite.ui.showMessage
 import com.hhst.youtubelite.ui.design.CollapsingAppBar
 import com.hhst.youtubelite.ui.design.rememberAppBarCollapseState
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -168,7 +170,7 @@ fun DownloadManagerScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize().nestedScroll(appBar.connection),
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbar) },
+        snackbarHost = { SnackbarHost(snackbar) { com.hhst.youtubelite.ui.design.SlabSnackbar(it) } },
         topBar = {
             CollapsingAppBar(appBar) { TopAppBar(
                 expandedHeight = settingsAppBarHeight(),
@@ -672,5 +674,5 @@ private fun shareUri(context: Context, uri: String?, title: String) {
 private fun copyId(context: Context, videoId: String) {
     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     cm.setPrimaryClip(ClipData.newPlainText("videoId", videoId))
-    Toast.makeText(context, context.getString(R.string.copied), Toast.LENGTH_SHORT).show()
+    context.showMessage(context.getString(R.string.copied))
 }

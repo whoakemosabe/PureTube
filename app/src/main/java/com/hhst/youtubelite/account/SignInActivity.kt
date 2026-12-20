@@ -1,5 +1,7 @@
 package com.hhst.youtubelite.account
 
+import com.hhst.youtubelite.ui.showMessage
+
 import com.hhst.youtubelite.ui.noticeText
 import androidx.compose.ui.res.stringResource
 import android.content.Intent
@@ -147,8 +149,7 @@ class SignInActivity : com.hhst.youtubelite.ui.NativeActivity() {
                     // The code is on the clipboard before the browser opens, ready to paste.
                     clipboard.setText(AnnotatedString(state.userCode))
                     // Android 13+ confirms clipboard copies itself.
-                    if (android.os.Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(this@SignInActivity,
-                        R.string.sign_in_code_copied, android.widget.Toast.LENGTH_SHORT).show()
+                    if (android.os.Build.VERSION.SDK_INT < 33) this@SignInActivity.showMessage(R.string.sign_in_code_copied)
                     openBrowser(state.verificationUrl)
                 },
                 // Action is the theme's ink (white on the dark themes), so the label takes OnAction:
@@ -214,8 +215,7 @@ class SignInActivity : com.hhst.youtubelite.ui.NativeActivity() {
             Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE).setPackage(it)
         }
         if (intent == null || runCatching { startActivity(intent) }.isFailure) {
-            android.widget.Toast.makeText(this, R.string.sign_in_no_browser,
-                android.widget.Toast.LENGTH_LONG).show()
+            this.showMessage(R.string.sign_in_no_browser)
         }
     }
 }

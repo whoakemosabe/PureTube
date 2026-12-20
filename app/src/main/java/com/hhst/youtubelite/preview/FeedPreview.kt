@@ -121,9 +121,15 @@ class FeedPreview(
         }
     }
 
-    /** Plays [videoId]'s preview, replacing any other. */
-    fun request(videoId: String, owner: Any? = null) {
-        if (videoId == requested || mainBusy || !allowed()) return
+    /**
+     * Plays [videoId]'s preview, replacing any other. [explicit] is a preview the user asked for
+     * (holding a card opens its menu with the video playing): it plays on mobile data too, but
+     * never with previews off or Data saver on.
+     */
+    fun request(videoId: String, owner: Any? = null, explicit: Boolean = false) {
+        if (mainBusy || !(if (explicit) enabled else allowed())) return
+        // The same video already playing for a card moves to the asker's view as it is.
+        if (videoId == requested) { if (explicit) this.owner = owner; return }
         stop()
         this.owner = owner
         requested = videoId

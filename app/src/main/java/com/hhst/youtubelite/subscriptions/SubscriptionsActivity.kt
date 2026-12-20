@@ -224,10 +224,12 @@ class SubscriptionsActivity : com.hhst.youtubelite.ui.ContentActivity() {
                         subscriptionsViewModel.onAction(SubscriptionsAction.MenuSelected(menuActions[index]))
                     },
                     paneTitle = stringResource(R.string.ui_video_actions),
+                    preview = target?.let { com.hhst.youtubelite.ui.design.HoldPreview(it.id, it.title,
+                        listOf(it.author, it.metadata).filter(String::isNotBlank).joinToString(" · "), it.artwork) },
                     header = if (state.menuLoading || state.menuFailed) ({
                         Box(Modifier.fillMaxSize().height(48.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
                             if (state.menuLoading) Box(Modifier.testTag("subscriptions-menu-loading")) {
-                                com.hhst.youtubelite.home.presentation.LoadingSpinner()
+                                com.hhst.youtubelite.ui.design.SkeletonLine()
                             } else com.hhst.youtubelite.ui.design.AppText(
                                 androidx.compose.ui.res.stringResource(com.hhst.youtubelite.R.string.retry),
                                 size = 14, line = 20,

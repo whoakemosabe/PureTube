@@ -247,6 +247,9 @@ class YouActivity : com.hhst.youtubelite.ui.ContentActivity() {
                         youViewModel.onAction(LibraryAction.MenuSelected(com.hhst.youtubelite.library.domain.HistoryMenuAction.entries[index]))
                     },
                     paneTitle = stringResource(R.string.ui_history_actions),
+                    preview = (state.content as? LibraryContent.Ready)?.page?.history
+                        ?.firstOrNull { it.videoId == (state.overlay as LibraryOverlay.Menu).videoId }
+                        ?.let { com.hhst.youtubelite.library.presentation.holdPreviewOf(it) },
                 )
             }
             if (showSwitchSheet) {

@@ -1,5 +1,7 @@
 package com.hhst.youtubelite.settings
 
+import com.hhst.youtubelite.ui.showMessage
+
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -78,8 +80,7 @@ class SettingsActivity : com.hhst.youtubelite.ui.NativeActivity() {
                 },
                 onOpenYoutubeSettings = {
                     runCatching { startActivity(LinkHandling.browserIntent(this@SettingsActivity, LinkHandling.YOUTUBE_SETTINGS_URL)) }
-                        .onFailure { android.widget.Toast.makeText(this@SettingsActivity,
-                            com.hhst.youtubelite.R.string.application_not_found, android.widget.Toast.LENGTH_SHORT).show() }
+                        .onFailure { this@SettingsActivity.showMessage(com.hhst.youtubelite.R.string.application_not_found) }
                 },
                 onNavigate = { page = it.argument },
                 onToggle = { key, enabled ->

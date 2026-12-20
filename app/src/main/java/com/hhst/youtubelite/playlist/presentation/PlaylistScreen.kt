@@ -161,7 +161,11 @@ Row(Modifier.fillMaxWidth().height(48.dp).background(if (neutralToolbar) DesignT
                         PlaylistVideoAction.Save -> AppIcon.Bookmark
                     }, stringResource(it.labelResource), "playlist-video-action-${it.name}", if (it == PlaylistVideoAction.WatchLater) 16.dp else null) },
                     { onAction(PlaylistAction.CloseOverlay) }, { onAction(PlaylistAction.VideoMenuAction(PlaylistVideoAction.entries[it])) },
-                    tag = "playlist-video-menu", paneTitle = stringResource(R.string.ui_video_actions))
+                    tag = "playlist-video-menu", paneTitle = stringResource(R.string.ui_video_actions),
+                    preview = (state.content as? PlaylistContent.Ready)?.page?.entries
+                        ?.firstOrNull { it.id == (state.overlay as PlaylistOverlay.VideoMenu).entryId }
+                        ?.let { com.hhst.youtubelite.ui.design.HoldPreview(it.videoId, it.title,
+                            listOf(it.channel, it.views, it.age).filter(String::isNotBlank).joinToString(" · "), it.artwork) })
             }
         }
     }
@@ -352,7 +356,7 @@ private fun PlaylistAppendRow(state: PlaylistUiState, onAction: (PlaylistAction)
         state.append == com.hhst.youtubelite.home.domain.AppendState.Loading -> Row(
             Modifier.fillMaxWidth().padding(top = 12.dp).testTag("playlist-append-loading"),
             horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            com.hhst.youtubelite.home.presentation.LoadingSpinner()
+            com.hhst.youtubelite.ui.design.SkeletonCards(2, wide = true)
         }
         state.append == com.hhst.youtubelite.home.domain.AppendState.Failed -> Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testTag("playlist-append-failed"),
@@ -391,14 +395,14 @@ private fun PlaylistSkeleton(width: Float) {
     val coverHeight = if (wide) PlaylistLayout.coverHeight(width) else coverWidth * 9f / 16f
     val headerHeight = if (wide) maxOf(coverHeight + 32f, 206f) else coverHeight + if (PlaylistLayout.largeText(width)) 214f else 216f
     val cover: @Composable () -> Unit = {
-        Box(Modifier.size(coverWidth.dp, coverHeight.dp).background(DesignTokens.Ghost, RoundedCornerShape(8.dp)).testTag("playlist-loading-cover"))
+        Box(Modifier.size(coverWidth.dp, coverHeight.dp).skeleton(com.hhst.youtubelite.ui.design.SkeletonShapes.Control).testTag("playlist-loading-cover"))
     }
     val details: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.fillMaxWidth(0.8f).height(if (PlaylistLayout.largeText(width)) 36.dp else 24.dp).background(DesignTokens.Ghost))
-            Box(Modifier.fillMaxWidth(0.55f).height(12.dp).background(DesignTokens.Ghost))
-            Box(Modifier.fillMaxWidth(0.7f).height(12.dp).background(DesignTokens.Ghost))
-            Box(Modifier.width(108.dp).height(40.dp).background(DesignTokens.Ghost, CircleShape))
+            Box(Modifier.fillMaxWidth(0.8f).height(if (PlaylistLayout.largeText(width)) 36.dp else 24.dp).skeleton())
+            Box(Modifier.fillMaxWidth(0.55f).height(12.dp).skeleton())
+            Box(Modifier.fillMaxWidth(0.7f).height(12.dp).skeleton())
+            Box(Modifier.width(108.dp).height(40.dp).skeleton(com.hhst.youtubelite.ui.design.SkeletonShapes.Control))
         }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("playlist-loading").clearAndSetSemantics {}) {
@@ -415,8 +419,8 @@ private fun PlaylistSkeleton(width: Float) {
         }
         repeat(3) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Box(Modifier.size(160.dp, 90.dp).background(DesignTokens.Ghost, RoundedCornerShape(8.dp)))
-                Box(Modifier.padding(start = 12.dp).weight(1f).height(16.dp).background(DesignTokens.Ghost))
+                Box(Modifier.size(160.dp, 90.dp).skeleton(com.hhst.youtubelite.ui.design.SkeletonShapes.Control))
+                Box(Modifier.padding(start = 12.dp).weight(1f).height(16.dp).skeleton())
             }
         }
     }

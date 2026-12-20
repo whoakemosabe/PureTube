@@ -1,5 +1,7 @@
 package com.hhst.youtubelite.player.service
 
+import com.hhst.youtubelite.ui.showMessage
+
 import com.hhst.youtubelite.diagnostics.AppLog
 
 import android.Manifest
@@ -18,8 +20,7 @@ object NotificationPermission {
         }
         // After one "Don't allow" Android wants a reason before asking again.
         if (activity.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
-            android.widget.Toast.makeText(activity, com.hhst.youtubelite.R.string.notification_permission_reason,
-                android.widget.Toast.LENGTH_LONG).show()
+            activity.showMessage(com.hhst.youtubelite.R.string.notification_permission_reason)
         }
         AppLog.event(AppLog.Category.APP, "notification_permission_requested")
         activity.requestPermissions(

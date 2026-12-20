@@ -208,6 +208,7 @@ private fun ChapterRow(
     onSeek: (Long, String) -> Unit,
     onPreview: () -> Unit,
 ) {
+    val pick = com.hhst.youtubelite.ui.design.rememberHapticAction()
     val startMs = chapter.startSeconds * 1000L
     val title = chapter.title.ifBlank { stringResource(R.string.chapters) }
     Row(
@@ -226,7 +227,7 @@ private fun ChapterRow(
                 },
             )
             .clip(RoundedCornerShape(12.dp))
-            .combinedClickable(onClick = { onSeek(startMs, title) }, onLongClick = onPreview)
+            .combinedClickable(onClick = { pick(); onSeek(startMs, title) }, onLongClick = onPreview)
             .heightIn(min = 44.dp)
             .padding(horizontal = 12.dp, vertical = 6.dp)
             .testTag("chapter-row-${chapter.startSeconds}"),

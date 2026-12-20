@@ -1,5 +1,7 @@
 package com.hhst.youtubelite.player.surface
 
+import com.hhst.youtubelite.ui.showMessage
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.widget.Toast
@@ -46,7 +48,7 @@ internal fun CastFailureDialog(report: CastFailureReport, onDismiss: () -> Unit)
             AppTextButton(onClick = {
                 context.getSystemService(ClipboardManager::class.java)
                     ?.setPrimaryClip(ClipData.newPlainText(title, report.text))
-                Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
+                context.showMessage(copied)
             }, modifier = Modifier.testTag("cast-failure-copy")) { Text(stringResource(R.string.copy_all)) }
         },
         dismissButton = {

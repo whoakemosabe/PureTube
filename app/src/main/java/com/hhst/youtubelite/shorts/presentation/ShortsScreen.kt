@@ -1,5 +1,7 @@
 package com.hhst.youtubelite.shorts.presentation
 
+import com.hhst.youtubelite.ui.design.skeleton
+
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
@@ -72,21 +74,20 @@ fun ShortsScreen(state: ShortsUiState, onAction: (ShortsAction) -> Unit, modifie
 
 @Composable
 private fun ShortsSkeleton() {
-    val ghost = Color(0xFF272727)
     Box(Modifier.fillMaxSize().background(Color.Black).testTag("shorts-skeleton").clearAndSetSemantics {}
         .windowInsetsPadding(WindowInsets.safeDrawing)) {
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 16.dp, end = 80.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(36.dp).background(ghost, CircleShape))
-                Box(Modifier.width(112.dp).height(16.dp).background(ghost, RoundedCornerShape(4.dp)))
+                Box(Modifier.size(36.dp).skeleton(CircleShape))
+                Box(Modifier.width(112.dp).height(16.dp).skeleton(com.hhst.youtubelite.ui.design.SkeletonShapes.Text))
             }
-            Box(Modifier.fillMaxWidth().height(16.dp).background(ghost, RoundedCornerShape(4.dp)))
-            Box(Modifier.fillMaxWidth(0.65f).height(16.dp).background(ghost, RoundedCornerShape(4.dp)))
+            Box(Modifier.fillMaxWidth().height(16.dp).skeleton(com.hhst.youtubelite.ui.design.SkeletonShapes.Text))
+            Box(Modifier.fillMaxWidth(0.65f).height(16.dp).skeleton(com.hhst.youtubelite.ui.design.SkeletonShapes.Text))
         }
         Column(Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp)) {
-            repeat(4) { Box(Modifier.size(40.dp).background(ghost, CircleShape)) }
+            repeat(4) { Box(Modifier.size(40.dp).skeleton(CircleShape)) }
         }
     }
 }

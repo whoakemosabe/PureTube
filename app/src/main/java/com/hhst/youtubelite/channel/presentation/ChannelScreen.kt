@@ -1035,32 +1035,32 @@ private fun ChannelSkeleton(width: Float) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("channel-skeleton").clearAndSetSemantics {}) {
         Spacer(Modifier.height(ChannelLayout.HeaderTopGap.dp))
         Box(Modifier.padding(horizontal = ChannelLayout.PageInset.dp)
-            .fillMaxWidth().height(bannerHeight).background(DesignTokens.Ghost))
+            .fillMaxWidth().height(bannerHeight).skeleton())
         Spacer(Modifier.height(ChannelLayout.HeaderTopGap.dp + 8.dp))
         Row(Modifier.padding(horizontal = ChannelLayout.PageInset.dp)) {
-            Box(Modifier.size(ChannelLayout.avatarSize(width).dp).background(DesignTokens.Ghost, CircleShape))
+            Box(Modifier.size(ChannelLayout.avatarSize(width).dp).skeleton(CircleShape))
             Spacer(Modifier.width(ChannelLayout.PageInset.dp))
             Column(Modifier.weight(1f).padding(top = 8.dp)) {
-                Box(Modifier.widthIn(max = 180.dp).fillMaxWidth().height(24.dp).background(DesignTokens.Ghost, RoundedCornerShape(2.dp)))
+                Box(Modifier.widthIn(max = 180.dp).fillMaxWidth().height(24.dp).skeleton(com.hhst.youtubelite.ui.design.SkeletonShapes.Text))
                 Spacer(Modifier.height(10.dp))
-                Box(Modifier.fillMaxWidth(0.85f).height(18.dp).background(DesignTokens.Ghost, RoundedCornerShape(2.dp)))
+                Box(Modifier.fillMaxWidth(0.85f).height(18.dp).skeleton(com.hhst.youtubelite.ui.design.SkeletonShapes.Text))
                 Spacer(Modifier.height(6.dp))
-                Box(Modifier.fillMaxWidth(0.7f).height(18.dp).background(DesignTokens.Ghost, RoundedCornerShape(2.dp)))
+                Box(Modifier.fillMaxWidth(0.7f).height(18.dp).skeleton(com.hhst.youtubelite.ui.design.SkeletonShapes.Text))
             }
         }
         repeat(3) { index ->
             Row(Modifier.height(ChannelLayout.VideoRowHeight.dp).padding(horizontal = ChannelLayout.ListRowInset.dp)) {
                 Box(Modifier.padding(top = 12.dp)
                     .size(ChannelLayout.ThumbnailWidth.dp, ChannelLayout.ThumbnailHeight.dp)
-                    .background(DesignTokens.Ghost, RoundedCornerShape(ChannelLayout.ThumbnailRadius.dp))
+                    .skeleton(RoundedCornerShape(ChannelLayout.ThumbnailRadius.dp))
                     .testTag("skeleton-thumb-$index"))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f).padding(top = 14.dp)) {
                     Box(Modifier.fillMaxWidth(0.8f).height(16.dp)
-                        .background(DesignTokens.Ghost, RoundedCornerShape(2.dp)))
+                        .skeleton(com.hhst.youtubelite.ui.design.SkeletonShapes.Text))
                     Spacer(Modifier.height(8.dp))
                     Box(Modifier.width(120.dp).height(16.dp)
-                        .background(DesignTokens.Ghost, RoundedCornerShape(2.dp)))
+                        .skeleton(com.hhst.youtubelite.ui.design.SkeletonShapes.Text))
                 }
             }
         }

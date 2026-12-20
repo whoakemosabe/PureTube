@@ -178,6 +178,8 @@ class HistoryActivity : com.hhst.youtubelite.ui.ContentActivity() {
                     onDismiss = { historyViewModel.onAction(LibraryAction.CloseOverlay) },
                     onSelect = { index -> historyViewModel.onAction(LibraryAction.MenuSelected(HistoryMenuAction.entries[index])) },
                     paneTitle = stringResource(R.string.ui_history_actions),
+                    preview = (state.content as? com.hhst.youtubelite.library.domain.HistoryContent.Ready)?.page?.entries
+                        ?.firstOrNull { it.videoId == (state.overlay as LibraryOverlay.Menu).videoId }?.let { com.hhst.youtubelite.library.presentation.holdPreviewOf(it) },
                 )
             }
             if (state.overlay == LibraryOverlay.ManageHistory && !state.confirmClear) {

@@ -54,6 +54,9 @@ fun PlayerTimeBar(
 ) {
     var dragging by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(0f) }
+    // A short tap you can feel each time the drag crosses a seek step (a chapter, or a tenth).
+    val tick = com.hhst.youtubelite.ui.design.rememberHapticAction(com.hhst.youtubelite.core.HapticsController.Event.GESTURE_THRESHOLD)
+    val currentChapters by androidx.compose.runtime.rememberUpdatedState(chapterStarts)
     val timeBarDescription = stringResource(R.string.player_time_bar)
     val announcedFraction = PlayerUi.progressFraction(positionState.value, durationMs)
     // The played part and the thumb follow the accent colour (Settings > Accent colour).
@@ -84,6 +87,7 @@ fun PlayerTimeBar(
                         fun fractionOf(x: Float) = (x / width).coerceIn(0f, 1f)
                         dragging = true
                         dragFraction = fractionOf(down.position.x)
+                        var step = seekStepIndex((dragFraction * durationMs).toLong(), durationMs, currentChapters)
                         // Preview follows the finger; the seek lands once on
                         // release — seeking per move event re-buffers.
                         onPreview((dragFraction * durationMs).toLong())
@@ -94,6 +98,8 @@ fun PlayerTimeBar(
                             if (change.positionChanged()) {
                                 dragFraction = fractionOf(change.position.x)
                                 onPreview((dragFraction * durationMs).toLong())
+                                val now = seekStepIndex((dragFraction * durationMs).toLong(), durationMs, currentChapters)
+                                if (now != step) { step = now; tick() }
                                 change.consume()
                             }
                             if (change.changedToUpIgnoreConsumed()) {
@@ -172,4 +178,15 @@ fun PlayerTimeBar(
             )
         }
     }
+}
+
+/**
+ * Which seek step [positionMs] is in, for the drag's haptic ticks: the chapter it falls in
+ * when the video has chapters, else which tenth of the video.
+ */
+internal fun seekStepIndex(positionMs: Long, durationMs: Long, chapterStarts: List<Long>): Int {
+    if (durationMs <= 0) return 0
+    val starts = chapterStarts.filter { it in 1 until durationMs }
+    return if (starts.isNotEmpty()) starts.count { it <= positionMs }
+    else ((positionMs.coerceIn(0, durationMs) * 10) / durationMs).toInt().coerceAtMost(9)
 }

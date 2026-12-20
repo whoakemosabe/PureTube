@@ -1,6 +1,7 @@
 package com.hhst.youtubelite.explore.presentation
 
 import com.hhst.youtubelite.ui.design.labelResource
+import com.hhst.youtubelite.ui.design.skeleton
 import com.hhst.youtubelite.ui.design.CollapsingAppBar
 import com.hhst.youtubelite.ui.design.rememberAppBarCollapseState
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -145,18 +146,18 @@ private fun ExploreSkeleton(width: Float) {
     Column(Modifier.fillMaxSize().testTag("explore-skeleton").clearAndSetSemantics {}) {
         repeat(2) {
             Box(Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp).width(160.dp).height(20.dp)
-                .clip(RoundedCornerShape(10.dp)).background(DesignTokens.Ghost))
+                .skeleton(RoundedCornerShape(10.dp)))
             LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(horizontal = 16.dp)) {
                 items(3) {
                     Column {
-                        Box(Modifier.width(cardWidth).aspectRatio(16f / 9).clip(RoundedCornerShape(12.dp)).background(DesignTokens.Ghost))
+                        Box(Modifier.width(cardWidth).aspectRatio(16f / 9).skeleton(RoundedCornerShape(12.dp)))
                         Row(Modifier.padding(top = 8.dp)) {
-                            Box(Modifier.size(36.dp).clip(CircleShape).background(DesignTokens.Ghost))
+                            Box(Modifier.size(36.dp).skeleton(CircleShape))
                             Spacer(Modifier.width(8.dp))
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Box(Modifier.width(180.dp).height(14.dp).clip(RoundedCornerShape(7.dp)).background(DesignTokens.Ghost))
-                                Box(Modifier.width(120.dp).height(12.dp).clip(RoundedCornerShape(6.dp)).background(DesignTokens.Ghost))
+                                Box(Modifier.width(180.dp).height(14.dp).skeleton(com.hhst.youtubelite.ui.design.SkeletonShapes.Text))
+                                Box(Modifier.width(120.dp).height(12.dp).skeleton(com.hhst.youtubelite.ui.design.SkeletonShapes.Text))
                             }
                         }
                     }
@@ -168,12 +169,13 @@ private fun ExploreSkeleton(width: Float) {
 
 @Composable
 private fun CategoryChips(selected: ExploreCategory, onAction: (ExploreAction) -> Unit) {
+    val pick = com.hhst.youtubelite.ui.design.rememberHapticAction()
     LazyRow(Modifier.fillMaxWidth().height(48.dp).testTag("explore-chips"), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
         listItems(ExploreCategory.entries) { category ->
             Box(Modifier.clip(RoundedCornerShape(8.dp))
                 .background(if (category == selected) DesignTokens.Ink else DesignTokens.Surface)
-                .selectable(category == selected, role = Role.Tab) { onAction(ExploreAction.SelectCategory(category)) }
+                .selectable(category == selected, role = Role.Tab) { if (category != selected) pick(); onAction(ExploreAction.SelectCategory(category)) }
                 .testTag("explore-chip-${category.name}")
                 .padding(horizontal = 12.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
                 AppText(stringResource(category.labelResource), size = 14, line = 20, weight = FontWeight.Medium,
@@ -243,7 +245,7 @@ private fun ShelfTail(index: Int, append: AppendState, nextKey: String?, paused:
     modifier: Modifier, onAction: (ExploreAction) -> Unit) {
     Box(modifier.testTag("explore-shelf-$index-tail"), contentAlignment = Alignment.Center) {
         when (append) {
-            AppendState.Loading -> CircularProgressIndicator(Modifier.size(24.dp), color = DesignTokens.Secondary, strokeWidth = 2.dp)
+            AppendState.Loading -> Box(Modifier.size(160.dp, 90.dp).skeleton(com.hhst.youtubelite.ui.design.SkeletonShapes.Control))
             AppendState.Failed -> Box(Modifier.clip(RoundedCornerShape(8.dp)).background(DesignTokens.Surface)
                 .clickable(role = Role.Button) { onAction(ExploreAction.LoadShelf(index)) }
                 .testTag("explore-shelf-$index-retry").padding(horizontal = 16.dp, vertical = 10.dp)) {
@@ -254,7 +256,7 @@ private fun ShelfTail(index: Int, append: AppendState, nextKey: String?, paused:
                     PillButton(stringResource(R.string.load_more)) { onAction(ExploreAction.LoadShelf(index)) }
                 } else {
                     LaunchedEffect(index, nextKey) { onAction(ExploreAction.AutomaticLoadShelf(index)) }
-                    CircularProgressIndicator(Modifier.size(24.dp), color = DesignTokens.Secondary, strokeWidth = 2.dp)
+                    Box(Modifier.size(160.dp, 90.dp).skeleton(com.hhst.youtubelite.ui.design.SkeletonShapes.Control))
                 }
             }
         }
@@ -266,8 +268,7 @@ private fun PageTail(append: AppendState, nextKey: String?, paused: Boolean, onA
     if (nextKey == null && append == AppendState.Idle) return
     Box(Modifier.fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
         when (append) {
-            AppendState.Loading -> CircularProgressIndicator(Modifier.size(24.dp).testTag("explore-tail-loading"),
-                color = DesignTokens.Secondary, strokeWidth = 2.dp)
+            AppendState.Loading -> com.hhst.youtubelite.ui.design.SkeletonCards(1, Modifier.testTag("explore-tail-loading"))
             AppendState.Failed -> Box(Modifier.testTag("explore-tail-retry")) {
                 PillButton(stringResource(R.string.retry)) { onAction(ExploreAction.LoadMore) }
             }

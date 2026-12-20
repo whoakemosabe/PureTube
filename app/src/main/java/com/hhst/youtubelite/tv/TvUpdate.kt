@@ -2,6 +2,10 @@ package com.hhst.youtubelite.tv
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,10 +46,13 @@ internal fun tvUpdateWaiting(): Boolean {
  * then Install. "Not now" hides it until the next version.
  */
 @Composable
-internal fun TvUpdatePanel() {
+internal fun TvUpdatePanel(
+    waiting: String? = UpdateWatch.waitingVersion,
+    ui: UpdateUi = UpdateWatch.ui,
+    progress: Float = UpdateWatch.progress,
+) {
     val context = LocalContext.current
-    val version = UpdateWatch.waitingVersion ?: return
-    val ui = UpdateWatch.ui
+    val version = waiting ?: return
     val main = remember { FocusRequester() }
     val close = {
         UpdateWatch.notNow()
@@ -59,60 +66,86 @@ internal fun TvUpdatePanel() {
     // Each step swaps the main button (Download, then Install): the new one takes focus.
     LaunchedEffect(ui::class) { requestFocusSoon(main) }
     BackHandler(onBack = close)
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
+    val card = com.hhst.youtubelite.ui.about.updateCardState(ui, progress)
+    val accent = com.hhst.youtubelite.ui.design.DesignTokens.Accent
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.7f)), contentAlignment = Alignment.Center) {
         Column(
             Modifier
-                .width(620.dp)
-                .background(Color(0xFF212121), TvSharp.Slab)
-                .padding(36.dp)
+                .width(760.dp)
+                .clip(TvSharp.Slab)
+                .background(TvSharp.SlabFill)
+                .border(TvSharp.EdgeStroke, TvSharp.Slab)
                 // The panel is in front of everything: the D-pad stays on its buttons, and
                 // nothing behind it can pull focus away, until it closes.
                 .focusProperties { onExit = { cancelFocusChange() } }
                 .focusGroup(),
         ) {
-            Text("Puretube $version is out", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = TvColors.Text)
-            Spacer(Modifier.height(14.dp))
-            val notes = when (ui) {
-                is UpdateUi.Available -> ui.release.notes
-                is UpdateUi.Downloading -> ui.release.notes
-                is UpdateUi.Ready -> ui.release.notes
-                else -> emptyList()
-            }
-            val behind = when (ui) {
-                is UpdateUi.Available -> ui.release.behind
-                is UpdateUi.Downloading -> ui.release.behind
-                is UpdateUi.Ready -> ui.release.behind
-                else -> 0
-            }
-            behindLine(behind)?.let {
-                Text(it, style = MaterialTheme.typography.titleMedium, color = TvColors.Text)
-                Spacer(Modifier.height(10.dp))
-            }
-            notes.take(MAX_NOTES).forEach { line ->
-                Text("• $line", style = MaterialTheme.typography.bodyLarge, color = TvColors.Muted, maxLines = 2)
-            }
-            when (ui) {
-                UpdateUi.Checking -> Text("Getting what's new…", style = MaterialTheme.typography.bodyLarge, color = TvColors.Muted)
-                is UpdateUi.Error -> Text(ui.message, style = MaterialTheme.typography.bodyLarge, color = TvColors.Text)
-                is UpdateUi.Ready -> ui.note?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = TvColors.Text) }
-                else -> {}
-            }
-            if (ui is UpdateUi.Downloading) {
-                Spacer(Modifier.height(18.dp))
-                Box(Modifier.fillMaxWidth().height(6.dp).background(Color.White.copy(alpha = 0.25f), RoundedCornerShape(3.dp))) {
-                    Box(Modifier.fillMaxWidth(UpdateWatch.progress.coerceIn(0f, 1f)).height(6.dp).background(TvColors.Red, RoundedCornerShape(3.dp)))
+            // The picture, as on the phone: the mark and the new version on a band of the accent.
+            Row(Modifier.fillMaxWidth().background(accent.copy(alpha = 0.16f)).padding(horizontal = 36.dp, vertical = 26.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(72.dp).clip(TvSharp.Slab).background(Color(0xFF0F0F0F)), contentAlignment = Alignment.Center) {
+                    com.hhst.youtubelite.ui.design.PuretubeMark(Modifier.size(44.dp))
+                }
+                Spacer(Modifier.width(20.dp))
+                Column {
+                    Text("Puretube $version", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = TvColors.Text)
+                    Text(com.hhst.youtubelite.ui.about.updateHeroLine(card?.behind ?: 0), style = MaterialTheme.typography.titleMedium, color = TvColors.Muted)
                 }
             }
-            Spacer(Modifier.height(26.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.padding(horizontal = 36.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                card?.notes?.take(MAX_NOTES)?.forEach { line ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(40.dp).clip(TvSharp.Control).background(accent.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                            com.hhst.youtubelite.ui.design.AppIcon(com.hhst.youtubelite.ui.about.updateNoteIcon(line), Modifier.size(22.dp), color = accent)
+                        }
+                        Spacer(Modifier.width(16.dp))
+                        Text(line, style = MaterialTheme.typography.bodyLarge, color = TvColors.Text, maxLines = 2)
+                    }
+                }
                 when (ui) {
-                    is UpdateUi.Available -> FrostPill("Download", { UpdateWatch.tap(context) }, Modifier.focusRequester(main))
-                    is UpdateUi.Ready -> FrostPill("Install", { UpdateWatch.tap(context) }, Modifier.focusRequester(main))
+                    UpdateUi.Checking -> Text("Getting what's new…", style = MaterialTheme.typography.bodyLarge, color = TvColors.Muted)
+                    is UpdateUi.Error -> Text(ui.message, style = MaterialTheme.typography.bodyLarge, color = TvColors.Text)
+                    is UpdateUi.Ready -> ui.note?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = TvColors.Text) }
+                    else -> {}
+                }
+            }
+            Row(Modifier.padding(start = 36.dp, end = 36.dp, bottom = 30.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                when (ui) {
+                    is UpdateUi.Available, is UpdateUi.Ready, is UpdateUi.Downloading -> TvProgressButton(card?.action ?: "Download",
+                        card?.progress, { UpdateWatch.tap(context) }, Modifier.focusRequester(main))
                     is UpdateUi.Error -> FrostPill("Try again", { UpdateWatch.bannerTap(context) }, Modifier.focusRequester(main))
                     else -> {}
                 }
-                FrostPill("Not now", close, if (ui is UpdateUi.Available || ui is UpdateUi.Ready || ui is UpdateUi.Error) Modifier else Modifier.focusRequester(main))
+                FrostPill("Not now", close,
+                    if (ui is UpdateUi.Available || ui is UpdateUi.Ready || ui is UpdateUi.Error) Modifier else Modifier.focusRequester(main))
             }
+        }
+    }
+}
+
+/**
+ * The panel's main button, squared like every TV control; while downloading, the accent fills
+ * it from the left. Focused it turns white, as the other buttons do.
+ */
+@Composable
+private fun TvProgressButton(label: String, progress: Float?, onClick: () -> Unit, modifier: Modifier) {
+    val accent = com.hhst.youtubelite.ui.design.DesignTokens.Accent
+    androidx.tv.material3.Surface(
+        onClick = { if (progress == null) onClick() },
+        modifier = modifier.height(PILL_HEIGHT).width(320.dp),
+        shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(TvSharp.Control),
+        colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
+            containerColor = if (progress != null) accent.copy(alpha = 0.25f) else accent,
+            contentColor = Color.White,
+            focusedContainerColor = if (progress != null) accent.copy(alpha = 0.25f) else TvColors.Focused,
+            focusedContentColor = if (progress != null) Color.White else TvColors.OnFocused,
+        ),
+        scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            if (progress != null) Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(progress).background(accent))
+            Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }

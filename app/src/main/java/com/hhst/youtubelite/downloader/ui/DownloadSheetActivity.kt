@@ -117,7 +117,7 @@ class DownloadSheetActivity : ComponentActivity() {
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .padding(16.dp),
-                    )
+                    ) { com.hhst.youtubelite.ui.design.SlabSnackbar(it) }
                 }
             } } }
         }

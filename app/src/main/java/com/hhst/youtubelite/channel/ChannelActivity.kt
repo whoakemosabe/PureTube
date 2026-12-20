@@ -179,7 +179,8 @@ class ChannelActivity : com.hhst.youtubelite.ui.ContentActivity() {
                     onSelect = { index ->
                         executor.execute(item, com.hhst.youtubelite.ui.MediaActionKind.entries[index])
                         itemMenu = null
-                    })
+                    },
+                    preview = com.hhst.youtubelite.ui.design.HoldPreview(item.id, item.title, item.author, item.artwork))
             }
         }
     }

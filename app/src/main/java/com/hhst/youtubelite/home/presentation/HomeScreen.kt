@@ -224,7 +224,7 @@ fun HomeScreen(state: HomeUiState, onAction: (HomeAction) -> Unit, modifier: Mod
                                 homeCards(visibleItems, currentWidth, state.live, onAction, postInteractions, layout)
                                 item(span = { GridItemSpan(maxLineSpan) }) {
                                     when (content.append) {
-                                        AppendState.Loading -> Box(Modifier.fillMaxWidth().padding(top = 80.dp, bottom = 12.dp), contentAlignment = Alignment.Center) { LoadingSpinner() }
+                                        AppendState.Loading -> Box(Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 12.dp), contentAlignment = Alignment.Center) { com.hhst.youtubelite.ui.design.SkeletonCards(1) }
                                         AppendState.Failed -> RetryRow(stringResource(R.string.ui_something_went_wrong_tap_to_retry)) { onAction(HomeAction.LoadNext) }
                                         AppendState.Idle -> if (content.page.nextKey != null && content.automaticPagingPaused) {
                                             Box(Modifier.fillMaxWidth().padding(vertical = 16.dp).testTag("home-load-more"), contentAlignment = Alignment.Center) {
@@ -398,6 +398,7 @@ private fun HomeBottomBar(signedIn: Boolean, onAction: (HomeAction) -> Unit, ava
 @Composable
 private fun ChipStrip(selected: String, chips: List<String>, catalog: Boolean, onAction: (HomeAction) -> Unit) {
     val extraHeight = with(LocalDensity.current) { (20.sp.toDp() - 20.dp).coerceAtLeast(0.dp) }
+    val pick = com.hhst.youtubelite.ui.design.rememberHapticAction()
     LazyRow(Modifier.fillMaxWidth().height(48.dp + extraHeight).testTag("home-chips"), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
         item {
@@ -410,7 +411,7 @@ private fun ChipStrip(selected: String, chips: List<String>, catalog: Boolean, o
         }
         items(chips) { chip ->
             Box(Modifier.widthIn(min = 48.dp).clip(DesignTokens.ControlShape).background(if (chip == selected) DesignTokens.Ink else DesignTokens.Surface)
-                .selectable(chip == selected, role = Role.Tab) { onAction(HomeAction.SelectChip(chip)) }.padding(horizontal = 12.dp, vertical = 6.dp),
+                .selectable(chip == selected, role = Role.Tab) { if (chip != selected) pick(); onAction(HomeAction.SelectChip(chip)) }.padding(horizontal = 12.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center) {
                 val label = if (!catalog) chip else when (HomeCatalog.forFilter(chip)) {
                     HomeCatalog.Popular -> stringResource(R.string.download_filter_all)
@@ -494,14 +495,14 @@ private fun HomeSkeleton(width: Float, topInset: Dp) {
         horizontalArrangement = Arrangement.spacedBy(DesignTokens.GridGap), verticalArrangement = Arrangement.spacedBy(40.dp)) {
         items(12) { index ->
             Column(Modifier.testTag("skeleton-card-$index")) {
-                Box(Modifier.fillMaxWidth().aspectRatio(16f / 9).clip(RoundedCornerShape(if (width < 528f) 0.dp else 12.dp)).background(DesignTokens.Ghost).testTag("skeleton-thumb-$index"))
+                Box(Modifier.fillMaxWidth().aspectRatio(16f / 9).skeleton(RoundedCornerShape(if (width < 528f) 0.dp else 12.dp)).testTag("skeleton-thumb-$index"))
                 Row(Modifier.padding(start = if (width < 528) 12.dp else 0.dp, top = 8.dp, end = if (width < 528) 12.dp else 0.dp)) {
-                    Box(Modifier.size(36.dp).clip(CircleShape).background(DesignTokens.Ghost).testTag("skeleton-avatar-$index"))
+                    Box(Modifier.size(36.dp).skeleton(CircleShape).testTag("skeleton-avatar-$index"))
                     Spacer(Modifier.width(8.dp))
                     Column {
-                        Box(Modifier.widthIn(max = 300.dp).fillMaxWidth().height(16.dp).background(DesignTokens.Ghost, RoundedCornerShape(8.dp)))
+                        Box(Modifier.widthIn(max = 300.dp).fillMaxWidth().height(16.dp).skeleton(com.hhst.youtubelite.ui.design.SkeletonShapes.Text))
                         Spacer(Modifier.height(8.dp))
-                        Box(Modifier.width(120.dp).height(16.dp).background(DesignTokens.Ghost, RoundedCornerShape(8.dp)))
+                        Box(Modifier.width(120.dp).height(16.dp).skeleton(com.hhst.youtubelite.ui.design.SkeletonShapes.Text))
                     }
                 }
             }

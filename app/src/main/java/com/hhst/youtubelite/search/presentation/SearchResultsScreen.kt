@@ -214,10 +214,12 @@ fun SearchResultsScreen(
                         onAction(SearchAction.MenuAction(menuActions[index]))
                     },
                     tag = "search-video-menu",
+                    preview = target?.let { com.hhst.youtubelite.ui.design.HoldPreview(it.id, it.title,
+                        listOf(it.channel, it.views, it.age).filter(String::isNotBlank).joinToString(" · "), it.artwork) },
                     paneTitle = stringResource(R.string.ui_video_actions),
                     header = if (state.menuLoading || state.menuFailed) ({
                         Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
-                            if (state.menuLoading) Box(Modifier.testTag("search-menu-loading")) { LoadingSpinner() }
+                            if (state.menuLoading) Box(Modifier.testTag("search-menu-loading")) { com.hhst.youtubelite.ui.design.SkeletonLine() }
                             else AppText(stringResource(R.string.retry), size = 14, line = 20,
                                 modifier = Modifier.testTag("search-menu-retry").clickable(role = Role.Button) {
                                     onAction(SearchAction.OpenItemMenu(menu.videoId))
@@ -554,16 +556,15 @@ private fun SearchSkeleton(width: Float, height: Float) {
                     Box(Modifier
                         .width(if (list) SearchResultsLayout.ListThumbnailWidth.dp else SearchResultsLayout.stackedThumbnailWidth(width, height).dp)
                         .height(if (list) SearchResultsLayout.ListThumbnailHeight.dp else SearchResultsLayout.stackedThumbnailHeight(width, height).dp)
-                        .clip(RoundedCornerShape(if (list) 12.dp else SearchResultsLayout.stackedThumbnailRadius(width, height).dp))
-                        .background(DesignTokens.Ghost).testTag("skeleton-thumb-$index"))
+                        .skeleton(RoundedCornerShape(if (list) 12.dp else SearchResultsLayout.stackedThumbnailRadius(width, height).dp)).testTag("skeleton-thumb-$index"))
                 }
                 val text: @Composable () -> Unit = {
                     Column(Modifier.fillMaxWidth()) {
                         Box(Modifier.widthIn(max = 300.dp).fillMaxWidth().height(16.dp)
-                            .background(DesignTokens.Ghost, RoundedCornerShape(2.dp)).testTag("skeleton-title-$index"))
+                            .skeleton(com.hhst.youtubelite.ui.design.SkeletonShapes.Text).testTag("skeleton-title-$index"))
                         Spacer(Modifier.height(8.dp))
                         Box(Modifier.width(120.dp).height(16.dp)
-                            .background(DesignTokens.Ghost, RoundedCornerShape(2.dp)).testTag("skeleton-byline-$index"))
+                            .skeleton(com.hhst.youtubelite.ui.design.SkeletonShapes.Text).testTag("skeleton-byline-$index"))
                     }
                 }
                 if (list) Row(Modifier.fillMaxWidth().testTag("skeleton-card-$index").padding(horizontal = 12.dp)) {

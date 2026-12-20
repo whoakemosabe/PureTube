@@ -191,11 +191,14 @@ internal fun WatchVideoMenu(state: WatchUiState, onAction: (WatchAction) -> Unit
             onDismiss = { onAction(WatchAction.CloseOverlay) },
             onSelect = { index -> onAction(WatchAction.MenuAction(watchVideoMenuActions(state.live, (state.content as? WatchContent.Ready)?.page?.related?.firstOrNull { it.id == overlay.videoId })[index])) },
             tag = "watch-video-menu",
+            preview = (state.content as? WatchContent.Ready)?.page?.related?.firstOrNull { it.id == overlay.videoId }
+                ?.let { com.hhst.youtubelite.ui.design.HoldPreview(it.id, it.title,
+                    listOf(it.channel, it.views, it.age).filter(String::isNotBlank).joinToString(" · "), it.artwork) },
             paneTitle = stringResource(R.string.ui_video_actions),
             fillWatchHeight = false,
             header = if (state.menuLoading || state.menuFailed) ({
                 Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
-                    if (state.menuLoading) Box(Modifier.testTag("watch-menu-loading")) { com.hhst.youtubelite.home.presentation.LoadingSpinner() }
+                    if (state.menuLoading) Box(Modifier.testTag("watch-menu-loading")) { com.hhst.youtubelite.ui.design.SkeletonLine() }
                     else AppText(stringResource(R.string.retry), modifier = Modifier.testTag("watch-menu-retry")
                         .clickable { onAction(WatchAction.RetryMenu) }.padding(12.dp))
                 }
@@ -388,33 +391,33 @@ private fun WatchSkeleton(includeRelated: Boolean) {
             Column(Modifier.padding(start = 13.dp, end = 13.dp, top = 12.dp, bottom = 5.dp)) {
                 Box(
                     Modifier.fillMaxWidth(0.72f).height(20.dp)
-                        .background(DesignTokens.Ghost, RoundedCornerShape(2.dp)),
+                        .skeleton(com.hhst.youtubelite.ui.design.SkeletonShapes.Text),
                 )
                 Spacer(Modifier.height(6.dp))
                 Box(
                     Modifier.width(196.dp).height(12.dp)
-                        .background(DesignTokens.Ghost, RoundedCornerShape(2.dp)),
+                        .skeleton(com.hhst.youtubelite.ui.design.SkeletonShapes.Text),
                 )
             }
             Spacer(Modifier.height(3.dp))
         }
         Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(32.dp).clip(CircleShape).background(DesignTokens.Ghost))
+            Box(Modifier.size(32.dp).skeleton(CircleShape))
             Spacer(Modifier.width(12.dp))
-            Box(Modifier.weight(1f).height(16.dp).background(DesignTokens.Ghost, RoundedCornerShape(2.dp)))
+            Box(Modifier.weight(1f).height(16.dp).skeleton(com.hhst.youtubelite.ui.design.SkeletonShapes.Text))
             Spacer(Modifier.width(24.dp))
-            Box(Modifier.size(78.dp, 32.dp).background(DesignTokens.Ghost, RoundedCornerShape(8.dp)))
+            Box(Modifier.size(78.dp, 32.dp).skeleton(com.hhst.youtubelite.ui.design.SkeletonShapes.Control))
         }
         Row(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            repeat(5) { Box(Modifier.weight(1f).height(36.dp).background(DesignTokens.Ghost, RoundedCornerShape(8.dp))) }
+            repeat(5) { Box(Modifier.weight(1f).height(36.dp).skeleton(com.hhst.youtubelite.ui.design.SkeletonShapes.Control)) }
         }
         Column(Modifier.fillMaxWidth().height(WatchLayout.CommentsSectionHeight.dp)) {
             Spacer(Modifier.height(8.dp))
             Box(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                     .height(WatchLayout.CommentsCardHeight.dp)
-                    .clip(RoundedCornerShape(12.dp)).background(DesignTokens.Ghost),
+                    .skeleton(RoundedCornerShape(12.dp)),
             )
         }
         if (includeRelated) {
@@ -425,18 +428,18 @@ private fun WatchSkeleton(includeRelated: Boolean) {
                     ) {
                         Box(
                             Modifier.width(160.dp).height(90.dp)
-                                .clip(RoundedCornerShape(12.dp)).background(DesignTokens.Ghost),
+                                .skeleton(RoundedCornerShape(12.dp)),
                         )
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Box(
                                 Modifier.fillMaxWidth().height(16.dp)
-                                    .background(DesignTokens.Ghost, RoundedCornerShape(2.dp)),
+                                    .skeleton(com.hhst.youtubelite.ui.design.SkeletonShapes.Text),
                             )
                             Spacer(Modifier.height(8.dp))
                             Box(
                                 Modifier.width(120.dp).height(14.dp)
-                                    .background(DesignTokens.Ghost, RoundedCornerShape(2.dp)),
+                                    .skeleton(com.hhst.youtubelite.ui.design.SkeletonShapes.Text),
                             )
                         }
                     }

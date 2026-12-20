@@ -97,7 +97,13 @@ fun MenuBottomSheet(
     actionsEnabled: Boolean = true,
     /** Player panels fill the space below playback; contextual action menus can opt out. */
     fillWatchHeight: Boolean = true,
+    /** A video's long-press menu: shown as the [HoldMenu] (blurred screen, big preview, tile grid). */
+    preview: HoldPreview? = null,
 ) {
+    if (preview != null) {
+        HoldMenu(preview, items, onDismiss, onSelect, modifier, tag, paneTitle, header, dismissEnabled, actionsEnabled)
+        return
+    }
     val density = LocalDensity.current.density
     val closeMenuLabel = stringResource(R.string.a11y_close_menu)
     val scope = rememberCoroutineScope()

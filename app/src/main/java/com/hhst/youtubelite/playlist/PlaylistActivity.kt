@@ -1,5 +1,7 @@
 package com.hhst.youtubelite.playlist
 
+import com.hhst.youtubelite.ui.showMessage
+
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -61,8 +63,7 @@ class PlaylistActivity : com.hhst.youtubelite.ui.ContentActivity() {
             com.hhst.youtubelite.downloader.core.BatchSnapshot(
                 com.hhst.youtubelite.downloader.core.BatchSource.PLAYLIST, page.summary.title, items))
         if (result is com.hhst.youtubelite.downloader.ui.DownloadUiStart.Rejected)
-            android.widget.Toast.makeText(this, R.string.playlist_too_large_to_download,
-                android.widget.Toast.LENGTH_LONG).show()
+            this.showMessage(R.string.playlist_too_large_to_download)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

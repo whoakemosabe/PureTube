@@ -1,5 +1,7 @@
 package com.hhst.youtubelite.ui.about
 
+import com.hhst.youtubelite.ui.showMessage
+
 import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
@@ -191,7 +193,7 @@ class AboutActivity : ComponentActivity() {
 
     private fun openUrl(url: String) {
         runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-            .onFailure { Toast.makeText(this, R.string.application_not_found, Toast.LENGTH_SHORT).show() }
+            .onFailure { this.showMessage(R.string.application_not_found) }
     }
     companion object { private const val SOURCE = Updater.REPO_URL }
 }

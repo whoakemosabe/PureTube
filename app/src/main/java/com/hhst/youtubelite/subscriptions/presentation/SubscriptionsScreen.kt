@@ -219,12 +219,13 @@ private fun SubscriptionsTopBar(width: Float, selectedChannel: Boolean, onAction
 
 @Composable
 private fun SubscriptionsChipStrip(selected: SubscriptionsChip, chips: List<SubscriptionsChip>, onAction: (SubscriptionsAction) -> Unit) {
+    val pick = com.hhst.youtubelite.ui.design.rememberHapticAction()
     LazyRow(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("subscriptions-chips"), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
         listItems(chips) { chip ->
             Box(Modifier.widthIn(min = 48.dp).clip(RoundedCornerShape(8.dp))
                 .background(if (chip == selected) DesignTokens.Ink else DesignTokens.Surface)
-                .clickable(role = Role.Tab) { onAction(SubscriptionsAction.SelectChip(chip)) }
+                .clickable(role = Role.Tab) { if (chip != selected) pick(); onAction(SubscriptionsAction.SelectChip(chip)) }
                 .padding(horizontal = 12.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
                 AppText(stringResource(chip.labelResource), size = 14, line = 20, weight = FontWeight.Medium,
                     color = if (chip == selected) DesignTokens.Background else DesignTokens.Ink)
@@ -379,7 +380,7 @@ private fun SubscriptionsFeed(content: SubscriptionsContent.Feed, width: Float, 
             }
             item(span = { GridItemSpan(maxLineSpan) }, key = "append") {
                 when (content.append) {
-                    AppendState.Loading -> Box(Modifier.fillMaxWidth().padding(top = 48.dp), contentAlignment = Alignment.Center) { LoadingSpinner() }
+                    AppendState.Loading -> Box(Modifier.fillMaxWidth().padding(top = 24.dp), contentAlignment = Alignment.Center) { com.hhst.youtubelite.ui.design.SkeletonCards(1) }
                     AppendState.Failed -> RetryAppend { onAction(SubscriptionsAction.LoadNext) }
                     // Pages kept adding only hidden rows: hand paging back to the user.
                     AppendState.Idle -> if (visibleItems.isNotEmpty() && content.page.nextKey != null && content.emptyAutoLoads >= 3) {
@@ -496,8 +497,8 @@ private fun ChannelsOverlay(channels: SubscriptionsChannels, listState: LazyList
                 AppText(stringResource(R.string.all_subscriptions), Modifier.weight(1f).padding(end = 16.dp), size = 20, line = 28, weight = FontWeight.Bold, maxLines = 1)
             }
             when (channels) {
-                SubscriptionsChannels.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    LoadingSpinner()
+                SubscriptionsChannels.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
+                    com.hhst.youtubelite.ui.design.SkeletonRows()
                 }
                 SubscriptionsChannels.Failed -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -554,7 +555,7 @@ private fun ChannelsOverlay(channels: SubscriptionsChannels, listState: LazyList
 private fun DirectoryAppendFooter(append: com.hhst.youtubelite.home.domain.AppendState, onLoadMore: () -> Unit) {
     Box(Modifier.fillMaxWidth().padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
         when (append) {
-            com.hhst.youtubelite.home.domain.AppendState.Loading -> LoadingSpinner()
+            com.hhst.youtubelite.home.domain.AppendState.Loading -> com.hhst.youtubelite.ui.design.SkeletonRows(2)
             com.hhst.youtubelite.home.domain.AppendState.Failed -> PillButton(stringResource(R.string.retry)) { onLoadMore() }
             com.hhst.youtubelite.home.domain.AppendState.Idle -> PillButton(stringResource(R.string.load_more)) { onLoadMore() }
         }

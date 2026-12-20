@@ -1,5 +1,7 @@
 package com.hhst.youtubelite.ui.extension
 
+import com.hhst.youtubelite.ui.showMessage
+
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -85,11 +87,7 @@ fun SettingsDataScreen(
             }
             operation?.finish(if (written) DiagnosticOutcome.SUCCESS else DiagnosticOutcome.FAILURE,
                 if (written) "settings_saved" else "file_write_failed")
-            Toast.makeText(
-                context,
-                if (written) R.string.settings_export_done else R.string.settings_export_failed,
-                Toast.LENGTH_SHORT,
-            ).show()
+            context.showMessage(if (written) R.string.settings_export_done else R.string.settings_export_failed)
         }
     }
 
@@ -127,7 +125,7 @@ fun SettingsDataScreen(
                 if (backup == null) "settings_read_failed" else "settings_read",
                 fields = mapOf("bytes" to (json?.length ?: -1)))
             if (backup == null) {
-                Toast.makeText(context, R.string.settings_import_failed, Toast.LENGTH_SHORT).show()
+                context.showMessage(R.string.settings_import_failed)
             } else {
                 pendingImport = backup
             }

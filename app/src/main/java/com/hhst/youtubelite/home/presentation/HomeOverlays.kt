@@ -48,9 +48,10 @@ internal fun VideoMenu(onAction: (HomeAction) -> Unit, kind: FeedMenuKind = Feed
         onSelect = { index -> onAction(HomeAction.MenuSelected(rows[index])) },
         tag = "video-menu",
         paneTitle = stringResource(R.string.ui_video_actions),
+        preview = video?.let { HoldPreview(it.id, it.title, listOf(it.author, it.metadata).filter(String::isNotBlank).joinToString(" · "), it.artwork) },
         header = if (state?.loading == true || state?.failed == true) ({
             Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
-                if (state.loading) Box(Modifier.testTag("home-menu-loading")) { LoadingSpinner() }
+                if (state.loading) Box(Modifier.testTag("home-menu-loading")) { com.hhst.youtubelite.ui.design.SkeletonLine() }
                 else AppText(androidx.compose.ui.res.stringResource(R.string.retry), size = 14, line = 20,
                     modifier = Modifier.testTag("home-menu-retry").clickable(role = Role.Button) {
                         onAction(HomeAction.OpenMenu(state.itemId, state.kind))

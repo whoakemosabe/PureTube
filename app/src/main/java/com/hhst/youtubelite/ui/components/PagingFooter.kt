@@ -17,6 +17,7 @@ fun PagingFooter(loading: Boolean, failed: Boolean, onLoad: () -> Unit) {
     LaunchedEffect(loading, failed) { if (!loading && !failed) onLoad() }
     Box(Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("paging-footer"), contentAlignment = Alignment.Center) {
         if (failed) AppText(stringResource(R.string.retry), Modifier.clickable(onClick = onLoad).padding(16.dp).testTag("paging-retry"), size = 14, line = 20)
-        else androidx.compose.material3.CircularProgressIndicator(Modifier.size(24.dp), color = DesignTokens.Ink, strokeWidth = 2.dp)
+        // The next cards' outlines, at once, rather than a spinner.
+        else com.hhst.youtubelite.ui.design.SkeletonCards(1, Modifier.padding(vertical = 12.dp))
     }
 }

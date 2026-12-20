@@ -121,7 +121,7 @@ internal fun tileActions(card: TvCard, signedIn: Boolean): List<TileAction> = bu
     if (!card.live) add(TileAction.Download)
 }
 
-/** The long-press menu over a tile, sliding in from the right like the player's menus. */
+/** The long-press menu over a tile: the hold menu, as on the phone (blurred screen, playing picture, action tiles). */
 @Composable
 internal fun TileMenu(
     card: TvCard,
@@ -130,24 +130,23 @@ internal fun TileMenu(
     onPick: (TileAction) -> Unit,
     onClose: () -> Unit,
 ) {
-    SideMenu(card.title, card.author?.takeIf(String::isNotBlank) ?: card.subtitle.takeIf(String::isNotBlank),
-        onClose = onClose, focusKey = card.key) { first ->
-        actions.forEachIndexed { index, action ->
-            val modifier = (if (index == 0) Modifier.focusRequester(first) else Modifier).menuRow(index, actions.size)
-            if (action == TileAction.Subscribe) {
-                // Waits for YouTube's answer rather than guess which way it goes.
-                TvMenuRow(
-                    when (subscribed) { true -> "Unsubscribe"; false -> "Subscribe"; null -> "Subscribe" },
-                    { onPick(action) }, modifier, icon = AppIcon.Bell,
-                    summary = card.author?.takeIf(String::isNotBlank) ?: if (subscribed == null) "Checking…" else null,
-                    value = if (subscribed == true) "Subscribed" else null,
-                    enabled = subscribed != null,
-                )
-            } else {
-                TvMenuRow(action.label, { onPick(action) }, modifier, icon = action.icon)
-            }
-        }
+    // Waits for YouTube's answer on Subscribe rather than guess which way it goes.
+    val tiles = actions.map { action ->
+        if (action == TileAction.Subscribe) TvHoldAction(
+            when (subscribed) { true -> "Unsubscribe"; else -> "Subscribe" }, AppIcon.Bell,
+            enabled = subscribed != null, detail = if (subscribed == null) "Checking…" else null,
+        ) else TvHoldAction(action.label, action.icon)
     }
+    TvHoldMenu(
+        title = card.title,
+        meta = listOfNotNull(card.author?.takeIf(String::isNotBlank), card.subtitle.takeIf(String::isNotBlank)).distinct().joinToString(" · "),
+        artwork = card.artwork,
+        videoId = card.videoId?.takeUnless { card.live },
+        actions = tiles,
+        onPick = { onPick(actions[it]) },
+        onClose = onClose,
+        focusKey = card.key,
+    )
 }
 
 /** One account of the TV's Google sign-in, as the switcher lists it. */
