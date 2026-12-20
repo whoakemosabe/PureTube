@@ -190,6 +190,47 @@ class LocalLibraryStoreTest {
         assertEquals(raw, storage.read("device-library:recovery"))
     }
 
+    @Test fun oneUntitledHistoryEntryNoLongerWipesThePlaylists() {
+        // Before the fix a single blank title made the whole payload "corrupt" and the next
+        // write replaced every device playlist with an empty list.
+        val storage = MemoryAuthStore()
+        val first = LocalLibraryStore(storage)
+        val films = first.create("Films", "", video("one"))
+        storage.write("device-library:data", storage.read("device-library:data")!!
+            .replace("\"history\":[", "\"history\":[{\"id\":\"s\",\"videoId\":\"s\",\"title\":\"\"}"))
+        val restarted = LocalLibraryStore(storage)
+        restarted.setContaining(LocalLibraryStore.WATCH_LATER, video("two"), true)
+        val again = LocalLibraryStore(storage)
+        assertEquals(listOf("Films", "Watch later"), again.playlists().playlists.map { it.title })
+        assertEquals("one", again.playlist(films.id)!!.entries.single().videoId)
+    }
+
+    @Test fun untitledVideosAreNotRecordedInHistory() {
+        val library = LocalLibraryStore(MemoryAuthStore())
+        library.record(video("one").copy(title = ""))
+        assertTrue(library.history().entries.isEmpty())
+    }
+
+    @Test fun playlistsLostToTheOldCorruptCheckComeBackFromTheRecoveryCopy() {
+        val storage = MemoryAuthStore()
+        val old = LocalLibraryStore(storage)
+        val films = old.create("Films", "", video("one"))
+        val before = storage.read("device-library:data")!!
+            .replace("\"history\":[", "\"history\":[{\"id\":\"s\",\"videoId\":\"s\",\"title\":\"\"}")
+        // What the old build left behind: the full payload as the recovery copy, and a
+        // fresh payload holding only the Watch later list made after the wipe.
+        storage.write("device-library:recovery", before)
+        storage.write("device-library:data", null)
+        LocalLibraryStore(storage).setContaining(LocalLibraryStore.WATCH_LATER, video("two"), true)
+        storage.write("device-library:recovery", before)
+        val restored = LocalLibraryStore(storage)
+        assertEquals(setOf("Films", "Watch later"), restored.playlists().playlists.map { it.title }.toSet())
+        assertEquals("one", restored.playlist(films.id)!!.entries.single().videoId)
+        assertNull(storage.read("device-library:recovery"))
+        // The merge was written, so a later start keeps it without the copy.
+        assertEquals(2, LocalLibraryStore(storage).playlists().playlists.size)
+    }
+
     @Test fun removeReturnsAnchorRecordAndRestorePutsTheEntryBackBetweenItsNeighbours() {
         val library = LocalLibraryStore(MemoryAuthStore())
         listOf("a", "b", "c", "d").forEach { library.record(video(it)) }
