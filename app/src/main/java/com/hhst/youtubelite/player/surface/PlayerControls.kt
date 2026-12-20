@@ -46,6 +46,8 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -285,6 +287,18 @@ fun CenterControls(
     // A pale accent (white, yellow) takes the dark glyph.
     val accentGlyph = if (accent.luminance() > 0.6f) PlayerUi.PlayGlyph else Color.White
     val action = PlayerUi.playPauseAction(state)
+    // The docked Play is only outlined in the accent; it fills while pressed (or focused by a keyboard), so it
+    // never looks picked when it isn't.
+    val playTouch = remember { MutableInteractionSource() }
+    val playPressed by playTouch.collectIsPressedAsState()
+    val playFocused by playTouch.collectIsFocusedAsState()
+    val playLit = playPressed || playFocused
+    val playShape = if (dock) RoundedCornerShape((playSizeDp / 4).dp) else CircleShape
+    val playGlyph = when {
+        !dock -> PlayerUi.PlayGlyph
+        playLit -> accentGlyph
+        else -> Color.White
+    }
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
@@ -311,24 +325,32 @@ fun CenterControls(
             modifier = Modifier
                 .padding(horizontal = gapDp.dp)
                 .size(width = if (dock) (playSizeDp * 1.35f).dp else playSizeDp.dp, height = playSizeDp.dp)
-                .clip(if (dock) RoundedCornerShape((playSizeDp / 4).dp) else CircleShape)
-                // Solid white play button with a dark glyph: the one bright thing on screen.
-                .background(if (dock) accent else PlayerUi.PlayFill)
+                .clip(playShape)
+                // Docked: frosted glass in an accent outline, filled with the accent only while pressed.
+                // Otherwise the solid white play button with a dark glyph.
+                .then(
+                    when {
+                        !dock -> Modifier.background(PlayerUi.PlayFill)
+                        playLit -> Modifier.background(accent)
+                        else -> Modifier.background(com.hhst.youtubelite.ui.design.FrostPlain)
+                            .border(2.dp, accent, playShape)
+                    },
+                )
                 .testTag("player-play")
                 .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
+                    interactionSource = playTouch,
                     indication = ripple(bounded = false, radius = (playSizeDp / 2).dp),
                     onClick = onPlayPause,
                 ),
             contentAlignment = Alignment.Center,
         ) {
             if (action == PlayerUi.PlayPauseAction.Loading) {
-                PlaybackLoadingIndicator(Modifier.size(minOf(36, playSizeDp - 16).dp), if (dock) accentGlyph else PlayerUi.PlayGlyph)
+                PlaybackLoadingIndicator(Modifier.size(minOf(36, playSizeDp - 16).dp), playGlyph)
             } else {
                 Icon(
                     painter = painterResource(action.playerIcon),
                     contentDescription = stringResource(action.label),
-                    tint = if (dock) accentGlyph else PlayerUi.PlayGlyph,
+                    tint = playGlyph,
                     modifier = Modifier.size((playSizeDp * 0.5f).dp),
                 )
             }

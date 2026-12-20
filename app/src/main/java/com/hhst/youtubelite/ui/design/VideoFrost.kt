@@ -192,5 +192,5 @@ private val FROST_BLUR = 8.dp
 private const val FROST_SOFTEN = 3
 /** Dark enough that white icons read over a bright, blurred sky. */
 private val FrostTint = Color(0x660C0E10)
-private val FrostPlain = Color(0x73262A2E)
+internal val FrostPlain = Color(0x73262A2E)
 private val FrostEdge = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.08f)))

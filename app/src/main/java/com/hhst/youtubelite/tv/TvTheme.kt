@@ -238,7 +238,7 @@ internal fun FrostButton(
             painter = painterResource(icon),
             contentDescription = contentDescription,
             modifier = Modifier.fillMaxSize().padding(size * 0.25f),
-            tint = if (active && !focused) TvColors.Red else if (focused && !real) TvColors.OnFocused else LocalContentColor.current,
+            tint = if (active && !focused) TvColors.Red else if (focused && !real && !filled) TvColors.OnFocused else LocalContentColor.current,
         )
     }
 }
@@ -302,16 +302,20 @@ private fun FrostShell(onClick: () -> Unit, modifier: Modifier, size: Dp, glass:
     val accent = com.hhst.youtubelite.ui.design.DesignTokens.Accent
     // A pale accent (white, yellow) takes the dark icon.
     val onAccent = if (accent.luminance() > 0.6f) TvColors.OnFocused else TvColors.Text
+    // The dock's Play is only outlined in the accent until it has focus, so it never looks picked when it isn't.
+    val lit = filled && dock
     val rest = when {
+        forced && lit -> accent
         forced -> TvColors.Focused
-        filled && dock -> accent
+        lit -> Color.Transparent
         filled -> TvColors.Focused
         glass && !dock -> TvColors.Frost
         else -> Color.Transparent
     }
     val restContent = when {
+        forced && lit -> onAccent
         forced -> TvColors.OnFocused
-        filled && dock -> onAccent
+        lit -> TvColors.Text
         filled -> TvColors.OnFocused
         else -> TvColors.Text
     }
@@ -327,13 +331,17 @@ private fun FrostShell(onClick: () -> Unit, modifier: Modifier, size: Dp, glass:
         colors = ClickableSurfaceDefaults.colors(
             containerColor = rest,
             contentColor = restContent,
-            focusedContainerColor = TvColors.Focused,
-            focusedContentColor = TvColors.OnFocused,
-            pressedContainerColor = TvColors.Focused,
-            pressedContentColor = TvColors.OnFocused,
+            focusedContainerColor = if (lit) accent else TvColors.Focused,
+            focusedContentColor = if (lit) onAccent else TvColors.OnFocused,
+            pressedContainerColor = if (lit) accent else TvColors.Focused,
+            pressedContentColor = if (lit) onAccent else TvColors.OnFocused,
         ),
         border = ClickableSurfaceDefaults.border(
-            border = if (glass && !dock) Border(TvSharp.EdgeStroke) else Border.None,
+            border = when {
+                lit && !forced -> Border(BorderStroke(2.dp, accent))
+                glass && !dock -> Border(TvSharp.EdgeStroke)
+                else -> Border.None
+            },
             focusedBorder = Border.None,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = FOCUS_ZOOM),
