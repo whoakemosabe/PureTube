@@ -268,16 +268,30 @@ private fun DownloadRowDetails(item: DownloadItemUiState, stacked: Boolean) {
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.9f),
             lineHeight = 16.sp,
         )
-        Text(
-            text = if (stacked) phaseText else listOf(meta, phaseText).filter { it.isNotBlank() }.joinToString(" · "),
-            modifier = overflowMarquee(),
-            minLines = 1,
-            maxLines = 1,
-            overflow = TextOverflow.Clip,
-            fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
-            lineHeight = 16.sp,
-        )
+        // The arrow fills while the bytes arrive and turns into a check when the file is saved.
+        val glyphShown = item.status != DownloadStatus.FAILED && item.status != DownloadStatus.CANCELLED
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (glyphShown) {
+                com.hhst.youtubelite.ui.design.DownloadGlyph(
+                    progress = if (item.phase == DownloadPhase.TRANSFER) DownloadPresentation.progressFraction(item.progressBytes, item.expectedBytes) else null,
+                    done = item.phase == DownloadPhase.COMPLETE,
+                    color = if (item.phase == DownloadPhase.COMPLETE) MaterialTheme.colorScheme.onSurfaceVariant else com.hhst.youtubelite.ui.design.DesignTokens.Accent,
+                    modifier = Modifier.size(16.dp),
+                    working = item.status == DownloadStatus.RUNNING && DownloadPresentation.isActivePhase(item.phase),
+                )
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(
+                text = if (stacked) phaseText else listOf(meta, phaseText).filter { it.isNotBlank() }.joinToString(" · "),
+                modifier = Modifier.weight(1f).then(overflowMarquee()),
+                minLines = 1,
+                maxLines = 1,
+                overflow = TextOverflow.Clip,
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                lineHeight = 16.sp,
+            )
+        }
         if (!stacked || failure != null || !progressText.isNullOrBlank()) Text(
             text = failure ?: progressText.orEmpty(),
             modifier = overflowMarquee(),

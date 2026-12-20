@@ -3,7 +3,6 @@ package com.hhst.youtubelite.ui.design
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -24,7 +23,7 @@ import com.hhst.youtubelite.core.WriteFeedback
 /** Indeterminate progress includes Material accessibility semantics. */
 @Composable
 fun ActionProgress(modifier: Modifier = Modifier, color: Color = DesignTokens.Ink) {
-    CircularProgressIndicator(modifier.size(18.dp).testTag("write-progress"), color = color, strokeWidth = 2.dp)
+    com.hhst.youtubelite.ui.design.PuretubeLoader(modifier.size(18.dp).testTag("write-progress"), color = color, strokeWidth = 2.dp)
 }
 
 /** Non-modal status survives menu dismissal and stays visible until every tracked write completes. */

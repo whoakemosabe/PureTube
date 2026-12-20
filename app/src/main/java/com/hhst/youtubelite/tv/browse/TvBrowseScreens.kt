@@ -484,10 +484,11 @@ private fun Sidebar(
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         ) {
             Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                AppIcon(
+                com.hhst.youtubelite.ui.design.TabMoveIcon(
                     section.icon,
-                    Modifier.size(24.dp),
+                    isSelected,
                     color = if (isSelected && !open) accent else androidx.tv.material3.LocalContentColor.current,
+                    modifier = Modifier.size(24.dp),
                 )
                 if (open) {
                     Spacer(Modifier.width(16.dp))

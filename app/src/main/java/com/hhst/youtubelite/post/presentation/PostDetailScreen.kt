@@ -8,7 +8,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,7 +69,7 @@ fun PostDetailScreen(
                         Modifier.weight(1f).fillMaxWidth().testTag("post-detail-loading"),
                         contentAlignment = Alignment.Center,
                     ) {
-                        CircularProgressIndicator(Modifier.size(32.dp), strokeWidth = 2.5.dp, color = DesignTokens.Secondary)
+                        com.hhst.youtubelite.ui.design.PuretubeLoader(Modifier.size(32.dp), color = DesignTokens.Secondary, strokeWidth = 2.5.dp)
                     }
                     PostDetailContent.Failed -> Box(Modifier.weight(1f)) { PostDetailFailed(onAction) }
                     is PostDetailContent.Ready -> Box(Modifier.weight(1f)) {

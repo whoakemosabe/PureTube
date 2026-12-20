@@ -16,6 +16,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -229,16 +231,21 @@ internal fun FrostButton(
     focusLabel: Boolean = false,
     /** Always white with a dark icon (the player's Play), not only while focused. */
     filled: Boolean = false,
+    /** Set on the player's Play: the bars and the triangle morph into each other, as on the phone. */
+    showPause: Boolean? = null,
 ) {
     var real by remember { mutableStateOf(false) }
     val focused = real || LocalShownFocus.current == contentDescription
     FrostShell(onClick, modifier.onFocusChanged { real = it.isFocused }, size, glass,
         label = contentDescription.takeIf { focused && focusLabel }, filled = filled, forced = focused && !real) {
-        Icon(
+        val tint = if (active && !focused) TvColors.Red else if (focused && !real && !filled) TvColors.OnFocused else LocalContentColor.current
+        if (showPause != null) com.hhst.youtubelite.ui.design.PlayPauseGlyph(showPause, tint,
+            Modifier.fillMaxSize().padding(size * 0.25f), contentDescription)
+        else Icon(
             painter = painterResource(icon),
             contentDescription = contentDescription,
             modifier = Modifier.fillMaxSize().padding(size * 0.25f),
-            tint = if (active && !focused) TvColors.Red else if (focused && !real && !filled) TvColors.OnFocused else LocalContentColor.current,
+            tint = tint,
         )
     }
 }
@@ -275,15 +282,21 @@ internal fun FrostButton(
     active: Boolean = false,
     /** False where the name is already written under the button. */
     focusLabel: Boolean = true,
+    /** Set on Like and Dislike: the thumb pops with a ring of sparks when it turns on. */
+    pop: Boolean? = null,
 ) {
     var real by remember { mutableStateOf(false) }
     val focused = real || LocalShownFocus.current == contentDescription
     FrostShell(onClick, modifier.onFocusChanged { real = it.isFocused }.semantics { this.contentDescription = contentDescription },
         size, glass, label = contentDescription.takeIf { focused && focusLabel }, forced = focused && !real) {
-        AppIcon(
+        val tint = if (active && !focused) TvColors.Red else if (focused && !real) TvColors.OnFocused else LocalContentColor.current
+        if (pop != null) com.hhst.youtubelite.ui.design.PopIcon(icon, pop, tint,
+            Modifier.fillMaxSize().padding(size * 0.25f), accent = com.hhst.youtubelite.ui.design.DesignTokens.Accent,
+            tilt = if (icon == AppIcon.Dislike || icon == AppIcon.DislikeFilled) 14f else -14f)
+        else AppIcon(
             icon,
             Modifier.fillMaxSize().padding(size * 0.25f),
-            color = if (active && !focused) TvColors.Red else if (focused && !real) TvColors.OnFocused else LocalContentColor.current,
+            color = tint,
         )
     }
 }
@@ -365,6 +378,8 @@ internal fun FrostPill(
     active: Boolean = false,
     /** The chosen tab of a row of pills: brighter glass, so it reads as picked even unfocused. */
     selected: Boolean = false,
+    /** Set on Subscribe: a bell sits before the word once subscribed and rings as it turns on, as on the phone. */
+    bell: Boolean? = null,
 ) {
     val accent = com.hhst.youtubelite.ui.design.DesignTokens.Accent
     Surface(
@@ -385,7 +400,12 @@ internal fun FrostPill(
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
     ) {
-        Box(Modifier.fillMaxHeight().padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+        Row(Modifier.fillMaxHeight().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (bell != null) {
+                com.hhst.youtubelite.ui.design.RingingBell(bell, bell, LocalContentColor.current,
+                    Modifier.size(if (bell) 18.dp else 0.dp))
+                if (bell) Spacer(Modifier.width(8.dp))
+            }
             Text(text, style = MaterialTheme.typography.titleSmall, maxLines = 1,
                 fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium)
         }

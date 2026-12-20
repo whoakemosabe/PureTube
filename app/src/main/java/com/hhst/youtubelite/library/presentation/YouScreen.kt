@@ -181,7 +181,7 @@ private fun LibraryList(listState: LazyListState, content: LibraryContent.Ready,
 private fun ShelfRetry(message: String, loading: Boolean, onRetry: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         AppText(message, Modifier.weight(1f), size = 14, line = 20, color = DesignTokens.Secondary)
-        if (loading) androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+        if (loading) com.hhst.youtubelite.ui.design.PuretubeLoader(Modifier.size(20.dp), color = com.hhst.youtubelite.ui.design.DesignTokens.Secondary, strokeWidth = 2.dp)
         else PillButton(stringResource(R.string.retry), onRetry)
     }
 }

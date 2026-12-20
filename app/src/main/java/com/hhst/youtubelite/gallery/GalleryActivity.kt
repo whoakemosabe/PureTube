@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
@@ -195,7 +194,7 @@ class GalleryActivity : ComponentActivity() {
                                 } }
                                 .graphicsLayer { scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y })
                     } else if (failed) TextButton(onClick = { retry++ }) { Text(stringResource(R.string.gallery_retry)) }
-                    else CircularProgressIndicator(Modifier.size(28.dp))
+                    else com.hhst.youtubelite.ui.design.PuretubeLoader(Modifier.size(28.dp), color = com.hhst.youtubelite.ui.design.DesignTokens.Secondary)
                 }
             }
         }

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -130,8 +129,7 @@ internal fun ShortPlaybackControls(
             Text(notice, color = Color.White, textAlign = TextAlign.Center,
                 modifier = Modifier.align(Alignment.Center).padding(24.dp).testTag("short-access-notice"))
         } else if (buffering && active) {
-            CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp,
-                modifier = Modifier.align(Alignment.Center).size(24.dp).testTag("short-buffering"))
+            com.hhst.youtubelite.ui.design.PuretubeLoader(Modifier.align(Alignment.Center).size(24.dp).testTag("short-buffering"), color = Color.White, strokeWidth = 2.dp)
         } else if (pauseVisible && active && paused && !buffering) {
             Icon(painterResource(R.drawable.ic_play), contentDescription = null, tint = Color.White,
                 modifier = Modifier.align(Alignment.Center).testTag("short-paused")

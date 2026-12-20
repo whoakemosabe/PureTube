@@ -113,7 +113,7 @@ internal fun TvUpdatePanel(
                 verticalAlignment = Alignment.CenterVertically) {
                 when (ui) {
                     is UpdateUi.Available, is UpdateUi.Ready, is UpdateUi.Downloading -> TvProgressButton(card?.action ?: "Download",
-                        card?.progress, { UpdateWatch.tap(context) }, Modifier.focusRequester(main))
+                        card?.progress, { UpdateWatch.tap(context) }, Modifier.focusRequester(main), done = ui is UpdateUi.Ready)
                     is UpdateUi.Error -> FrostPill("Try again", { UpdateWatch.bannerTap(context) }, Modifier.focusRequester(main))
                     else -> {}
                 }
@@ -129,7 +129,7 @@ internal fun TvUpdatePanel(
  * it from the left. Focused it turns white, as the other buttons do.
  */
 @Composable
-private fun TvProgressButton(label: String, progress: Float?, onClick: () -> Unit, modifier: Modifier) {
+private fun TvProgressButton(label: String, progress: Float?, onClick: () -> Unit, modifier: Modifier, done: Boolean = false) {
     val accent = com.hhst.youtubelite.ui.design.DesignTokens.Accent
     androidx.tv.material3.Surface(
         onClick = { if (progress == null) onClick() },
@@ -145,7 +145,13 @@ private fun TvProgressButton(label: String, progress: Float?, onClick: () -> Uni
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (progress != null) Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(progress).background(accent))
-            Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            // The arrow fills with the download, then turns into a check for Install, as on the phone.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                com.hhst.youtubelite.ui.design.DownloadGlyph(progress, done, androidx.tv.material3.LocalContentColor.current,
+                    Modifier.size(22.dp), working = progress != null)
+                Spacer(Modifier.width(10.dp))
+                Text(label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
         }
     }
 }

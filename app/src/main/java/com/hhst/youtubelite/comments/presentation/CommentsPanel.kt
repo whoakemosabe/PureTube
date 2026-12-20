@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -598,8 +597,7 @@ private fun ColumnScope.CommentsBody(state: CommentsUiState, listState: LazyList
                 CommentsContent.Loading -> Box(
                     Modifier.fillMaxWidth().heightIn(min = messageMinHeight), contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator(Modifier.size(20.dp).testTag("comments-loading"),
-                        color = DesignTokens.Secondary, strokeWidth = 2.dp)
+                    com.hhst.youtubelite.ui.design.PuretubeLoader(Modifier.size(20.dp).testTag("comments-loading"), color = DesignTokens.Secondary, strokeWidth = 2.dp)
                 }
                 CommentsContent.Failed -> MessageBlock(stringResource(R.string.ui_something_went_wrong_while_loading_comments), messageMinHeight, onRetry = { onAction(CommentAction.Retry) })
                 CommentsContent.Empty -> MessageBlock(stringResource(R.string.ui_no_comments_yet), messageMinHeight)
@@ -732,9 +730,7 @@ private fun ListFooter(content: CommentsContent.Ready, onAction: (CommentAction)
             Modifier.fillMaxWidth().height(56.dp).testTag("comments-footer-loading"),
             contentAlignment = Alignment.Center,
         ) {
-            CircularProgressIndicator(
-                Modifier.size(20.dp), color = DesignTokens.Secondary, strokeWidth = 2.dp,
-            )
+            com.hhst.youtubelite.ui.design.PuretubeLoader(Modifier.size(20.dp), color = DesignTokens.Secondary, strokeWidth = 2.dp)
         }
         content.loadMoreFailed -> Row(
             Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp).testTag("comments-footer-error"),
@@ -777,7 +773,7 @@ private fun ExpandedRepliesFooter(thread: CommentThread, onAction: (CommentActio
                 .heightIn(min = 40.dp).clip(RoundedCornerShape(8.dp))
                 .clickable(enabled = !thread.repliesLoading, role = Role.Button) { onAction(CommentAction.LoadMoreReplies(thread.id)) }
                 .testTag("comment-${thread.id}-replies-more"), contentAlignment = Alignment.CenterStart) {
-                if (thread.repliesLoading) CircularProgressIndicator(Modifier.size(16.dp), color = DesignTokens.Secondary, strokeWidth = 2.dp)
+                if (thread.repliesLoading) com.hhst.youtubelite.ui.design.PuretubeLoader(Modifier.size(16.dp), color = DesignTokens.Secondary, strokeWidth = 2.dp)
                 else AppText(stringResource(R.string.show_more_replies), size = 13, line = 18,
                     weight = FontWeight.Medium, color = DesignTokens.Secondary)
             }

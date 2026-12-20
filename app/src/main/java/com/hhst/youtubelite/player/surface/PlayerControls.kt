@@ -114,6 +114,8 @@ fun PlayerIconButton(
     iconSize: Int = PlayerUi.CHROME_ICON_DP,
     onLongClick: (() -> Unit)? = null,
     loading: Boolean = false,
+    /** Set on a play/pause button: the glyph morphs between bars and triangle. */
+    showPause: Boolean? = null,
 ) {
     val haptic = com.hhst.youtubelite.ui.design.rememberHapticAction()
     val interaction = remember { MutableInteractionSource() }
@@ -143,6 +145,9 @@ fun PlayerIconButton(
     ) {
         if (loading) {
             PlaybackLoadingIndicator(Modifier.size(iconSize.dp), tint)
+        } else if (showPause != null) {
+            com.hhst.youtubelite.ui.design.PlayPauseGlyph(showPause, tint.copy(alpha = if (enabled) 0.92f else 0.35f),
+                Modifier.size(iconSize.dp), contentDescription)
         } else Icon(
             painter = painterResource(icon),
             contentDescription = contentDescription,
@@ -154,12 +159,7 @@ fun PlayerIconButton(
 
 @Composable
 internal fun PlaybackLoadingIndicator(modifier: Modifier = Modifier, color: Color = Color.White) {
-    val description = stringResource(R.string.a11y_loading)
-    CircularProgressIndicator(
-        color = color,
-        strokeWidth = 3.dp,
-        modifier = modifier.testTag("player-buffering").semantics { contentDescription = description },
-    )
+    com.hhst.youtubelite.ui.design.PuretubeLoader(modifier, color, size = 36.dp, strokeWidth = 3.dp, testTag = "player-buffering")
 }
 
 @Composable
@@ -346,6 +346,13 @@ fun CenterControls(
         ) {
             if (action == PlayerUi.PlayPauseAction.Loading) {
                 PlaybackLoadingIndicator(Modifier.size(minOf(36, playSizeDp - 16).dp), playGlyph)
+            } else if (action == PlayerUi.PlayPauseAction.Play || action == PlayerUi.PlayPauseAction.Pause) {
+                com.hhst.youtubelite.ui.design.PlayPauseGlyph(
+                    showPause = action == PlayerUi.PlayPauseAction.Pause,
+                    color = playGlyph,
+                    modifier = Modifier.size((playSizeDp * 0.5f).dp),
+                    contentDescription = stringResource(action.label),
+                )
             } else {
                 Icon(
                     painter = painterResource(action.playerIcon),
@@ -1021,6 +1028,11 @@ fun MiniPlayerChrome(
                         icon = playPauseAction.playerIcon,
                         contentDescription = stringResource(playPauseAction.label),
                         loading = playPauseAction == PlayerUi.PlayPauseAction.Loading,
+                        showPause = when (playPauseAction) {
+                            PlayerUi.PlayPauseAction.Pause -> true
+                            PlayerUi.PlayPauseAction.Play -> false
+                            else -> null
+                        },
                         onClick = onPlayPause,
                         enabled = !suppressControls,
                         modifier = Modifier.size(MiniPlayerLayout.CONTROL_PLAY_DP.dp),

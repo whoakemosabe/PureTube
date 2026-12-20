@@ -86,7 +86,6 @@ import com.hhst.youtubelite.channel.domain.ChannelVideo
 import com.hhst.youtubelite.channel.domain.ChannelOverlay
 import com.hhst.youtubelite.channel.domain.ChannelPlaylistSort
 import com.hhst.youtubelite.channel.domain.ChannelSection
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.hhst.youtubelite.ui.design.*
 import com.hhst.youtubelite.ui.design.appDescription
@@ -342,7 +341,7 @@ private fun ChannelTabStatus(tab: ChannelTab, section: ChannelSection<*>, onActi
                     AppText(stringResource(R.string.retry), weight = FontWeight.Medium)
                 }
             }
-        } else CircularProgressIndicator(Modifier.size(32.dp), strokeWidth = 2.5.dp, color = DesignTokens.Secondary)
+        } else com.hhst.youtubelite.ui.design.PuretubeLoader(Modifier.size(32.dp), color = DesignTokens.Secondary, strokeWidth = 2.5.dp)
     }
 }
 
@@ -1014,6 +1013,10 @@ private fun ChannelSubscribe(wide: Boolean, onAction: (ChannelAction) -> Unit, s
         .testTag("channel-subscribe"),
         contentAlignment = Alignment.Center) {
         Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            // The bell stays composed (zero wide until subscribed) so it rings the moment you subscribe.
+            com.hhst.youtubelite.ui.design.RingingBell(subscribed, subscribed, if (subscribed) DesignTokens.Ink else foreground,
+                Modifier.size(if (subscribed && !pending) 16.dp else 0.dp))
+            if (subscribed && !pending) Spacer(Modifier.width(6.dp))
             if (pending) com.hhst.youtubelite.ui.design.ActionProgress(color = if (subscribed) DesignTokens.Ink else foreground)
             else AppText(stringResource(if (subscribed) R.string.subscribed else R.string.subscribe), size = 14, line = 18, weight = FontWeight.Medium,
                 color = if (subscribed) DesignTokens.Ink else foreground)

@@ -159,7 +159,7 @@ internal fun UpdateCard(state: UpdateCardState, onMain: () -> Unit, onDismiss: (
         Row(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // Main button first, then Not now, as on the TV.
-            ProgressButton(state.action, state.progress, onMain, Modifier.weight(1f))
+            ProgressButton(state.action, state.progress, onMain, Modifier.weight(1f), done = state.action == "Install")
             if (state.canClose) {
                 Box(Modifier.height(52.dp).clip(DesignTokens.ControlShape).background(DesignTokens.Surface)
                     .clickable(role = Role.Button, onClick = onDismiss)
@@ -190,7 +190,7 @@ private fun UpdateHero(version: String, behind: Int) {
 
 /** The main button; while downloading, the accent fills it from the left as the bytes arrive. */
 @Composable
-internal fun ProgressButton(label: String, progress: Float?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ProgressButton(label: String, progress: Float?, onClick: () -> Unit, modifier: Modifier = Modifier, done: Boolean = false) {
     val accent = DesignTokens.Accent
     val onAccent = if (accent.luminance() > 0.6f) Color(0xFF0F0F0F) else Color.White
     val busy = progress != null
@@ -203,7 +203,13 @@ internal fun ProgressButton(label: String, progress: Float?, onClick: () -> Unit
         contentAlignment = Alignment.CenterStart,
     ) {
         if (progress != null) Box(Modifier.fillMaxHeight().fillMaxWidth(progress).background(accent).testTag("update-card-progress"))
-        AppText(label, Modifier.fillMaxWidth(), size = 16, line = 20, weight = FontWeight.SemiBold,
-            color = if (busy && progress < 0.5f) DesignTokens.Ink else onAccent, align = TextAlign.Center, maxLines = 1)
+        val ink = if (busy && progress < 0.5f) DesignTokens.Ink else onAccent
+        // The arrow fills with the download, then turns into a check for Install.
+        androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically) {
+            com.hhst.youtubelite.ui.design.DownloadGlyph(progress, done, ink, Modifier.size(20.dp), working = busy)
+            Spacer(Modifier.width(8.dp))
+            AppText(label, size = 16, line = 20, weight = FontWeight.SemiBold, color = ink, align = TextAlign.Center, maxLines = 1)
+        }
     }
 }

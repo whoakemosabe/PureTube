@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -58,11 +59,17 @@ fun SubscribeButton(
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             contentAlignment = Alignment.Center,
         ) {
-            AppText(
-                if (subscribed) stringResource(R.string.subscribed) else stringResource(R.string.subscribe),
-                Modifier.alpha(if (pending) 0f else if (interactive) 1f else 0.55f),
-                size = 14, line = 20, weight = FontWeight.Medium, color = colors.foreground, maxLines = 1,
-            )
+            androidx.compose.foundation.layout.Row(Modifier.alpha(if (pending) 0f else if (interactive) 1f else 0.55f),
+                verticalAlignment = Alignment.CenterVertically) {
+                // The bell is always there (zero wide until subscribed) so it can ring the moment you subscribe.
+                RingingBell(subscribed, subscribed, colors.foreground,
+                    Modifier.size(if (subscribed) 16.dp else 0.dp).testTag("subscribe-bell"))
+                if (subscribed) androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
+                AppText(
+                    if (subscribed) stringResource(R.string.subscribed) else stringResource(R.string.subscribe),
+                    size = 14, line = 20, weight = FontWeight.Medium, color = colors.foreground, maxLines = 1,
+                )
+            }
             if (pending) ActionProgress(color = colors.foreground)
         }
     }

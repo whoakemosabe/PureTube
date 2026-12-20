@@ -490,10 +490,7 @@ private fun PlayerScreen(
         if (statsVisible) StatsOverlay(live, Modifier.align(Alignment.TopStart).padding(32.dp))
         // A spinner whenever the video is loading or catching up, controls or not.
         if (snapshot.isBuffering && snapshot.error == null) {
-            androidx.compose.material3.CircularProgressIndicator(
-                color = TvColors.Text, strokeWidth = 4.dp,
-                modifier = Modifier.align(Alignment.Center).size(56.dp),
-            )
+            com.hhst.youtubelite.ui.design.PuretubeLoader(Modifier.align(Alignment.Center).size(56.dp), color = TvColors.Text, strokeWidth = 4.dp)
         }
         if (pendingSeek != 0L) {
             Text((if (pendingSeek > 0) "+" else "−") + PlayerUi.formatTime(kotlin.math.abs(pendingSeek)),
@@ -982,7 +979,7 @@ internal fun PlayerButtons(
             Slot("Play") {
                 FrostButton(if (snapshot.userWantsPlay) R.drawable.ic_player_pause else R.drawable.ic_player_play,
                     if (snapshot.userWantsPlay) "Pause" else "Play", onPlayPause, it.focusRequester(playButton), size = PLAY_SIZE, focusLabel = true,
-                    filled = true)
+                    filled = true, showPause = snapshot.userWantsPlay)
             }
             if (canSkip) Slot("Next") { FrostButton(R.drawable.ic_player_next, "Next", onNext, it, size = CONTROL_SIZE, focusLabel = true) }
         }
@@ -990,10 +987,12 @@ internal fun PlayerButtons(
             verticalAlignment = Alignment.CenterVertically) {
             // Pressed thumbs and a saved video fill in, as on YouTube; dimmed while YouTube is still answering.
             Slot("Like") {
-                FrostButton(if (video.rating == VideoRating.Like) AppIcon.LikeFilled else AppIcon.Like, "Like", onLike, it, size = CONTROL_SIZE)
+                FrostButton(if (video.rating == VideoRating.Like) AppIcon.LikeFilled else AppIcon.Like, "Like", onLike, it, size = CONTROL_SIZE,
+                    pop = video.rating == VideoRating.Like)
             }
             Slot("Dislike") {
-                FrostButton(if (video.rating == VideoRating.Dislike) AppIcon.DislikeFilled else AppIcon.Dislike, "Dislike", onDislike, it, size = CONTROL_SIZE)
+                FrostButton(if (video.rating == VideoRating.Dislike) AppIcon.DislikeFilled else AppIcon.Dislike, "Dislike", onDislike, it, size = CONTROL_SIZE,
+                    pop = video.rating == VideoRating.Dislike)
             }
             Slot("Save") {
                 val saved = video.saveChoices?.any { choice -> choice.contains } == true

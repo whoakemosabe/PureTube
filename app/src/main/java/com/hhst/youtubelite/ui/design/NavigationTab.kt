@@ -59,7 +59,7 @@ fun NavigationTabContent(label: String, icon: AppIcon, current: Boolean, avatar:
         if (!avatar.isNullOrBlank()) {
             Artwork(avatar, Modifier.size(24.dp).clip(CircleShape)
                 .then(if (current) Modifier.border(1.5.dp, red, CircleShape) else Modifier))
-        } else AppIcon(icon, color = tint)
+        } else TabMoveIcon(icon, current, tint)
     }
     // One weight for every state: a heavier selected label shifted the text between bars.
     AppText(label, size = 11, line = 14, maxLines = 1, color = tint, weight = FontWeight.Medium)

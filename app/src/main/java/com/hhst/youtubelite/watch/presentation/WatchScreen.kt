@@ -23,6 +23,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
@@ -337,7 +338,7 @@ private fun RelatedPaging(state: WatchUiState, scroll: LazyListState, onAction: 
 @Composable
 private fun RelatedFooter(state: WatchUiState, onAction: (WatchAction) -> Unit) {
     if (state.relatedLoading) Box(Modifier.fillMaxWidth().height(56.dp).testTag("watch-related-loading"), contentAlignment = Alignment.Center) {
-        androidx.compose.material3.CircularProgressIndicator(Modifier.size(24.dp), color = DesignTokens.Ink, strokeWidth = 2.dp)
+        com.hhst.youtubelite.ui.design.PuretubeLoader(Modifier.size(24.dp), color = DesignTokens.Ink, strokeWidth = 2.dp)
     }
     if (state.relatedFailed) Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("watch-related-retry")
         .clickable { onAction(WatchAction.LoadRelated) }, contentAlignment = Alignment.Center) { AppText(stringResource(R.string.retry)) }
@@ -653,9 +654,14 @@ private fun WatchActionTile(
         verticalArrangement = Arrangement.Center,
     ) {
         Box(Modifier.size(24.dp).testTag("$testTag-surface"), contentAlignment = Alignment.Center) {
+            // The icon stays put under the progress, so a like that lands after the wait still pops.
+            val rated = selected && (icon == AppIcon.Like || icon == AppIcon.Dislike)
+            com.hhst.youtubelite.ui.design.PopIcon(
+                if (selected && icon == AppIcon.Like) AppIcon.LikeFilled else if (selected && icon == AppIcon.Dislike) AppIcon.DislikeFilled else icon,
+                rated, color = if (selected) DesignTokens.Accent else DesignTokens.Ink,
+                modifier = Modifier.testTag("$testTag-icon").alpha(if (pending) 0f else 1f),
+                tilt = if (icon == AppIcon.Dislike) 14f else -14f)
             if (pending) com.hhst.youtubelite.ui.design.ActionProgress()
-            else AppIcon(if (selected && icon == AppIcon.Like) AppIcon.LikeFilled else if (selected && icon == AppIcon.Dislike) AppIcon.DislikeFilled else icon,
-                Modifier.testTag("$testTag-icon"), color = if (selected) DesignTokens.Accent else DesignTokens.Ink)
         }
         Spacer(Modifier.height(4.dp))
         // Large text shrinks the label to fit its tile rather than cutting it to "Dow…".

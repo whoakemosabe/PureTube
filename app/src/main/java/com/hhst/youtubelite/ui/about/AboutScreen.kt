@@ -65,8 +65,13 @@ fun AboutScreen(label: String, version: String, onClose: () -> Unit, busy: Boole
                 // The download's progress sits under its row, not only in the What's new window.
                 updateProgress?.let { p ->
                     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Downloading update… ${(p * 100).toInt()}%", style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            com.hhst.youtubelite.ui.design.DownloadGlyph(p, done = false,
+                                com.hhst.youtubelite.ui.design.DesignTokens.Accent, Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Downloading update… ${(p * 100).toInt()}%", style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         androidx.compose.material3.LinearProgressIndicator(progress = { p },
                             modifier = Modifier.fillMaxWidth().testTag("about-update-progress"))
                     }

@@ -83,7 +83,8 @@ fun UpdateBanner(modifier: Modifier = Modifier) {
             .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)
             .testTag("update-banner")) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                AppIcon(AppIcon.Download, color = DesignTokens.Accent)
+                com.hhst.youtubelite.ui.design.DownloadGlyph(shown.progress, UpdateWatch.ui is UpdateUi.Ready, DesignTokens.Accent,
+                    working = UpdateWatch.ui is UpdateUi.Downloading)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     AppText("Puretube ${shown.version} is out", size = 15, line = 20, weight = FontWeight.SemiBold, maxLines = 1)

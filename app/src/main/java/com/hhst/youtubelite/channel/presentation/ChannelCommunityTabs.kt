@@ -15,7 +15,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -547,9 +546,7 @@ private fun SectionStatus(
         contentAlignment = Alignment.Center,
     ) {
         when (section) {
-            ChannelSection.Loading -> CircularProgressIndicator(
-                Modifier.size(32.dp), strokeWidth = 2.5.dp, color = DesignTokens.Secondary,
-            )
+            ChannelSection.Loading -> com.hhst.youtubelite.ui.design.PuretubeLoader(Modifier.size(32.dp), color = DesignTokens.Secondary, strokeWidth = 2.5.dp)
             ChannelSection.Empty -> AppText(
                 when (tab) {
                     ChannelTab.Shorts -> stringResource(R.string.ui_no_shorts_yet)

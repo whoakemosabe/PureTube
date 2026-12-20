@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import com.hhst.youtubelite.ui.components.AppAlertDialog as AlertDialog
 import com.hhst.youtubelite.ui.components.AppCheckbox as Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -210,7 +209,7 @@ fun SingleVideoConfirmSheet(
                 if (catalogState == null) {
                     Row(Modifier.fillMaxWidth().padding(vertical = 20.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                        com.hhst.youtubelite.ui.design.PuretubeLoader(Modifier.size(22.dp), color = com.hhst.youtubelite.ui.design.DesignTokens.Secondary, strokeWidth = 2.dp)
                         Text(stringResource(R.string.download_catalog_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }

@@ -135,6 +135,7 @@ internal fun ChannelScreen(model: TvChannelModel, onPlay: (TvCard, List<TvCard>)
                             },
                             model::toggleSubscribe,
                             active = state.subscribed == true,
+                            bell = state.subscribed == true,
                         )
                         if (joinable) FrostPill(if (member) "✓ Member" else "Join", { if (!member) joining = true },
                             Modifier.focusRequester(joinPill), active = member)

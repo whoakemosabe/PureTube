@@ -30,7 +30,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -115,7 +114,7 @@ class SignInActivity : com.hhst.youtubelite.ui.NativeActivity() {
         Column(Modifier.fillMaxWidth().padding(top = 96.dp).testTag(tag),
             horizontalAlignment = Alignment.CenterHorizontally) {
             if (spinner) {
-                CircularProgressIndicator(Modifier.size(32.dp), color = AppStyle.Action, strokeWidth = 3.dp)
+                com.hhst.youtubelite.ui.design.PuretubeLoader(Modifier.size(32.dp), color = AppStyle.Action, strokeWidth = 3.dp)
                 Spacer(Modifier.height(16.dp))
             }
             AppText(text, size = 15, line = 22, color = DesignTokens.Secondary)
@@ -180,7 +179,7 @@ class SignInActivity : com.hhst.youtubelite.ui.NativeActivity() {
             Spacer(Modifier.height(16.dp))
             // The spinner sits under the steps, so the numbers stay in one column.
             Row(Modifier.padding(start = 36.dp), verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(16.dp), color = DesignTokens.Secondary, strokeWidth = 2.dp)
+                com.hhst.youtubelite.ui.design.PuretubeLoader(Modifier.size(16.dp), color = DesignTokens.Secondary, strokeWidth = 2.dp)
                 Spacer(Modifier.width(10.dp))
                 AppText(stringResource(R.string.ui_waiting_for_you_to_confirm), size = 13, line = 18, color = DesignTokens.Secondary)
             }

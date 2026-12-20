@@ -512,15 +512,5 @@ private fun HomeSkeleton(width: Float, topInset: Dp) {
 
 @Composable
 internal fun LoadingSpinner() {
-    val rotation by rememberInfiniteTransition(label = "loading").animateFloat(
-        initialValue = 0f, targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(800, easing = LinearEasing)), label = "rotation",
-    )
-    androidx.compose.foundation.Canvas(Modifier.size(32.dp).appDescription(R.string.a11y_loading)) {
-        val stroke = 2.dp.toPx()
-        val style = androidx.compose.ui.graphics.drawscope.Stroke(stroke)
-        drawCircle(Color(0xFFEEEEEE), radius = size.minDimension / 2 - stroke / 2, style = style)
-        drawArc(Color(0xFF666666), rotation + 225f, 90f, false,
-            topLeft = Offset(stroke / 2, stroke / 2), size = Size(size.width - stroke, size.height - stroke), style = style)
-    }
+    com.hhst.youtubelite.ui.design.PuretubeLoader(Modifier.size(32.dp), color = com.hhst.youtubelite.ui.design.DesignTokens.Secondary)
 }
