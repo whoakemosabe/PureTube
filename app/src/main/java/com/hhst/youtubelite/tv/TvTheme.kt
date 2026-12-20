@@ -21,6 +21,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -313,10 +315,13 @@ private fun FrostShell(onClick: () -> Unit, modifier: Modifier, size: Dp, glass:
         filled -> TvColors.OnFocused
         else -> TvColors.Text
     }
+    // The button's own box, before the focus zoom: its middle doesn't move when it grows, so the name is centred on it.
+    var box by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    val sized = if (dock && filled) modifier.size(width = size * 1.5f, height = size) else modifier.size(size)
     Surface(
         onClick = onClick,
         // Play, the dock's one filled button, is wider than it is tall.
-        modifier = if (dock && filled) modifier.size(width = size * 1.5f, height = size) else modifier.size(size),
+        modifier = sized.onGloballyPositioned { box = it.boundsInWindow() },
         // Squared like the dock's tiles everywhere; only a channel's picture stays round.
         shape = ClickableSurfaceDefaults.shape(if (round) CircleShape else if (dock) DockTileShape else TvSharp.Control),
         colors = ClickableSurfaceDefaults.colors(
@@ -331,12 +336,12 @@ private fun FrostShell(onClick: () -> Unit, modifier: Modifier, size: Dp, glass:
             border = if (glass && !dock) Border(TvSharp.EdgeStroke) else Border.None,
             focusedBorder = Border.None,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = FOCUS_ZOOM),
         // A soft white glow round the focused button, so it's plain from the sofa which one it is.
         glow = ClickableSurfaceDefaults.glow(focusedGlow = androidx.tv.material3.Glow(Color.White.copy(alpha = 0.45f), 10.dp)),
     ) {
         content()
-        if (label != null && !forced) FocusLabel(label)
+        if (label != null && !forced) box?.let { FocusLabel(label, it) }
     }
 }
 
@@ -402,12 +407,12 @@ internal fun FrostAvatar(artwork: String?, contentDescription: String, onClick: 
  * YouTube TV player labels its icons. It floats, so the row around it doesn't move.
  */
 @Composable
-private fun FocusLabel(text: String) {
+private fun FocusLabel(text: String, box: androidx.compose.ui.geometry.Rect) {
     if (LocalFocusLabelBelow.current) {
         // The player's buttons: a white pill under the focused button, as in the picked mockup.
         val gap = with(androidx.compose.ui.platform.LocalDensity.current) { LABEL_GAP.roundToPx() }
         androidx.compose.ui.window.Popup(
-            popupPositionProvider = remember(gap) { BelowAnchor(gap) },
+            popupPositionProvider = remember(gap, box) { CentredOn(box, below = true, gap) },
             properties = androidx.compose.ui.window.PopupProperties(focusable = false, clippingEnabled = false),
         ) {
             Text(text, style = MaterialTheme.typography.labelLarge, color = TvColors.OnFocused, maxLines = 1,
@@ -418,10 +423,9 @@ private fun FocusLabel(text: String) {
         }
         return
     }
-    val lift = with(androidx.compose.ui.platform.LocalDensity.current) { -LABEL_LIFT.roundToPx() }
+    val lift = with(androidx.compose.ui.platform.LocalDensity.current) { (LABEL_LIFT - 32.dp).roundToPx() }
     androidx.compose.ui.window.Popup(
-        alignment = Alignment.TopCenter,
-        offset = androidx.compose.ui.unit.IntOffset(0, lift),
+        popupPositionProvider = remember(lift, box) { CentredOn(box, below = false, lift) },
         properties = androidx.compose.ui.window.PopupProperties(focusable = false, clippingEnabled = false),
     ) {
         Text(text, style = MaterialTheme.typography.labelLarge, color = TvColors.Text, maxLines = 1,
@@ -434,18 +438,29 @@ private fun FocusLabel(text: String) {
 /** Focus names show under the button instead of over it (the player's button row). */
 internal val LocalFocusLabelBelow = androidx.compose.runtime.staticCompositionLocalOf { false }
 
-private class BelowAnchor(private val gap: Int) : androidx.compose.ui.window.PopupPositionProvider {
+/**
+ * Puts a focus name centred on its button, measured before the focus zoom. Compose anchors a popup to the zoomed
+ * button's top-left corner but its un-zoomed size, which put every name a little left of centre.
+ */
+internal class CentredOn(private val box: androidx.compose.ui.geometry.Rect, private val below: Boolean, private val gap: Int) :
+    androidx.compose.ui.window.PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: androidx.compose.ui.unit.IntRect,
         windowSize: androidx.compose.ui.unit.IntSize,
         layoutDirection: androidx.compose.ui.unit.LayoutDirection,
         popupContentSize: androidx.compose.ui.unit.IntSize,
-    ) = androidx.compose.ui.unit.IntOffset(
-        (anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2)
-            .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)),
-        anchorBounds.bottom + gap,
-    )
+    ): androidx.compose.ui.unit.IntOffset {
+        val grow = box.height * (FOCUS_ZOOM - 1f) / 2f
+        val x = kotlin.math.round(box.center.x - popupContentSize.width / 2f).toInt()
+            .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
+        val y = if (below) kotlin.math.round(box.bottom + grow).toInt() + gap
+            else kotlin.math.round(box.top - grow).toInt() - gap - popupContentSize.height
+        return androidx.compose.ui.unit.IntOffset(x, y)
+    }
 }
+
+/** How much a focused round button grows. */
+internal const val FOCUS_ZOOM = 1.1f
 
 private val LABEL_GAP = 8.dp
 
