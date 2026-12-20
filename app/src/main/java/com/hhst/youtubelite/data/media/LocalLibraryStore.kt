@@ -46,34 +46,71 @@ class LocalLibraryStore(private val store: AuthStore,
     private var revision = 0L
     private val persistedRevision = java.util.concurrent.atomic.AtomicLong()
 
-    private fun read(): Data = runCatching {
-        store.read(KEY)?.let { raw ->
-            val parsed = json.decodeFromString(StoredData.serializer(), raw)
-            Data(
-                history = parsed.history.orEmpty().map { it.toEntry() },
-                collections = parsed.collections.orEmpty().map { stored ->
-                    Collection(stored.id.orEmpty(), stored.title.orEmpty(), stored.description.orEmpty(),
-                        stored.videos.orEmpty().map { it.toEntry() })
-                },
-                paused = parsed.paused,
-            ).also { value ->
-                require(value.history.size <= 500 && value.collections.size <= 100)
-                value.history.forEach { require(it.videoId.isNotBlank() && it.title.isNotBlank()) }
-                value.collections.forEach {
-                    require(it.id.startsWith("local:") && it.title.isNotBlank() && it.videos.size <= PlaylistLimits.MAX_ENTRIES)
-                }
+    /**
+     * Parses a stored payload, dropping only the entries that are unusable. One bad entry
+     * (a Short with no title, say) once made the whole payload count as corrupt, and the
+     * next write then replaced every device playlist with an empty list.
+     */
+    private fun parse(raw: String): Data? = runCatching {
+        val parsed = json.decodeFromString(StoredData.serializer(), raw)
+        Data(
+            history = parsed.history.orEmpty().map { it.toEntry() }
+                .filter { it.videoId.isNotBlank() && it.title.isNotBlank() }
+                .distinctBy { it.videoId }.take(500),
+            collections = parsed.collections.orEmpty().mapNotNull { stored ->
+                val id = stored.id.orEmpty().takeIf { it.startsWith("local:") } ?: return@mapNotNull null
+                Collection(id, stored.title.orEmpty().ifBlank { if (id == WATCH_LATER) "Watch later" else "Playlist" },
+                    stored.description.orEmpty(),
+                    stored.videos.orEmpty().map { it.toEntry() }.filter { it.videoId.isNotBlank() }
+                        .distinctBy { it.videoId }.take(PlaylistLimits.MAX_ENTRIES))
+            }.distinctBy { it.id }.take(100),
+            paused = parsed.paused,
+        )
+    }.getOrNull()
+
+    private fun read(): Data {
+        // A copy kept by an earlier load that judged the payload unreadable: its playlists
+        // are merged back once, so a list lost that way comes back on the next start.
+        val recoveryRaw = store.read(KEY_RECOVERY)
+        val recovered = recoveryRaw?.let(::parse)
+        val raw = store.read(KEY)
+        var freshCopy = false
+        val current = raw?.let(::parse) ?: run {
+            if (raw != null) {
+                freshCopy = raw.length <= RECOVERY_BACKUP_CHARS
+                // Unreadable payload: keep a bounded copy so the next write cannot silently
+                // erase the only remaining evidence. An older copy is merged below first.
+                if (raw.length <= RECOVERY_BACKUP_CHARS) store.write(KEY_RECOVERY, raw)
+                com.hhst.youtubelite.diagnostics.AppLog.event(
+                    com.hhst.youtubelite.diagnostics.AppLog.Category.STORAGE, "device_library_corrupt",
+                    mapOf("bytes" to raw.length, "backed_up" to (raw.length <= RECOVERY_BACKUP_CHARS)))
             }
+            Data()
         }
-    }.getOrNull() ?: run {
-        // Corrupt/unreadable payload: keep a bounded recovery copy so the next
-        // write cannot silently erase the only remaining evidence.
-        store.read(KEY)?.let { raw ->
-            if (raw.length <= RECOVERY_BACKUP_CHARS) store.write(KEY_RECOVERY, raw)
+        if (recovered == null) return current
+        val merged = merge(current, recovered)
+        runCatching {
+            store.write(KEY, json.encodeToString(StoredData.serializer(), merged.toStored()))
+            store.write(KEY_RECOVERED, recoveryRaw)
+            if (!freshCopy) store.write(KEY_RECOVERY, null)
             com.hhst.youtubelite.diagnostics.AppLog.event(
-                com.hhst.youtubelite.diagnostics.AppLog.Category.STORAGE, "device_library_corrupt",
-                mapOf("bytes" to raw.length, "backed_up" to (raw.length <= RECOVERY_BACKUP_CHARS)))
+                com.hhst.youtubelite.diagnostics.AppLog.Category.STORAGE, "device_library_recovered",
+                mapOf("playlists" to recovered.collections.size))
         }
-        Data()
+        return merged
+    }
+
+    /** Recovered playlists missing from [current] come back; a list in both keeps every video. */
+    private fun merge(current: Data, recovered: Data): Data {
+        val byId = current.collections.associateBy { it.id }
+        val updated = current.collections.map { list ->
+            val old = recovered.collections.firstOrNull { it.id == list.id } ?: return@map list
+            list.copy(videos = (list.videos + old.videos.filter { v -> list.videos.none { it.videoId == v.videoId } })
+                .take(PlaylistLimits.MAX_ENTRIES))
+        }
+        val missing = recovered.collections.filter { it.id !in byId }
+        val history = (current.history + recovered.history.filter { h -> current.history.none { it.videoId == h.videoId } }).take(500)
+        return current.copy(collections = (missing + updated).take(100), history = history)
     }
 
     @Synchronized fun history() = HistoryPage(data.history.map { entry ->
@@ -83,7 +120,8 @@ class LocalLibraryStore(private val store: AuthStore,
     })
     @Synchronized fun paused() = data.paused
     @Synchronized fun record(entry: HistoryEntry) {
-        if (data.paused) return
+        // A video with no title yet (often a Short) is left out rather than stored half-made.
+        if (data.paused || entry.videoId.isBlank() || entry.title.isBlank()) return
         save(data.copy(history = (listOf(entry.copy(removeToken = entry.videoId)) + data.history.filter { it.videoId != entry.videoId }).take(500)), deferred = true)
     }
     @Synchronized fun remove(videoId: String): RemovedHistoryEntry? {
@@ -199,6 +237,8 @@ class LocalLibraryStore(private val store: AuthStore,
         const val WATCH_LATER = "local:watch-later"
         private const val KEY = "device-library:data"
         private const val KEY_RECOVERY = "device-library:recovery"
+        /** The last recovery copy merged back, kept for diagnosis only. */
+        private const val KEY_RECOVERED = "device-library:recovered"
         /** Recovery copy cap: forensic value vs one prefs entry size. */
         private const val RECOVERY_BACKUP_CHARS = 256 * 1024
 
