@@ -14,7 +14,7 @@ class SessionConfigurationIdentityTest {
         val target = YoutubeSessionProvider.pageRedirect("https://www.youtube.com/watch?v=fixture", "https://m.youtube.com/watch?v=fixture")
         val cookies = mapOf("https://www.youtube.com" to "www-snapshot", "https://m.youtube.com" to "mobile-snapshot")
         val request = YoutubeSessionProvider.pageRequest(target, "fixture-UA", cookies)
-        assertEquals("mobile-snapshot", request.header("Cookie"))
+        assertEquals("mobile-snapshot; ${com.hhst.youtubelite.data.media.CONSENT_COOKIE}", request.header("Cookie"))
         assertNull(request.header("Authorization"))
         assertEquals("https://www.youtube.com/watch?redirect=1", YoutubeSessionProvider.pageRedirect("https://www.youtube.com/watch", "?redirect=1"))
     }

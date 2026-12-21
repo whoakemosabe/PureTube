@@ -160,19 +160,26 @@ class YoutubeSessionProvider(context: Context, private val http: OkHttpClient,
         if (fetchPage) {
             val requested = targetAccount
             val index = requested?.let(::accountIndex) ?: 0
-            val html = readPage("$ORIGIN/watch?v=$videoId&authuser=$index&app=desktop", ua, domainCookies, deadline) {
+            val stillCurrent = {
                 current() && generation == capturedGeneration && networkGeneration.get() == capturedRoute && scopeHint() == nextIdentity
             }
+            val html = try {
+                readPage("$ORIGIN/watch?v=$videoId&authuser=$index&app=desktop", ua, domainCookies, deadline, stillCurrent)
+            } catch (refused: IOException) {
+                if (!BlockedPageFallback.refused(refused)) throw refused
+                null
+            }
+            val fallback = if (html != null) null else withoutPage(requested, ua, deadline, stillCurrent)
             val parseStarted = System.nanoTime()
-            var parsed = parseConfig(html)
-            diagnostics?.event("page-parse", "WEB", "configuration", (System.nanoTime() - parseStarted) / 1_000_000, 200)
-            if (requested?.flag("LOGGED_IN", false) == true && (!parsed.flag("LOGGED_IN", false)
+            var parsed = if (html != null) parseConfig(html) else requireNotNull(fallback)
+            if (html != null) diagnostics?.event("page-parse", "WEB", "configuration", (System.nanoTime() - parseStarted) / 1_000_000, 200)
+            if (html != null && requested?.flag("LOGGED_IN", false) == true && (!parsed.flag("LOGGED_IN", false)
                     || accountIndex(parsed) != index
                     || requested.text("DATASYNC_ID", "").let { it.isNotBlank() && it != parsed.text("DATASYNC_ID", "") })) {
                 throw IOException("SESSION_ACCOUNT_PAGE_MISMATCH")
             }
             val js = parsed.text("PLAYER_JS_URL") ?: Regex("\"jsUrl\"\\s*:\\s*\"([^\"]+)\"")
-                .find(html)?.groupValues?.get(1)?.replace("\\/", "/")
+                .find(html.orEmpty())?.groupValues?.get(1)?.replace("\\/", "/")
             if (js != null) parsed = JsonObject(parsed.toMap() +
                 ("PLAYER_JS_URL" to JsonPrimitive(if (js.startsWith('/')) ORIGIN + js else js)))
             synchronized(lock) {
@@ -182,9 +189,10 @@ class YoutubeSessionProvider(context: Context, private val http: OkHttpClient,
                     capturedGeneration = generation
                 }
                 config = parsed; configAt = System.currentTimeMillis()
-                pageIdentity = identity; configSource = "same-session-watch"
+                pageIdentity = identity; configSource = if (html != null) "same-session-watch" else "page-blocked"
             }
-            persistConfig(identity, parsed)
+            // Only a real page is worth restoring after a restart.
+            if (html != null) persistConfig(identity, parsed)
         }
         synchronized(lock) {
         if (pageIdentity != identity || generation != capturedGeneration || scopeHint() != nextIdentity) throw IOException("SESSION_PAGE_MISMATCH")
@@ -204,6 +212,37 @@ class YoutubeSessionProvider(context: Context, private val http: OkHttpClient,
             capturedRoute, config.text("PLAYER_JS_URL"), if (fetchPage) configSource else "config-cache:$configSource", config,
             SessionCredentials { origin -> domainCookies[origin].orEmpty() })
         }
+    }
+
+    /**
+     * Configuration for playback while YouTube refuses the watch page. A signed-in browser keeps
+     * its last page, the only source of its account fields; everyone else gets a new public one.
+     */
+    private fun withoutPage(last: JsonObject?, ua: String, deadline: Long, current: () -> Boolean): JsonObject {
+        val known = last?.stripChallengeMarkers()?.takeIf { it.isNotEmpty() }
+        if (known?.flag("LOGGED_IN", false) == true) {
+            diagnostics?.event("page-fallback", "WEB", "LAST_PAGE", 0, 0)
+            return known
+        }
+        val started = System.nanoTime()
+        fun read(url: String): String? = try {
+            readPage(url, ua, emptyMap(), deadline, current)
+        } catch (failure: IOException) {
+            if (!current() || System.nanoTime() >= deadline) throw failure
+            null
+        }
+        val worker = read(BlockedPageFallback.WORKER_URL)
+        val public = BlockedPageFallback.configuration(worker, read(BlockedPageFallback.IFRAME_URL))
+        // Neither file holds what the other does, so an older page fills in what is missing.
+        val merged = JsonObject(known.orEmpty() + public.orEmpty())
+        val complete = merged.containsKey("PLAYER_JS_URL") && merged.containsKey("VISITOR_DATA")
+        diagnostics?.event("page-fallback", "WEB", when {
+            merged.isEmpty() -> "NONE"
+            complete -> "PUBLIC_FILES"
+            else -> "PARTIAL"
+        }, (System.nanoTime() - started) / 1_000_000, 0)
+        if (merged.isEmpty()) throw IOException("PAGE_BLOCKED")
+        return merged
     }
 
     private fun restorePersisted(identity: String) {
@@ -258,7 +297,9 @@ class YoutubeSessionProvider(context: Context, private val http: OkHttpClient,
             val started = System.nanoTime()
             val html = try { call.execute().use { response ->
                 if (response.code in setOf(301, 302, 303, 307, 308)) {
-                    diagnostics?.event("request", "session-page", "REDIRECT", (System.nanoTime() - started) / 1_000_000, response.code)
+                    diagnostics?.event("request", "session-page",
+                        "REDIRECT:" + BlockedPageFallback.redirectKind(response.header("Location")),
+                        (System.nanoTime() - started) / 1_000_000, response.code)
                     url = pageRedirect(url, response.header("Location") ?: throw IOException("PAGE_REDIRECT_MISSING"))
                     null
                 } else {
@@ -401,7 +442,8 @@ class YoutubeSessionProvider(context: Context, private val http: OkHttpClient,
                 .also { pageOrigin(it) }
 
         internal fun pageRequest(url: String, ua: String, cookies: Map<String, String>): Request = Request.Builder()
-            .url(url).header("User-Agent", ua).header("Cookie", cookies[pageOrigin(url)].orEmpty()).build()
+            .url(url).header("User-Agent", ua)
+            .header("Cookie", BlockedPageFallback.withConsent(cookies[pageOrigin(url)].orEmpty())).build()
 
         internal fun configurationIdentity(value: JsonObject) = listOf(accountIndex(value),
             value.text("DELEGATED_SESSION_ID", ""), value.text("USER_SESSION_ID", ""),
