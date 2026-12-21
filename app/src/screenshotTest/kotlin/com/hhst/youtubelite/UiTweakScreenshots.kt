@@ -1,5 +1,6 @@
 package com.hhst.youtubelite
 
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.background
@@ -8,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalConfiguration
@@ -17,9 +17,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.tools.screenshot.PreviewTest
-import com.hhst.youtubelite.ui.about.UpdateCard
+import com.hhst.youtubelite.ui.about.UpdatePanel
 import com.hhst.youtubelite.ui.about.updateCardState
 import com.hhst.youtubelite.ui.design.AppIcon
+import com.hhst.youtubelite.ui.design.AppTheme
 import com.hhst.youtubelite.ui.design.Backdrop
 import com.hhst.youtubelite.ui.design.DesignTokens
 import com.hhst.youtubelite.ui.design.HoldMenu
@@ -90,23 +91,28 @@ private val Release = Updater.Release("1.1.60", "https://example.com/puretube.ap
     "Downloads keep their full names",
 ))
 
-@PreviewTest
-@Preview(name = "Phone", widthDp = 390, heightDp = 640)
+/** The panel as the app opens it, in the page's own theme: dark pages need light text. */
 @Composable
-fun UpdateCardScreenshot() = ScreenshotHost {
-    Box(Modifier.fillMaxSize().background(DesignTokens.Background).padding(8.dp), contentAlignment = Alignment.BottomCenter) {
-        UpdateCard(updateCardState(UpdateUi.Available(Release), 0f)!!, {}, {})
+private fun UpdatePanelShot(ui: UpdateUi, progress: Float = 0f) = ScreenshotHost {
+    AppTheme {
+        Box(Modifier.fillMaxSize().background(DesignTokens.Background)) {
+            UpdatePanel(updateCardState(ui, progress)!!, {}, {})
+        }
     }
 }
 
 @PreviewTest
-@Preview(name = "Phone", widthDp = 390, heightDp = 640)
+@Preview(name = "Light", widthDp = 390, heightDp = 844)
+@Preview(name = "Dark", widthDp = 390, heightDp = 844, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Sideways", widthDp = 844, heightDp = 390, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-fun UpdateCardDownloadingScreenshot() = ScreenshotHost {
-    Box(Modifier.fillMaxSize().background(DesignTokens.Background).padding(8.dp), contentAlignment = Alignment.BottomCenter) {
-        UpdateCard(updateCardState(UpdateUi.Downloading(Release), 0.42f)!!, {}, {})
-    }
-}
+fun UpdateCardScreenshot() = UpdatePanelShot(UpdateUi.Available(Release))
+
+@PreviewTest
+@Preview(name = "Light", widthDp = 390, heightDp = 844)
+@Preview(name = "Dark", widthDp = 390, heightDp = 844, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun UpdateCardDownloadingScreenshot() = UpdatePanelShot(UpdateUi.Downloading(Release), 0.42f)
 
 @PreviewTest
 @Preview(name = "Phone", widthDp = 390, heightDp = 640)

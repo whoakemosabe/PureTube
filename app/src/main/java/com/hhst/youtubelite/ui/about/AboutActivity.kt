@@ -29,7 +29,7 @@ import com.hhst.youtubelite.diagnostics.DiagnosticOutcome
 import com.hhst.youtubelite.diagnostics.Documents
 import com.hhst.youtubelite.extractor.Extractor
 import com.hhst.youtubelite.extractor.MemCache
-import com.hhst.youtubelite.ui.theme.AppTheme
+import com.hhst.youtubelite.ui.design.AppTheme
 import com.hhst.youtubelite.update.UpdateUi
 import com.hhst.youtubelite.update.UpdateWatch
 import com.hhst.youtubelite.update.Updater

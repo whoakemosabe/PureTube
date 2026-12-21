@@ -5,7 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,9 +13,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -27,11 +25,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -107,7 +108,7 @@ fun updateNoteIcon(note: String): AppIcon {
 }
 
 /**
- * The "What's new" card: a full-width card from the bottom (centred and capped on a tablet) with
+ * The "What's new" card: a card in the middle of the screen (capped in width on a tablet) with
  * the new version up top, a short list of what changed with an icon each, and one button that
  * downloads, fills with the download's progress, then installs. Shown for Available,
  * Downloading and Ready.
@@ -119,21 +120,20 @@ fun UpdateDialog(ui: UpdateUi, progress: Float, onMain: () -> Unit, onDismiss: (
         onDismissRequest = { if (state.canClose) onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        BoxWithConstraints(Modifier.fillMaxSize()
-            .clickable(interactionSource = null, indication = null, enabled = state.canClose, onClick = onDismiss),
-            contentAlignment = Alignment.BottomCenter) {
-            val wide = maxWidth >= 600.dp
-            val room = maxHeight - 48.dp
-            Box(
-                Modifier.windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(if (wide) 24.dp else 8.dp)
-                    .widthIn(max = 560.dp).fillMaxWidth()
-                    // Taps on the card stay on the card.
-                    .clickable(interactionSource = null, indication = null) {},
-            ) {
-                UpdateCard(state, onMain, onDismiss, Modifier.heightIn(max = room))
-            }
-        }
+        UpdatePanel(state, onMain, onDismiss)
+    }
+}
+
+/** The card centred between the system bars; long notes scroll inside it. A tap beside it closes it. */
+@Composable
+internal fun UpdatePanel(state: UpdateCardState, onMain: () -> Unit, onDismiss: () -> Unit) {
+    Box(Modifier.fillMaxSize()
+        .clickable(interactionSource = null, indication = null, enabled = state.canClose, onClick = onDismiss)
+        .windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp),
+        contentAlignment = Alignment.Center) {
+        // Taps on the card stay on the card.
+        UpdateCard(state, onMain, onDismiss, Modifier.widthIn(max = 560.dp)
+            .clickable(interactionSource = null, indication = null) {})
     }
 }
 
@@ -203,13 +203,27 @@ internal fun ProgressButton(label: String, progress: Float?, onClick: () -> Unit
         contentAlignment = Alignment.CenterStart,
     ) {
         if (progress != null) Box(Modifier.fillMaxHeight().fillMaxWidth(progress).background(accent).testTag("update-card-progress"))
-        val ink = if (busy && progress < 0.5f) DesignTokens.Ink else onAccent
-        // The arrow fills with the download, then turns into a check for Install.
-        androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically) {
-            com.hhst.youtubelite.ui.design.DownloadGlyph(progress, done, ink, Modifier.size(20.dp), working = busy)
-            Spacer(Modifier.width(8.dp))
-            AppText(label, size = 16, line = 20, weight = FontWeight.SemiBold, color = ink, align = TextAlign.Center, maxLines = 1)
+        if (progress == null) {
+            ProgressButtonLabel(label, null, done, onAccent)
+        } else {
+            // The label changes colour exactly where the fill's edge crosses it, so every letter
+            // stays readable on what is behind it. The second copy is for the eye only.
+            ProgressButtonLabel(label, progress, done, DesignTokens.Ink, Modifier.drawWithContent {
+                clipRect(left = size.width * progress) { this@drawWithContent.drawContent() }
+            })
+            ProgressButtonLabel(label, progress, done, onAccent, Modifier.clearAndSetSemantics {}.drawWithContent {
+                clipRect(right = size.width * progress) { this@drawWithContent.drawContent() }
+            })
         }
+    }
+}
+
+/** The arrow fills with the download, then turns into a check for Install. */
+@Composable
+private fun ProgressButtonLabel(label: String, progress: Float?, done: Boolean, ink: Color, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        com.hhst.youtubelite.ui.design.DownloadGlyph(progress, done, ink, Modifier.size(20.dp), working = progress != null)
+        Spacer(Modifier.width(8.dp))
+        AppText(label, size = 16, line = 20, weight = FontWeight.SemiBold, color = ink, align = TextAlign.Center, maxLines = 1)
     }
 }
