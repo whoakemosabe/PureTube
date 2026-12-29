@@ -135,6 +135,15 @@ private fun thumbSources(url: String?, fallbackUrl: String?, maxDim: Int): List<
 private fun acceptable(source: String, url: String?, fallbackUrl: String?, image: Bitmap): Boolean =
     source == url || source == fallbackUrl || maxOf(image.width, image.height) > 120
 
+/** Loads a picture into memory for a slot of [slotPx] pixels, so a [YoutubeThumb] about to show it draws it at once. */
+internal suspend fun warmThumb(url: String?, fallbackUrl: String?, slotPx: Int) {
+    val maxDim = decodeDimension(slotPx)
+    for (source in thumbSources(url, fallbackUrl, maxDim)) {
+        val image = YoutubeThumbnail.await(source, maxDim)
+        if (image != null && acceptable(source, url, fallbackUrl, image)) return
+    }
+}
+
 @Composable
 private fun BoxScope.ThumbContent(
     url: String?,

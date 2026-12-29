@@ -9,7 +9,17 @@ import org.junit.Before
 import org.junit.Test
 
 class TvScreensaverTest {
-    @Before fun reset() = TvIdle.touch(now = 0L)
+    @Before fun reset() {
+        TvIdle.touch(now = 0L)
+        TvIdle.deal(emptyList())
+    }
+
+    private fun card(id: String) = TvCard(id, id, "", "https://i.ytimg.com/vi/$id/hqdefault.jpg", videoId = id)
+    private fun press(key: Int, now: Long): Boolean {
+        val used = TvIdle.onKey(key, KeyEvent.ACTION_DOWN, now = now)
+        assertEquals(used, TvIdle.onKey(key, KeyEvent.ACTION_UP, now = now + 1))
+        return used
+    }
 
     @Test fun theWakingKeyDoesNothingElse() {
         TvIdle.show()
@@ -72,7 +82,7 @@ class TvScreensaverTest {
 
     @Test fun okPlaysTheVideoOnScreenOtherKeysOnlyWake() {
         val card = TvCard("v", "A video", "", "https://i.ytimg.com/vi/v/hqdefault.jpg", videoId = "v")
-        TvIdle.shown = card
+        TvIdle.deal(listOf(card))
         TvIdle.show()
         assertTrue(TvIdle.onKey(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.ACTION_DOWN, now = 1L))
         assertEquals(null, TvIdle.takePicked())
@@ -84,6 +94,64 @@ class TvScreensaverTest {
         // Taken once: the player gets it, nothing plays it again.
         assertEquals(null, TvIdle.takePicked())
         TvIdle.onKey(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.ACTION_UP, now = 4L)
-        TvIdle.shown = null
+    }
+
+    @Test fun leftAndRightMoveThroughThePicturesWithoutWakingIt() {
+        TvIdle.deal(listOf(card("a"), card("b"), card("c")))
+        TvIdle.show()
+        assertTrue(press(KeyEvent.KEYCODE_DPAD_RIGHT, now = 10L))
+        assertEquals("b", TvIdle.deck.value.shown?.videoId)
+        assertEquals(1, TvIdle.deck.value.slide)
+        assertTrue(press(KeyEvent.KEYCODE_DPAD_LEFT, now = 20L))
+        // Left from the first goes round to the last.
+        assertTrue(press(KeyEvent.KEYCODE_DPAD_LEFT, now = 30L))
+        assertEquals("c", TvIdle.deck.value.shown?.videoId)
+        assertEquals(-1, TvIdle.deck.value.slide)
+        assertTrue(TvIdle.showing.value)
+        // Browsing counts as use: the TV stays on for the full time from here.
+        assertEquals(31L, TvIdle.lastInput.value)
+        // OK plays the picture browsed to, not the one it came up with.
+        TvIdle.onKey(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.ACTION_DOWN, now = 40L)
+        assertEquals("c", TvIdle.takePicked()?.videoId)
+        TvIdle.onKey(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.ACTION_UP, now = 41L)
+    }
+
+    @Test fun holdingMovesAtAReadablePace() {
+        TvIdle.deal(listOf(card("a"), card("b"), card("c"), card("d")))
+        TvIdle.show()
+        TvIdle.onKey(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.ACTION_DOWN, repeat = 0, now = 1_000L)
+        TvIdle.onKey(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.ACTION_DOWN, repeat = 1, now = 1_050L)
+        assertEquals(1, TvIdle.deck.value.index)
+        TvIdle.onKey(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.ACTION_DOWN, repeat = 2, now = 1_000L + HOLD_STEP_MS)
+        assertEquals(2, TvIdle.deck.value.index)
+        // The screensaver goes away mid-hold: the rest of the hold doesn't move the screen behind it.
+        TvIdle.hide()
+        assertTrue(TvIdle.onKey(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.ACTION_DOWN, repeat = 3, now = 1_600L))
+        assertTrue(TvIdle.onKey(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.ACTION_UP, now = 1_650L))
+        assertFalse(press(KeyEvent.KEYCODE_DPAD_RIGHT, now = 1_700L))
+    }
+
+    @Test fun aFreshPressWorksEvenWhenTheLastReleaseWasLost() {
+        TvIdle.deal(listOf(card("a"), card("b")))
+        TvIdle.show()
+        TvIdle.onKey(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.ACTION_DOWN, now = 1L)
+        TvIdle.hide()
+        assertFalse(press(KeyEvent.KEYCODE_DPAD_LEFT, now = 2L))
+    }
+
+    @Test fun withNothingToBrowseLeftAndRightWakeIt() {
+        TvIdle.deal(listOf(card("a")))
+        TvIdle.show()
+        assertTrue(press(KeyEvent.KEYCODE_DPAD_RIGHT, now = 1L))
+        assertFalse(TvIdle.showing.value)
+    }
+
+    @Test fun byItselfItFadesToTheNextPicture() {
+        TvIdle.deal(listOf(card("a"), card("b"), card("c")))
+        press(KeyEvent.KEYCODE_DPAD_LEFT, now = 1L)
+        TvIdle.nextPicture()
+        assertEquals("b", TvIdle.deck.value.shown?.videoId)
+        assertEquals(0, TvIdle.deck.value.slide)
+        assertEquals(listOf("c", "a"), TvIdle.deck.value.neighbours.map { it.videoId })
     }
 }

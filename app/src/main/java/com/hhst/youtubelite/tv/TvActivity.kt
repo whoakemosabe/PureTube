@@ -205,9 +205,9 @@ class TvActivity : ComponentActivity() {
         override fun handleOnBackPressed() = TvIdle.wokenByBack()
     }
 
-    /** Every key goes past the screensaver first: a key that wakes it does nothing else. */
+    /** Every key goes past the screensaver first: a key that wakes it, or moves through its pictures, does nothing else. */
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
-        if (TvIdle.onKey(event.keyCode, event.action)) return true
+        if (TvIdle.onKey(event.keyCode, event.action, event.repeatCount)) return true
         return super.dispatchKeyEvent(event)
     }
 
