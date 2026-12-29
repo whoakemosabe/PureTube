@@ -62,20 +62,36 @@ internal class TvListModel(
         seenCursors.clear()
         _state.value = TvListState(loading = true)
         job = scope.launch {
-            val result = runCatching { load(null) }
-            if (request != generation) return@launch
-            result.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+            val result = readOn(null, request) ?: return@launch
             result.fold(
-                onSuccess = { page ->
-                    next = page.next
-                    page.next?.let(seenCursors::add)
-                    _state.value = TvListState(cards = page.cards.distinctBy(TvCard::key), done = page.next == null)
-                },
+                onSuccess = { cards -> _state.value = TvListState(cards = cards, done = next == null || cards.isEmpty()) },
                 onFailure = { error ->
                     _state.value = TvListState(failed = true, needsAccount = error is SignInRequiredException)
                 },
             )
         }
+    }
+
+    /**
+     * Reads from [cursor] until a page brings a tile that isn't shown yet. The Shorts and watched
+     * filters can empty a whole page while more videos follow, and an empty page gives focus
+     * nothing to move to that would ask for the next one. Null when a reload replaced this read.
+     */
+    private suspend fun readOn(cursor: String?, request: Long): Result<List<TvCard>>? {
+        var from = cursor
+        repeat(MAX_EMPTY_PAGES) {
+            val result = runCatching { load(from) }
+            if (request != generation) return null
+            result.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+            val page = result.getOrElse { return Result.failure(it) }
+            // A cursor that comes back again would loop forever: the list ends here.
+            next = page.next?.takeIf(seenCursors::add)
+            val known = _state.value.cards.mapTo(HashSet(), TvCard::key)
+            val added = page.cards.filter { it.key !in known }.distinctBy(TvCard::key)
+            if (added.isNotEmpty()) return Result.success(added)
+            from = next ?: return Result.success(emptyList())
+        }
+        return Result.success(emptyList())
     }
 
     /** Called as focus nears the end of the list. */
@@ -86,23 +102,18 @@ internal class TvListModel(
         val request = generation
         _state.update { it.copy(appending = true, appendFailed = false) }
         job = scope.launch {
-            val result = runCatching { load(cursor) }
-            if (request != generation) return@launch
-            result.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+            val result = readOn(cursor, request) ?: return@launch
             result.fold(
-                onSuccess = { page ->
-                    val following = page.next
-                    // A cursor that comes back again would loop forever: the list ends here.
-                    val repeated = following != null && !seenCursors.add(following)
-                    next = following.takeUnless { repeated }
-                    _state.update { state ->
-                        val known = state.cards.map(TvCard::key).toSet()
-                        state.copy(cards = state.cards + page.cards.filter { it.key !in known }.distinctBy(TvCard::key),
-                            appending = false, done = next == null)
-                    }
+                onSuccess = { cards ->
+                    _state.update { it.copy(cards = it.cards + cards, appending = false, done = next == null) }
                 },
                 onFailure = { _state.update { it.copy(appending = false, appendFailed = true) } },
             )
         }
+    }
+
+    private companion object {
+        /** Pages in a row that may add nothing before the list stops asking on its own. */
+        const val MAX_EMPTY_PAGES = 10
     }
 }

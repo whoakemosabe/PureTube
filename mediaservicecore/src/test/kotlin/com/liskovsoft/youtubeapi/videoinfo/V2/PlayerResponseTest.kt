@@ -135,6 +135,17 @@ class PlayerResponseTest {
     }
 
     @Test
+    fun aFinishedPremiereIsNotLive() {
+        fun live(streaming: String, details: String = """{"videoId":"v"}""") = playerAnswer(
+            """{"playabilityStatus":{"status":"OK","liveStreamability":{}},"videoDetails":$details,"streamingData":{$streaming}}""").live
+        val file = """"adaptiveFormats":[{"itag":137,"mimeType":"video/mp4","contentLength":"9000"}]"""
+        assertFalse(live(file))
+        assertFalse(live(""""formats":[{"itag":18,"url":"https://rr.googlevideo.com/videoplayback?id=v"}]"""))
+        assertTrue(live(file, """{"videoId":"v","isLive":true}"""))
+        assertTrue(live(""""hlsManifestUrl":"https://manifest.googlevideo.com/hls","adaptiveFormats":[{"itag":137,"url":"https://rr.googlevideo.com/x"}]"""))
+    }
+
+    @Test
     fun keepsCipherWithoutCountingItPlayable() {
         val answer = playerAnswer("""
             {"playabilityStatus":{"status":"OK"},

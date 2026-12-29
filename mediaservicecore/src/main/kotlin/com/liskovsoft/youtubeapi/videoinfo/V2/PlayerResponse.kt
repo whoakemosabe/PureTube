@@ -14,7 +14,7 @@ internal fun playerAnswer(root: Json.Obj): PlayerAnswer {
     val muxedUrls = plainUrls(muxedFormats)
     val adaptiveUrls = plainUrls(adaptiveFormats)
     val hlsUrl = streaming?.text("hlsManifestUrl")?.takeIf { it.isNotEmpty() }
-    val live = details?.bool("isLive") == true || playability?.fields?.containsKey("liveStreamability") == true
+    val live = liveNow(root)
     return PlayerAnswer(
         false,
         playability?.text("status"),
@@ -37,6 +37,24 @@ internal fun playerAnswer(root: Json.Obj): PlayerAnswer {
         translateCaptions(playerCaptions(root), captionLanguages(root), playerAudioTracks(root)),
         mediaWaitMs = mediaWaitMs(root)
     )
+}
+
+/**
+ * Whether the video is on air. Premieres and ended streams keep `liveStreamability`, so on its
+ * own it means live only while nothing shows a finished file: a format of known length, or a
+ * muxed format with a plain URL, on an answer whose details don't say isLive.
+ */
+internal fun liveNow(root: Json.Obj): Boolean {
+    val details = root.obj("videoDetails")
+    if (details?.bool("isLive") == true) return true
+    if (root.obj("playabilityStatus")?.fields?.containsKey("liveStreamability") != true) return false
+    if (details == null) return true
+    val streaming = root.obj("streamingData") ?: return true
+    fun formats(name: String) = streaming.arr(name).orEmpty().mapNotNull { it as? Json.Obj }
+    val muxed = formats("formats")
+    val finished = muxed.any { !it.text("url").isNullOrEmpty() } ||
+        (muxed + formats("adaptiveFormats")).any { (it.long("contentLength") ?: 0) > 0 }
+    return !finished
 }
 
 private fun playerReason(value: Json?): String? = when (value) {
@@ -105,7 +123,9 @@ private fun Json.Obj.formats(name: String): List<PlayerFormat> {
             format.integer("audioSampleRate"),
             format.obj("audioChannels")?.arr("channels")?.firstOrNull()?.let { (it as? Json.Obj)?.integer("channelCount") ?: (it as? Json.Num)?.text?.toIntOrNull() },
             format.text("qualityLabel")?.takeIf { it.isNotEmpty() },
-            format.scalar("loudnessDb")?.toDoubleOrNull()?.takeIf { it.isFinite() }
+            format.scalar("loudnessDb")?.toDoubleOrNull()?.takeIf { it.isFinite() },
+            format.bool("isDrc") == true,
+            format.bool("isVb") == true
         ))
     }
     return formats

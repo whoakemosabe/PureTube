@@ -23,8 +23,7 @@ internal fun playerRange(node: Json.Obj?): PlayerRange? {
 internal fun readPlayerDetails(root: Json.Obj): PlayerDetails? {
     val d = root.obj("videoDetails") ?: return null
     // isLiveContent marks every stream that ever was live; isLive only while it runs.
-    val live = d.bool("isLive") == true ||
-        root.obj("playabilityStatus")?.fields?.containsKey("liveStreamability") == true
+    val live = liveNow(root)
     return PlayerDetails(d.text("videoId"), d.text("title"), d.text("author"), d.text("channelId"),
         d.text("shortDescription"), d.long("lengthSeconds"), d.long("viewCount"), d.thumbnail("thumbnail"), d.bool("isLiveContent") == true,
         live,

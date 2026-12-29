@@ -77,7 +77,11 @@ data class PlayerFormat @JvmOverloads constructor(
     val audioChannels: Int? = null,
     val qualityLabel: String? = null,
     /** How much louder than YouTube's reference level this audio is, in dB (Puretube: volume levelling). */
-    val loudnessDb: Double? = null
+    val loudnessDb: Double? = null,
+    /** Evened-out loudness ("stable volume"): the same itag and track as the normal sound, re-mastered. */
+    val isDrc: Boolean = false,
+    /** Boosted speech ("voice boost"), likewise a second version of a normal track. */
+    val isVb: Boolean = false
 )
 
 data class AttemptResult(val form: PlaybackForm, val client: PlayerClient?)

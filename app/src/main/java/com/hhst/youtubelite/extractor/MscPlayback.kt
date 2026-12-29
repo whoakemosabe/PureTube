@@ -40,6 +40,8 @@ class MscPlayback(
 ) {
     private class Task(var context: ExtractionContext, val videoId: String) {
         val attempts = mutableListOf<PlayerLoadAttempt>()
+        /** The script that solves the answer being opened, when it is not the session's own. */
+        var challengeScript: String? = null
         fun webContext(): ExtractionContext = context.withWebConfiguration().also { context = it }
     }
 
@@ -205,10 +207,49 @@ class MscPlayback(
         )
     }
 
+    private val webEmbedConfigs = object : LinkedHashMap<String, WebEmbedConfig>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, WebEmbedConfig>?) = size > 32
+    }
+
+    /** The video's embed page, or null when it can't be read: the plain request then goes out as is. */
+    private fun webEmbedConfig(context: ExtractionContext, videoId: String): WebEmbedConfig? {
+        synchronized(webEmbedConfigs) { webEmbedConfigs[videoId] }
+            ?.takeIf { System.currentTimeMillis() - it.readAtMillis < WEB_EMBED_CONFIG_MS }?.let { return it }
+        val config = try {
+            context.get(webEmbedPage(videoId), WEB_EMBED_PAGE_HEADERS)
+                .takeIf { it.responseCode in 200..299 }?.let { parseWebEmbedConfig(it.responseBody) }
+        } catch (_: IOException) {
+            context.check()
+            null
+        }
+        if (config == null) context.diagnostics.event("web-embed", "WEB_EMBED", "NO_CONFIG", 0, 0)
+        else synchronized(webEmbedConfigs) { webEmbedConfigs[videoId] = config }
+        return config
+    }
+
+    /** Adds the embed page's details, and the timestamp of the script that will solve the answer. */
+    private fun embedded(request: HttpRequest, task: Task): HttpRequest {
+        val config = webEmbedConfig(task.context, task.videoId) ?: return request
+        val script = config.scriptUrl?.let(::challengePlayerUrl)
+        val timestamp = script?.let {
+            try {
+                solver.signatureTimestamp(it, task.context)
+            } catch (_: IOException) {
+                task.context.check()
+                null
+            }
+        }?.takeIf { it > 0 }
+        // Media URLs are refused when the timestamp and the solving script are not a pair.
+        if (timestamp != null) task.challengeScript = script
+        return webEmbedRequest(request, config, timestamp)
+    }
+
     private inner class HttpClientBridge : HttpClient {
-        override fun execute(request: HttpRequest): HttpReply {
+        override fun execute(original: HttpRequest): HttpReply {
             val task = active.get() ?: throw IOException("playback_bridge_idle")
             val context = task.context
+            if (original.method == "POST") task.challengeScript = null
+            val request = if (isWebEmbedPlayerRequest(original)) embedded(original, task) else original
             val headers = request.headers.toMutableMap().apply {
                 // WEB tokens are minted under the captured browser identity. Do not send
                 // /player with a hardcoded desktop UA and then read media with another UA.
@@ -233,7 +274,7 @@ class MscPlayback(
         override fun solve(request: PlayerChallengeRequest): PlayerChallenge {
             val task = active.get() ?: throw IOException("playback_bridge_idle")
             val solved = try {
-                solver.solve(request.script.url, request.signatures, request.throttles, task.context)
+                solver.solve(task.challengeScript ?: request.script.url, request.signatures, request.throttles, task.context)
             } catch (failure: Exception) {
                 // MSC drops every format that needed this solve without a word, so say it here.
                 if (failure !is InterruptedException) task.context.diagnostics.event("js", "EJS",
@@ -251,6 +292,9 @@ class MscPlayback(
             val task = active.get() ?: return null
             val client = mapClient(request.client)
             if (!client.webTokens) return null
+            // The embed answer belongs to its page's visitor, not to the session these tokens are
+            // minted for, and it plays without one.
+            if (client == StreamClient.WEB_EMBED && request.purpose != TokenPurpose.SUBTITLE) return null
             val context = task.webContext()
             val purpose = when (request.purpose) {
                 TokenPurpose.PLAYER -> PoTokenMinter.Purpose.PLAYER

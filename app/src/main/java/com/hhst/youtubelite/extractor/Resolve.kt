@@ -32,7 +32,7 @@ internal fun mapStream(load: PlaybackLoad, context: ExtractionContext): Stream {
         it.toFormat(chunkPlan(it, context, floorClient, expiresAt, MediaRange.HEADER,
             if (floorClient == client) readyAfterMs else 0), muxed = true)
     } +
-        answer.adaptiveFormats.asSequence().map {
+        withoutAlteredAudio(answer.adaptiveFormats).asSequence().map {
             it.toFormat(chunkPlan(it, context, client, expiresAt, MediaRange.QUERY, readyAfterMs), muxed = false)
         })
         .mapNotNull { it }
@@ -68,6 +68,18 @@ internal fun mapStream(load: PlaybackLoad, context: ExtractionContext): Stream {
         hlsRequestPlan = hls?.requestPlan
         tracking = answer.details?.tracking
     }
+}
+
+/**
+ * YouTube offers some tracks twice: as mixed, and with evened-out loudness (DRC) or boosted
+ * voices, under the same itag and often at a slightly higher bitrate. Every picker here goes by
+ * bitrate, so the altered copy is left out wherever the same track has its normal sound.
+ */
+internal fun withoutAlteredAudio(formats: List<PlayerFormat>): List<PlayerFormat> {
+    fun altered(format: PlayerFormat) = format.isDrc || format.isVb
+    val normal = formats.filter { it.mimeType?.startsWith("audio/") == true && !altered(it) }
+        .map { it.audioTrack?.id }.toSet()
+    return formats.filterNot { altered(it) && it.audioTrack?.id in normal }
 }
 
 /** Media bytes are addressed as bounded `range=` windows on googlevideo. */

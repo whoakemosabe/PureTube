@@ -65,6 +65,55 @@ class TvListModelTest {
         assertTrue(model.state.value.done)
     }
 
+    @Test fun aFirstPageWithEverythingHiddenReadsOnToTheFirstTiles() = runTest {
+        val pages = Pages(mapOf(null to TvPage(emptyList(), "c1"), "c1" to TvPage(emptyList(), "c2"), "c2" to TvPage(listOf(card("a")), "c3")))
+        val model = model(pages)
+        model.loadFirst(); advanceUntilIdle()
+        assertEquals(listOf("a"), model.state.value.cards.map { it.title })
+        assertFalse(model.state.value.loading)
+        assertFalse(model.state.value.done)
+        assertEquals(listOf(null, "c1", "c2"), pages.calls)
+    }
+
+    @Test fun aLaterPageThatAddsNothingReadsOnWithoutAnotherAsk() = runTest {
+        val pages = Pages(mapOf(null to TvPage(listOf(card("a")), "c1"), "c1" to TvPage(emptyList(), "c2"),
+            "c2" to TvPage(listOf(card("a")), "c3"), "c3" to TvPage(listOf(card("b")))))
+        val model = model(pages)
+        model.loadFirst(); advanceUntilIdle()
+        model.loadMore(); advanceUntilIdle()
+        assertEquals(listOf("a", "b"), model.state.value.cards.map { it.title })
+        assertTrue(model.state.value.done)
+    }
+
+    @Test fun anEndlessRunOfEmptyPagesStops() = runTest {
+        var calls = 0
+        val model = TvListModel(listScope()) { TvPage(emptyList(), "c${calls++}") }
+        model.loadFirst(); advanceUntilIdle()
+        assertEquals(10, calls)
+        assertTrue(model.state.value.done)
+        assertFalse(model.state.value.loading)
+    }
+
+    @Test fun aFailureWhileReadingOnRetriesFromThePageThatFailed() = runTest {
+        val calls = mutableListOf<String?>()
+        var fail = true
+        val model = TvListModel(listScope()) { cursor ->
+            calls += cursor
+            when (cursor) {
+                null -> TvPage(listOf(card("a")), "c1")
+                "c1" -> TvPage(emptyList(), "c2")
+                else -> if (fail) throw IOException("offline") else TvPage(listOf(card("b")))
+            }
+        }
+        model.loadFirst(); advanceUntilIdle()
+        model.loadMore(); advanceUntilIdle()
+        assertTrue(model.state.value.appendFailed)
+        fail = false
+        model.loadMore(); advanceUntilIdle()
+        assertEquals(listOf("a", "b"), model.state.value.cards.map { it.title })
+        assertEquals(listOf(null, "c1", "c2", "c2"), calls)
+    }
+
     @Test fun duplicateTilesAcrossPagesShowOnce() = runTest {
         val pages = Pages(mapOf(null to TvPage(listOf(card("a"), card("b")), "c1"), "c1" to TvPage(listOf(card("b"), card("c")))))
         val model = model(pages)
