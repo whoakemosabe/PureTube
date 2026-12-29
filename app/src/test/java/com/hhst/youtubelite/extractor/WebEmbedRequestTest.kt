@@ -35,7 +35,7 @@ class WebEmbedRequestTest {
         val body = parseJson(sent.body) as JsonObject
         val content = body.obj("playbackContext").obj("contentPlaybackContext")
         assertEquals("host-flags", content.text("encryptedHostFlags"))
-        assertEquals("20802", content.text("signatureTimestamp"))
+        assertEquals("20802", content.raw("signatureTimestamp"))
         assertEquals("https://www.reddit.com/", body.obj("context").obj("thirdParty").text("embedUrl"))
         assertEquals("embed-visitor", body.obj("context").obj("client").text("visitorData"))
         assertEquals("WEB_EMBEDDED_PLAYER", body.obj("context").obj("client").text("clientName"))
