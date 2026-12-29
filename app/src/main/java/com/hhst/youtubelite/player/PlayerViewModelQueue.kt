@@ -5,10 +5,12 @@ package com.hhst.youtubelite.player
 import com.hhst.youtubelite.player.PlayerViewModel.QueueNav
 import com.hhst.youtubelite.player.PlayerViewModel.Companion.PREVIOUS_RESTART_MS
 import androidx.lifecycle.viewModelScope
+import com.hhst.youtubelite.diagnostics.AppLog
 import com.hhst.youtubelite.extension.PreferenceKeys
 import com.hhst.youtubelite.extractor.VideoId
 import com.hhst.youtubelite.player.engine.LoopMode
 import com.hhst.youtubelite.player.engine.PlaybackSnapshot
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -134,19 +136,36 @@ internal fun PlayerViewModel.queueNavAvailability(): QueueNav {
     return QueueNav(next, previous)
 }
 
+/** What the related look-up said: a video, nothing to follow, or no answer at all. */
+private sealed interface RelatedAnswer {
+    data class Found(val videoId: String?) : RelatedAnswer
+    data object Failed : RelatedAnswer
+}
+
+/** Asks for the video after [id], again after each wait in [retryWaitsMs] while no answer comes. */
+private suspend fun askRelated(provider: suspend (String) -> String?, id: String, retryWaitsMs: List<Long>): RelatedAnswer {
+    for (wait in listOf(0L) + retryWaitsMs) {
+        if (wait > 0) delay(wait)
+        try { return RelatedAnswer.Found(provider(id)) }
+        catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+        catch (_: Exception) { }
+    }
+    return RelatedAnswer.Failed
+}
+
 /**
  * Manual next resolves the related target even when autoplay is off;
  * a resolved miss keeps the current playback untouched and refreshes
- * the button to its now-known disabled state.
+ * the button to its now-known disabled state. A look-up that failed is
+ * not a miss: nothing is remembered, so the next ask tries again.
  */
-internal fun PlayerViewModel.startRelatedNext(id: String, requireEnded: Boolean = false, honorAutoplay: Boolean = false) {
+internal fun PlayerViewModel.startRelatedNext(id: String, atEnd: Boolean = false) {
     val provider = nextVideo ?: return
-    if (honorAutoplay && (!prefs.isEnabled(PreferenceKeys.ENABLE_AUTOPLAY) || !autoplayLoop())) return
+    if (atEnd && (!prefs.isEnabled(PreferenceKeys.ENABLE_AUTOPLAY) || !autoplayLoop())) return logAutoplay("off")
     val resolved = relatedNext
     if (resolved?.first == id) {
-        if (requireEnded && (!engine.snapshot.value.ended || !_uiState.value.visible)) return
-        val next = resolved.second
-        if (next != null && next != id) startPlayback(VideoId.watchUrl(next), keepMini = true)
+        if (atEnd && !engine.snapshot.value.ended) return
+        playRelated(id, resolved.second, atEnd)
         return
     }
     val token = playbackRequestSeq
@@ -155,19 +174,31 @@ internal fun PlayerViewModel.startRelatedNext(id: String, requireEnded: Boolean 
     // identity switch discards it so Next never uses another identity's data.
     val owner = queue.currentOwner()
     viewModelScope.launch {
-        val next = try { provider(id) }
-        catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-        catch (_: Exception) { null }
+        val answer = askRelated(provider, id, if (atEnd) RELATED_END_RETRY_MS else emptyList())
+        // Stopping, pausing, seeking or another video since then moved one of these on.
         if (request != autoplayRequestId.get() || token != playbackRequestSeq) return@launch
         if (queue.currentOwner() != owner) return@launch
-        if (honorAutoplay && (!prefs.isEnabled(PreferenceKeys.ENABLE_AUTOPLAY) ||
+        if (atEnd && (!prefs.isEnabled(PreferenceKeys.ENABLE_AUTOPLAY) ||
             !autoplayLoop() || mediaKind != MediaKind.WATCH)) return@launch
-        if (relatedNext?.first != id) relatedNext = id to next
-        if (requireEnded && (!engine.snapshot.value.ended || !_uiState.value.visible)) return@launch
-        if (next != null && next != id) startPlayback(VideoId.watchUrl(next), keepMini = true)
-        else refreshNavAvailability()
+        if (answer !is RelatedAnswer.Found) {
+            if (atEnd) logAutoplay("lookup_failed")
+            return@launch
+        }
+        if (relatedNext?.first != id) relatedNext = id to answer.videoId
+        if (atEnd && !engine.snapshot.value.ended) return@launch
+        playRelated(id, answer.videoId, atEnd)
     }
 }
+
+private fun PlayerViewModel.playRelated(id: String, next: String?, atEnd: Boolean) {
+    if (atEnd) logAutoplay(if (next != null && next != id) "related" else "nothing_follows")
+    if (next != null && next != id) startPlayback(VideoId.watchUrl(next), keepMini = true, keepHidden = atEnd)
+    else refreshNavAvailability()
+}
+
+/** One line per finished video saying what followed it, or why nothing did. */
+internal fun PlayerViewModel.logAutoplay(outcome: String) = AppLog.event(AppLog.Category.PLAYER, "autoplay",
+    mapOf("outcome" to outcome, "loop" to _uiState.value.loopMode.name, "visible" to _uiState.value.visible))
 
 internal fun PlayerViewModel.refreshNavAvailability() {
     val nav = queueNavAvailability()
@@ -180,17 +211,23 @@ internal fun PlayerViewModel.maybePrefetchRelated(s: PlaybackSnapshot) {
     val id = s.videoId ?: return
     if (mediaKind != MediaKind.WATCH || !s.prepared) return
     if (queueActive() || playlistActive || nextVideo == null) return
-    if (relatedNext?.first == id || relatedJob?.isActive == true) return
+    if (relatedNext?.first == id || relatedAskedFor == id) return
+    relatedAskedFor = id
+    // A look-up still waiting for the previous video must not hold this one's back.
+    relatedJob?.cancel()
     val provider = nextVideo!!
     val token = playbackRequestSeq
     val owner = queue.currentOwner()
     relatedJob = viewModelScope.launch {
-        val next = try { provider(id) }
-        catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-        catch (_: Exception) { null }
+        val answer = askRelated(provider, id, RELATED_PREFETCH_RETRY_MS)
         if (token != playbackRequestSeq) return@launch
         if (queue.currentOwner() != owner) return@launch
-        if (relatedNext?.first != id) relatedNext = id to next
+        // No answer after all: Next and the end of the video ask again themselves.
+        if (answer !is RelatedAnswer.Found) return@launch
+        if (relatedNext?.first != id) relatedNext = id to answer.videoId
         refreshNavAvailability()
     }
 }
+
+private val RELATED_PREFETCH_RETRY_MS = listOf(5_000L, 20_000L)
+private val RELATED_END_RETRY_MS = listOf(1_000L, 3_000L)

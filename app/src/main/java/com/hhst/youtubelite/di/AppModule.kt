@@ -300,7 +300,7 @@ val appModule = module {
             haptics = get(),
             nextVideo = { id -> if (com.hhst.youtubelite.data.media.ContentSource.fixtures) null
                 else get<com.hhst.youtubelite.data.media.ContentRepositories>().watch.watch(id).related
-                .firstOrNull { it.id != id }?.id },
+                .firstOrNull { it.id != id && !it.membersOnly }?.id },
             reporting = get(),
             tv = getOrNull(),
         )

@@ -183,6 +183,8 @@ class PlayerViewModel(
     internal val sessionTrail = ArrayDeque<String>()
     internal var relatedNext: Pair<String, String?>? = null
     internal var relatedJob: kotlinx.coroutines.Job? = null
+    /** The video [relatedJob] was started for: one prefetch per video, not one per snapshot. */
+    internal var relatedAskedFor: String? = null
 
     init {
         val rememberedResize = if (prefs.isEnabled(PreferenceKeys.REMEMBER_RESIZE_MODE)) {
@@ -246,6 +248,7 @@ class PlayerViewModel(
                 playlistItems = emptyList()
                 sessionTrail.clear()
                 relatedNext = null
+                relatedAskedFor = null
                 relatedJob?.cancel()
                 queuedSignature = null
                 refreshNavAvailability()
@@ -614,8 +617,9 @@ class PlayerViewModel(
         engine.cancelPending(pausePlayback)
     }
 
-    /** Queue navigation keeps the current surface. */
-    internal fun startPlayback(url: String, keepMini: Boolean, kind: MediaKind? = null, recordHistory: Boolean = true) {
+    /** Queue navigation keeps the current surface; an advance nobody pressed also stays out of sight ([keepHidden]). */
+    internal fun startPlayback(url: String, keepMini: Boolean, kind: MediaKind? = null, recordHistory: Boolean = true,
+        keepHidden: Boolean = false) {
         if (dlnaTransfer?.isActive == true) onCastStop()
         autoplayRequestId.incrementAndGet()
         playbackRequestSeq++
@@ -642,7 +646,7 @@ class PlayerViewModel(
         _gestureState.value = null
         _uiState.update {
             it.copy(
-                visible = true,
+                visible = if (keepHidden) it.visible else true,
                 mini = if (keepMini) it.mini else false,
                 error = null,
                 notice = null,
@@ -1226,20 +1230,21 @@ class PlayerViewModel(
         if (target != null) {
             if (queueContext) recordShufflePick(queue.state.value.items, current, target)
             // Auto-advance keeps the current surface (stays mini while suspended).
-            startPlayback(target.url, keepMini = true)
+            logAutoplay("queue")
+            startPlayback(target.url, keepMini = true, keepHidden = true)
             return
         }
         val loop = _uiState.value.loopMode
         if (!queueContext && playlistItems.any { it.videoId == current } &&
             (loop == LoopMode.QUEUE_NEXT || loop == LoopMode.QUEUE_RANDOM)) {
-            playlistForward()?.let { recordShufflePick(playlistItems, current, it); startPlayback(it.url, keepMini = true) }
+            playlistForward()?.let { recordShufflePick(playlistItems, current, it); startPlayback(it.url, keepMini = true, keepHidden = true) }
             return
         }
         // Shuffle with nothing to shuffle (a lone video) autoplays like Play next would.
         if (!queueContext && !playlistActive && mediaKind == MediaKind.WATCH &&
             (loop == LoopMode.QUEUE_NEXT || loop == LoopMode.QUEUE_RANDOM)) {
-            current?.let { startRelatedNext(it, requireEnded = true, honorAutoplay = true) }
-        }
+            current?.let { startRelatedNext(it, atEnd = true) }
+        } else logAutoplay("list_finished")
     }
 
     // Weak on purpose: this VM is a process-scoped singleton; a missed

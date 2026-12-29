@@ -2,6 +2,7 @@ package com.hhst.youtubelite.tv
 
 import com.hhst.youtubelite.player.engine.LoopMode
 import com.hhst.youtubelite.player.engine.PlaybackSnapshot
+import com.hhst.youtubelite.tv.browse.TvCard
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -39,5 +40,22 @@ class TvUpNextTest {
         assertEquals(1, upNextSeconds(1L))
         assertEquals(0, upNextSeconds(0L))
         assertEquals(0, upNextSeconds(-50L))
+    }
+
+    // A phone still connected from casting earlier used to switch the TV's own autoplay off.
+    @Test fun thePhonePicksWhatFollowsOnlyForItsOwnVideo() {
+        val fromTv = TvNowPlaying("v", "Title", null)
+        assertFalse(phoneLeads("Pixel", fromTv))
+        assertTrue(phoneLeads("Pixel", fromTv.copy(fromPhone = true)))
+        assertFalse(phoneLeads(null, fromTv.copy(fromPhone = true)))
+        assertFalse(phoneLeads("Pixel", null))
+    }
+
+    @Test fun aRecommendationThatCannotPlayIsPassedOver() {
+        fun card(id: String?, members: Boolean = false) = TvCard(key = "r-$id", title = "", subtitle = "", artwork = "",
+            videoId = id, membersOnly = members)
+        val cards = listOf(card(null), card("v"), card("m", members = true), card("next"), card("later"))
+        assertEquals("next", nextRecommended(cards, "v")?.videoId)
+        assertEquals(null, nextRecommended(cards.take(3), "v"))
     }
 }

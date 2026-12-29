@@ -159,6 +159,43 @@ class PlayerViewModelTest {
         assertEquals(VideoId.watchUrl("bbbbbbbbbbb"), engine.playCalls.last())
     }
 
+    // One lost answer at the start of a video used to be kept as "nothing comes next".
+    @Test fun aFailedLookUpIsAskedAgainWhenTheVideoEnds() {
+        var online = false
+        bindViewModel { if (online) "bbbbbbbbbbb" else throw java.io.IOException("offline") }
+        viewModel.openVideo(watchId)
+        engine.settle(watchId)
+        assertTrue(viewModel.uiState.value.hasNext)
+        online = true
+        engine.finish()
+        assertEquals(VideoId.watchUrl("bbbbbbbbbbb"), engine.playCalls.last())
+    }
+
+    @Test fun aLookUpThatFailsAtTheEndIsTriedAgainShortlyAfter() = runTest {
+        var failures = Int.MAX_VALUE
+        bindViewModel { if (failures-- > 0) throw java.io.IOException("offline") else "bbbbbbbbbbb" }
+        viewModel.openVideo(watchId)
+        engine.settle(watchId)
+        failures = 1
+        engine.finish()
+        assertEquals(listOf(watchUrl), engine.playCalls)
+        testScheduler.advanceTimeBy(5_000)
+        assertEquals(VideoId.watchUrl("bbbbbbbbbbb"), engine.playCalls.last())
+    }
+
+    @Test fun theNextVideoFollowsWhenTheWatchPageWasLeftPlayingInTheBackground() {
+        bindViewModel { "bbbbbbbbbbb" }
+        preferences.setEnabled(PreferenceKeys.ENABLE_BACKGROUND_PLAY, true)
+        viewModel.openVideo(watchId)
+        engine.settle(watchId)
+        viewModel.onLeaveWatch()
+        assertFalse(viewModel.uiState.value.visible)
+        engine.finish()
+        assertEquals(VideoId.watchUrl("bbbbbbbbbbb"), engine.playCalls.last())
+        // It keeps playing out of sight: no player pops up over the page being browsed.
+        assertFalse(viewModel.uiState.value.visible)
+    }
+
     @Test fun pausedOrReplacedPlaybackRejectsDelayedNativeAutoplay() {
         val answer = kotlinx.coroutines.CompletableDeferred<String?>()
         bindViewModel { answer.await() }

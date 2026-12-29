@@ -6,6 +6,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -148,6 +149,28 @@ class TvListModelTest {
         model.loadFirst(); advanceUntilIdle()
         model.loadFirst(); advanceUntilIdle()
         assertEquals(listOf<String?>(null), pages.calls)
+    }
+
+    @Test fun aListOthersDependOnIsAskedAgainWhenItsFirstAnswerIsLost() = runTest {
+        val pages = Pages(mapOf(null to TvPage(listOf(card("a")))))
+        pages.fail = true
+        val model = model(pages)
+        val asking = launch { model.loadUntilRead(listOf(1_000L, 1_000L)) }
+        testScheduler.advanceTimeBy(500)
+        assertTrue(model.state.value.failed)
+        pages.fail = false
+        asking.join(); advanceUntilIdle()
+        assertEquals(listOf("a"), model.state.value.cards.map { it.title })
+        assertEquals(2, pages.calls.size)
+    }
+
+    @Test fun askingAgainEndsAfterItsTries() = runTest {
+        val pages = Pages(emptyMap())
+        pages.fail = true
+        val model = model(pages)
+        model.loadUntilRead(listOf(1_000L, 1_000L)); advanceUntilIdle()
+        assertTrue(model.state.value.failed)
+        assertEquals(3, pages.calls.size)
     }
 }
 

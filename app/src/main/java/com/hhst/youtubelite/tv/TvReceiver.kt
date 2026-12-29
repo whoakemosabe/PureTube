@@ -23,8 +23,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The video the phone handed over, as the TV shows it. */
-data class TvNowPlaying(val videoId: String, val title: String, val author: String?)
+/** The video playing, as the TV shows it. [fromPhone]: the phone handed it over, and picks what follows it. */
+data class TvNowPlaying(val videoId: String, val title: String, val author: String?, val fromPhone: Boolean = false)
 
 /**
  * Plays what the phone sends on this TV's own player and reports back. The TV fetches and
@@ -110,7 +110,7 @@ internal class TvReceiver(context: Context, private val engine: PlaybackApi, sto
     private fun onCommand(message: TvLinkMessage) {
         when (message) {
             is TvLinkMessage.Load -> {
-                _nowPlaying.value = TvNowPlaying(message.videoId, message.title, message.author)
+                _nowPlaying.value = TvNowPlaying(message.videoId, message.title, message.author, fromPhone = true)
                 pendingStart = PendingStart(message.videoId, message.startMs.coerceAtLeast(0), message.autoplay)
                 engine.setVideoVisible(true)
                 engine.play(message.videoId)

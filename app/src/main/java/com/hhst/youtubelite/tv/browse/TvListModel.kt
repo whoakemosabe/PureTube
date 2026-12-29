@@ -4,9 +4,11 @@ import com.hhst.youtubelite.watch.domain.SignInRequiredException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -46,6 +48,17 @@ internal class TvListModel(
         if (stale) { reload(); return }
         if (_state.value.cards.isNotEmpty() && !_state.value.failed) return
         reload()
+    }
+
+    /** [loadFirst], asked again after each wait while the read fails; for a list something else depends on. */
+    suspend fun loadUntilRead(retryWaitsMs: List<Long> = RETRY_WAITS_MS) {
+        loadFirst()
+        for (wait in retryWaitsMs) {
+            val settled = state.first { !it.loading }
+            if (!settled.failed || settled.needsAccount) return
+            delay(wait)
+            loadFirst()
+        }
     }
 
     /** Drops one tile (Not interested) without reading the list again. */
@@ -115,5 +128,7 @@ internal class TvListModel(
     private companion object {
         /** Pages in a row that may add nothing before the list stops asking on its own. */
         const val MAX_EMPTY_PAGES = 10
+
+        val RETRY_WAITS_MS = listOf(2_000L, 5_000L, 15_000L)
     }
 }

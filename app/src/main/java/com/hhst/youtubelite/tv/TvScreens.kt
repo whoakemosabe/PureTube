@@ -99,6 +99,7 @@ import com.hhst.youtubelite.tv.browse.TvListModel
 import com.hhst.youtubelite.tv.browse.TvPage
 import com.hhst.youtubelite.tv.browse.RepositoryTvBrowseSource
 import com.hhst.youtubelite.tv.browse.TvSettingsStore
+import com.hhst.youtubelite.diagnostics.AppLog
 import com.hhst.youtubelite.extension.PreferenceKeys
 import com.hhst.youtubelite.watch.chat.LiveChatUiState
 import com.hhst.youtubelite.watch.chat.LiveChatViewModel
@@ -146,8 +147,11 @@ internal fun TvApp(receiver: TvReceiver, engine: PlaybackApi, browse: TvBrowseMo
     Box(Modifier.fillMaxSize().background(TvColors.Background)) {
         val videoId = snapshot.videoId
         if (videoId != null) {
-            val hasPhone = link.connectedPhone != null
-            val related = if (values[PreferenceKeys.ENABLE_HIDE_RELATED] == true) NO_RELATED else browse.related(videoId)
+            // A phone that is only connected doesn't pick what follows a video chosen on the TV.
+            val hasPhone = phoneLeads(link.connectedPhone, nowPlaying)
+            val related = browse.related(videoId)
+            // Hide recommended videos hides the row; autoplay has its own switch.
+            val relatedRow = if (values[PreferenceKeys.ENABLE_HIDE_RELATED] == true) NO_RELATED else related
             val relatedState by related.state.collectAsStateWithLifecycle()
             val following: (Boolean) -> TvCard? = { forward ->
                 val list = currentQueue()
@@ -156,7 +160,8 @@ internal fun TvApp(receiver: TvReceiver, engine: PlaybackApi, browse: TvBrowseMo
             }
             LaunchedEffect(videoId) { player.video.load(videoId) }
             // The next video comes from here even when the overlay (and its row) never opened.
-            LaunchedEffect(related) { related.loadFirst() }
+            // One lost answer used to leave the video with nothing after it, so it asks again.
+            LaunchedEffect(related, snapshot.ended) { related.loadUntilRead() }
             // Near the end of what's loaded of a playlist or Shorts, read its next page.
             LaunchedEffect(videoId, queueSource) {
                 val list = currentQueue()
@@ -173,19 +178,26 @@ internal fun TvApp(receiver: TvReceiver, engine: PlaybackApi, browse: TvBrowseMo
             val leadIn = nearEnd && sleep != SleepChoice.EndOfVideo
             val nextUp = if (!(snapshot.ended || leadIn) || !autoplay) null else
                 playNext.firstOrNull() ?: following(true)
-                    ?: relatedState.cards.firstOrNull { it.videoId != null && it.videoId != videoId }
+                    ?: nextRecommended(relatedState.cards, videoId)
+            // One line per finished video saying what follows it, or why nothing does.
+            LaunchedEffect(videoId, snapshot.ended) {
+                if (snapshot.ended) AppLog.event(AppLog.Category.PLAYER, "autoplay", mapOf(
+                    "setting" to (values[PreferenceKeys.ENABLE_AUTOPLAY] != false), "phone_leads" to hasPhone,
+                    "slept" to (player.sleptOn == videoId), "loop" to snapshot.loopMode.name, "next" to (nextUp != null),
+                    "related" to relatedState.cards.size, "related_failed" to relatedState.failed))
+            }
             // About 20 s before the end, get the next video's streams so it starts at once.
             if (autoplay) LaunchedEffect(videoId) {
                 androidx.compose.runtime.snapshotFlow { live().let { it.durationMs > 0 && it.durationMs - it.positionMs in 1..WARM_NEXT_MS } }
                     .first { it }
                 val next = playNext.firstOrNull() ?: following(true)
-                    ?: relatedState.cards.firstOrNull { it.videoId != null && it.videoId != videoId }
+                    ?: nextRecommended(related.state.value.cards, videoId)
                 TvWarmup.now(next?.videoId)
             }
             PlayerScreen(
                 snapshot, live, nowPlaying, engine, player, chat, captions,
                 canSkip = hasPhone || currentQueue().isNotEmpty() || playNext.isNotEmpty(),
-                related = related,
+                related = relatedRow,
                 nextUp = nextUp,
                 remainingMs = { live().let { if (it.ended) null else (it.durationMs - it.positionMs).coerceAtLeast(0L) } },
                 waitingForNext = snapshot.ended && autoplay && nextUp == null && relatedState.loading,
@@ -235,6 +247,14 @@ internal fun TvApp(receiver: TvReceiver, engine: PlaybackApi, browse: TvBrowseMo
         )
     }
 }
+
+/** Whether the connected phone started this video, and so picks the next one. */
+internal fun phoneLeads(connectedPhone: String?, nowPlaying: TvNowPlaying?): Boolean =
+    connectedPhone != null && nowPlaying?.fromPhone == true
+
+/** The top recommendation that can follow [videoId]; a members-only video would stop there with a notice. */
+internal fun nextRecommended(cards: List<TvCard>, videoId: String): TvCard? =
+    cards.firstOrNull { it.videoId != null && it.videoId != videoId && !it.membersOnly }
 
 /** The snapshot without the fields that change on every tick, for screens that don't show them. */
 internal fun withoutPosition(snapshot: PlaybackSnapshot): PlaybackSnapshot =
