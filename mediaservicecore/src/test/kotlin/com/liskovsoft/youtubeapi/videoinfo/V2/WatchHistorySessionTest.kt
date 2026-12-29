@@ -109,6 +109,23 @@ class WatchHistorySessionTest {
         assertEquals("8.0", param(requests[2].url, "et"))
     }
 
+    @Test fun everyWatchTimeReportEndsTheSessionSoTheStopPositionIsKept() {
+        val requests = mutableListOf<HttpRequest>()
+        val http = captureHttp(requests)
+        val history = WatchHistory(http)
+        val context = RequestContext(accessToken = "token")
+        // The issued url may already say otherwise; exactly one value may remain.
+        val issued = tracking.copy(watchTimeUrl = tracking.watchTimeUrl + "&final=0")
+        for (position in listOf(1_000L, 11_000L, 21_000L))
+            assertTrue(history.update("aqz-KE-bpKQ", position, 100_000, issued, context).ok)
+        assertEquals(3, requests.size)
+        // Creating the playback record does not end it.
+        assertNull(param(requests[0].url, "final"))
+        for (report in requests.drop(1))
+            assertEquals(listOf("1"), Regex("[?&]final=([^&]*)").findAll(report.url).map { it.groupValues[1] }.toList())
+        assertEquals("21.0", param(requests[2].url, "cmt"))
+    }
+
     @Test fun watchtimeUrlIsValidatedBeforeSending() {
         val requests = mutableListOf<HttpRequest>()
         val http = captureHttp(requests)

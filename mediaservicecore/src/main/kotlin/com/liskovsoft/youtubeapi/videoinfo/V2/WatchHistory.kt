@@ -104,6 +104,9 @@ class WatchHistory(private val http: HttpClient = JvmHttpClient()) {
         val fields = listOf("ver" to "2", "docid" to videoId, "cpn" to cpn, "cmt" to (positionMs / 1000.0).toString(), "len" to (durationMs / 1000.0).toString(),
             "st" to (startMs / 1000.0).toString(), "et" to (endMs / 1000.0).toString())
         for ((name, value) in fields) url = urlWithParameter(url, name, value)
+        // Every watch-time report ends the session: YouTube may otherwise keep no stop position, or an
+        // earlier one. A later report still moves it (MediaServiceCore 4e0f0f4).
+        if (!playback) url = urlWithParameter(url, "final", "1")
         val headers = (if (!context.accessToken.isNullOrBlank()) mapOf("Authorization" to "Bearer " + context.accessToken)
             else context.webSession?.headers().orEmpty() + context.visitorCookie?.let { mapOf("Cookie" to it) }.orEmpty()
             ) + (context.visitor?.let { mapOf("X-Goog-Visitor-Id" to it) } ?: emptyMap())
