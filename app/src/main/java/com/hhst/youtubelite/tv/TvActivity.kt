@@ -133,7 +133,7 @@ class TvActivity : ComponentActivity() {
         lifecycleScope.launch {
             // Watching is using the TV: when a video stops, the screensaver waits its full time.
             receiver.snapshot.map { it.isPlaying }.distinctUntilChanged().drop(1).collect { playing ->
-                if (!playing) TvIdle.active()
+                if (playing) TvIdle.watching() else TvIdle.active()
             }
         }
         lifecycleScope.launch {

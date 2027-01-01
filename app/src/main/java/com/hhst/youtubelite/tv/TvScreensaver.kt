@@ -70,6 +70,8 @@ internal object TvIdle {
     /** The Left or Right being held; its repeats and its release never reach what's behind. */
     private var stepKey: Int? = null
     private var lastStep = 0L
+    /** The sleep timer ended the watching: nobody is there, so a stopping video isn't use of the TV. */
+    private var resting = false
     private val _picked = MutableStateFlow<TvCard?>(null)
     /** The video OK was pressed on, until the player takes it. */
     val picked: StateFlow<TvCard?> = _picked.asStateFlow()
@@ -82,6 +84,7 @@ internal object TvIdle {
 
     /** Coming back to the app counts as using it: the screensaver waits its full time again. */
     fun touch(now: Long = SystemClock.elapsedRealtime()) {
+        resting = false
         _lastInput.value = now
         _showing.value = false
     }
@@ -91,7 +94,20 @@ internal object TvIdle {
      * wait starts again from here, so leaving a long video doesn't bring the screensaver up
      * at once.
      */
-    fun active(now: Long = SystemClock.elapsedRealtime()) { _lastInput.value = now }
+    fun active(now: Long = SystemClock.elapsedRealtime()) { if (!resting) _lastInput.value = now }
+
+    /**
+     * The sleep timer stopped the video. The app lets go of the screen at once, as if the TV had
+     * been idle for the whole wait, so the TV goes to sleep on its own time. The next key, or the
+     * next video that plays, ends this.
+     */
+    fun rest(now: Long = SystemClock.elapsedRealtime()) {
+        resting = true
+        _lastInput.value = now - SCREENSAVER_IDLE_MS - SCREENSAVER_MAX_MS
+    }
+
+    /** A video plays: whoever started it is watching, so the usual waits count again. */
+    fun watching() { resting = false }
 
     /** Back woke it. Back never reaches [onKey] (Android hands it to the back callbacks), so the activity calls this. */
     fun wokenByBack(now: Long = SystemClock.elapsedRealtime()) = touch(now)
@@ -103,6 +119,7 @@ internal object TvIdle {
     fun onKey(keyCode: Int, action: Int, repeat: Int = 0, now: Long = SystemClock.elapsedRealtime()): Boolean {
         // Volume belongs to the TV: it works with the screensaver up and doesn't wake it.
         if (keyCode in PASS_THROUGH) return false
+        resting = false
         _lastInput.value = now
         val step = STEP_KEYS[keyCode]
         // With one picture or none there is nowhere to go, so Left and Right wake it like any key.

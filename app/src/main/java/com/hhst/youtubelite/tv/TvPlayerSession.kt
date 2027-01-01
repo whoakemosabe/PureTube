@@ -25,7 +25,7 @@ internal class TvPlayerSession(
     val video = TvVideoModel(scope, ops)
     private val _sleep = MutableStateFlow<SleepChoice>(SleepChoice.Off)
     val sleep: StateFlow<SleepChoice> = _sleep.asStateFlow()
-    private val timer = SleepTimer(scope, onChange = { _sleep.value = it }, onFire = engine::pause,
+    private val timer = SleepTimer(scope, onChange = { _sleep.value = it }, onFire = ::fallAsleep,
         armEndOfVideo = engine::setPauseAtEndOfVideo)
     /** The video the sleep timer stopped at its end; autoplay must not move past it. */
     @Volatile var sleptOn: String? = null
@@ -40,13 +40,23 @@ internal class TvPlayerSession(
 
     fun setSleep(choice: SleepChoice) = timer.set(choice)
 
+    /** The timer ran out. Only a video it stops lets the TV sleep: with none playing, someone may be browsing. */
+    private fun fallAsleep() {
+        val now = engine.snapshot.value
+        if (now.isPlaying || now.isBuffering) TvIdle.rest()
+        engine.pause()
+    }
+
     fun start() {
         engine.onWatchContext = { videoId, tracking, generation -> reporting?.armTracking(videoId, tracking, generation) }
         engine.onWatchBoundary = { state, position ->
             reporting?.finishPlayback(PlaybackSample(state.videoId, position, state.durationMs, state.isPlaying, state.discontinuityEpoch))
         }
         engine.onPausedAtEndOfVideo = {
-            if (timer.onVideoEnded()) sleptOn = engine.snapshot.value.videoId
+            if (timer.onVideoEnded()) {
+                sleptOn = engine.snapshot.value.videoId
+                TvIdle.rest()
+            }
         }
         reporting?.attach {
             val s = engine.snapshot.value

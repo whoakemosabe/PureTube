@@ -73,6 +73,24 @@ class TvScreensaverTest {
         assertTrue(keepScreenOn(playing = false, screensaver = true, lastInput = TvIdle.lastInput.value, now = 2 * 60 * 60_000L + 1))
     }
 
+    @Test fun afterTheSleepTimerTheTvMaySleepAtOnce() {
+        val now = 2 * 60 * 60_000L
+        TvIdle.rest(now)
+        // The pause that follows is the timer's doing, not someone using the TV.
+        TvIdle.active(now + 1)
+        assertFalse(keepScreenOn(playing = false, screensaver = true, lastInput = TvIdle.lastInput.value, now = now + 1))
+        // A key means somebody is there after all.
+        press(KeyEvent.KEYCODE_DPAD_DOWN, now = now + 10)
+        assertTrue(keepScreenOn(playing = false, screensaver = true, lastInput = TvIdle.lastInput.value, now = now + 20))
+    }
+
+    @Test fun aVideoStartedAfterTheSleepTimerCountsAsUse() {
+        TvIdle.rest(now = 1_000_000L)
+        TvIdle.watching()
+        TvIdle.active(now = 2_000_000L)
+        assertEquals(SCREENSAVER_IDLE_MS, TvIdle.untilDue(now = 2_000_000L))
+    }
+
     @Test fun backWakesItAndRestartsTheWait() {
         TvIdle.show()
         TvIdle.wokenByBack(now = 7_000L)
