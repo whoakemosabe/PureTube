@@ -33,6 +33,8 @@ interface PlaybackHost {
     fun recoveryScope(): String
     /** Feedback is accepted only when the failed request has an exact, current client plan. */
     fun noteMediaRejected(videoId: String, url: String, reason: MediaRejection, diagnosticContext: DiagnosticContext?): StreamClient? = null
+    /** The client whose current plan made this request, without blaming it; null when stale or unknown. */
+    fun mediaClient(url: String): StreamClient? = null
     /** Compiles the solver ahead of playback using an already captured configuration. */
     fun initialize(): Boolean = false
     /** Captures this identity's configuration and compiles the solver before playback starts. */
@@ -64,6 +66,7 @@ class Extractor(
     }
     fun noteMediaRejected(videoId: String, url: String, reason: MediaRejection, diagnosticContext: DiagnosticContext? = null): StreamClient? =
         host?.noteMediaRejected(videoId, url, reason, diagnosticContext)
+    fun mediaClient(url: String): StreamClient? = host?.mediaClient(url)
     fun extractionDiagnostics(): String = host?.extractionDiagnostics().orEmpty()
     fun publicChapters(videoId: String): List<Chapter> = host?.publicChapters(videoId).orEmpty()
     fun recoveryScope(): String = host?.recoveryScope().orEmpty()
@@ -151,7 +154,10 @@ class Extractor(
     fun extractFresh(urlOrId: String, playbackPriority: Boolean = true, diagnosticContext: DiagnosticContext? = null): Extraction {
         val id = VideoId.parse(urlOrId)
             ?: throw IllegalArgumentException("Invalid YouTube url or id: $urlOrId")
-        val recoveryKey = id + ":" + host?.recoveryScope().orEmpty()
+        // Callers share a recovery, but not across a new refusal: once a client is set aside,
+        // the answer it gave moments ago must not be handed out again.
+        val recoveryKey = id + ":" + host?.recoveryScope().orEmpty() + ":" +
+            host?.deferredClients(id).orEmpty().map { it.name }.sorted().joinToString(",")
         return synchronized(recoveries) {
         recoveries.entries.removeIf { it.value.first.extraction.stream.done && System.currentTimeMillis() - it.value.second >= 10_000 }
         recoveries[recoveryKey]?.let {

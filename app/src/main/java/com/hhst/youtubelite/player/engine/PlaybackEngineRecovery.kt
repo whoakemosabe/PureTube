@@ -81,11 +81,17 @@ internal fun PlaybackEngine.handleError(error: PlaybackException) {
 
     val rejection = reason?.rejection
     val failedUri = if (rejection != null) failingUri(error) else null
-    val rejectedProfile = if (videoId != null && rejection != null) failedUri?.let {
+    // YouTube refuses some answers of the main client at random, and its next one often plays at
+    // full quality. Ask it once more before setting it aside for the lower-quality backups.
+    val freshAnswer = reason == RecoveryReason.HTTP_403 && videoId != null && metadata?.isLive != true &&
+        failedUri?.let { extractor.mediaClient(it.toString()) } == com.hhst.youtubelite.extractor.StreamClient.VISIONOS &&
+        attempt?.tryFreshAnswer() == true
+    val rejectedProfile = if (freshAnswer) com.hhst.youtubelite.extractor.StreamClient.VISIONOS
+    else if (videoId != null && rejection != null) failedUri?.let {
         extractor.noteMediaRejected(videoId, it.toString(), rejection, diagnosticContext)
     } else null
     if (rejection != null) playerLog("recovery_client_feedback", mapOf(
-        "applied" to (rejectedProfile != null), "client" to rejectedProfile?.name,
+        "applied" to (rejectedProfile != null && !freshAnswer), "ask_again" to freshAnswer, "client" to rejectedProfile?.name,
         "reason" to if (rejectedProfile != null) rejection.code else "unknown_or_stale_request_plan"))
     attempt?.recordRecovery(mapOf(
         "reason" to reason?.name, "error_name" to error.errorCodeName, "client" to (rejectedProfile ?: invalidResponse?.client)?.name,
@@ -165,9 +171,10 @@ internal fun PlaybackEngine.handleError(error: PlaybackException) {
         }
     }
 
-    // One full session/token refresh, followed by one existing compatible backup.
+    // One more answer from the main client, then one full session/token refresh without it,
+    // followed by one existing compatible backup.
     if (reason?.rejection != null &&
-        videoId != null && attempt?.tryFullRefresh() == true
+        videoId != null && (freshAnswer || attempt?.tryFullRefresh() == true)
     ) {
         muxedFallbackActive = false
         val position = player.currentPosition

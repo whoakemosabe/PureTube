@@ -79,6 +79,9 @@ class YoutubeExtractionHost(
     override fun deferredClients(videoId: String): Set<StreamClient> =
         clientOrder.refusedFor(videoId, sessions.scopeHint())
 
+    override fun mediaClient(url: String): StreamClient? =
+        runCatching { plans.plan(url) }.getOrNull()?.takeIf { sessions.isMediaCurrent(it.session) }?.client
+
     override fun noteMediaRejected(videoId: String, url: String, reason: MediaRejection, diagnosticContext: DiagnosticContext?): StreamClient? {
         val plan = runCatching { plans.plan(url) }.getOrNull() ?: return null
         if (!sessions.isMediaCurrent(plan.session)) return null

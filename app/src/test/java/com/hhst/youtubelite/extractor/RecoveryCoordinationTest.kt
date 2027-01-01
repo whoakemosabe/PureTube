@@ -29,7 +29,8 @@ class RecoveryCoordinationTest {
             return MscPlayback.Resolved(Metadata().apply { id = videoId }, Stream())
         }
         override fun chapters(videoId: String, context: ExtractionContext) = emptyList<Chapter>()
-        override fun deferredClients(videoId: String) = emptySet<StreamClient>()
+        @Volatile var deferred = emptySet<StreamClient>()
+        override fun deferredClients(videoId: String) = deferred
         override fun cache(inner: Cache, context: () -> ExtractionContext) = inner
         override fun invalidateStream(videoId: String) = Unit
         override fun scopeHint() = "scope"
@@ -49,6 +50,23 @@ class RecoveryCoordinationTest {
         retry.stream.await()
         assertSame(retry.stream, extractor.extractFresh(id).stream)
         assertEquals(2, host.calls.get())
+    }
+
+    @Test fun aNewlyRefusedClientGetsANewLoadInsteadOfItsOldAnswer() = runTest {
+        val host = Host()
+        val extractor = Extractor(FakeCache(), this, host)
+        val again = extractor.extractFresh(id)
+        again.stream.await()
+        // Its second answer was refused too, seconds later.
+        host.deferred = setOf(StreamClient.VISIONOS)
+        val backup = extractor.extractFresh(id)
+        assertNotSame(again.stream, backup.stream)
+        backup.stream.await()
+        assertSame(backup.stream, extractor.extractFresh(id).stream)
+        assertEquals(2, host.calls.get())
+        // A retry by hand starts over, whoever is set aside.
+        extractor.resetRecovery(id)
+        assertNotSame(backup.stream, extractor.extractFresh(id).stream)
     }
 
     @Test fun oldCompletionCannotReplaceTheNewRecovery() = runBlocking {

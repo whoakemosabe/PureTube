@@ -11,6 +11,9 @@ internal class PlaybackAttempt(val videoId: String) {
 
     var lightRefreshes = 0
         private set
+    /** Whether the main client was already asked for a new answer after YouTube refused its media. */
+    var freshAnswerAsked = false
+        private set
     var fullRefreshes = 0
         private set
     var backupAttempted = false
@@ -35,6 +38,17 @@ internal class PlaybackAttempt(val videoId: String) {
     fun tryLightRefresh(): Boolean {
         if (lightRefreshes >= MAX_LIGHT_REFRESHES) return false
         lightRefreshes++
+        recovering()
+        return true
+    }
+
+    /**
+     * YouTube refuses a whole answer at random and the next one often plays, so the same client
+     * is asked once more before it is set aside. Comes before, and doesn't use up, the full refresh.
+     */
+    fun tryFreshAnswer(): Boolean {
+        if (freshAnswerAsked || fullRefreshes > 0) return false
+        freshAnswerAsked = true
         recovering()
         return true
     }
@@ -103,6 +117,7 @@ internal class PlaybackAttempt(val videoId: String) {
         if (healthyNeededMs > 0L) return false
         healthyNeededMs = 0L
         lightRefreshes = 0
+        freshAnswerAsked = false
         fullRefreshes = 0
         backupAttempted = false
         transportManifestAttempted = false

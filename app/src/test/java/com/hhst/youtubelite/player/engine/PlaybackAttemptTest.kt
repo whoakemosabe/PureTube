@@ -26,6 +26,23 @@ class PlaybackAttemptTest {
         assertEquals(1, attempt.fullRefreshes)
     }
 
+    @Test fun theMainClientIsAskedOnceMoreBeforeTheFullRefresh() {
+        val attempt = PlaybackAttempt("video-a")
+        assertTrue(attempt.tryFreshAnswer())
+        assertFalse(attempt.tryFreshAnswer())
+        // Nothing of the old chain is used up by it.
+        assertFalse(attempt.tryBackup())
+        assertTrue(attempt.tryFullRefresh())
+        assertTrue(attempt.tryBackup())
+
+        assertTrue(attempt.played(60_000))
+        assertTrue(attempt.tryFreshAnswer())
+        // Once the full refresh has run there is no going back to it.
+        val later = PlaybackAttempt("video-b")
+        assertTrue(later.tryFullRefresh())
+        assertFalse(later.tryFreshAnswer())
+    }
+
     @Test fun backupIsOnlyAvailableAfterAFullRefreshAndStaysConsumedWithoutACandidate() {
         val attempt = PlaybackAttempt("video-a")
         assertFalse(attempt.tryBackup())
