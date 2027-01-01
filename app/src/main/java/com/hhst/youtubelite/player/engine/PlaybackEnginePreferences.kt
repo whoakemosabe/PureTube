@@ -5,6 +5,8 @@ package com.hhst.youtubelite.player.engine
 import com.hhst.youtubelite.player.engine.PlaybackEngine.Companion.PROGRESS_TTL_MS
 import com.hhst.youtubelite.player.engine.PlaybackEngine.Companion.KEY_SPEED
 import com.hhst.youtubelite.player.engine.PlaybackEngine.Companion.KEY_QUALITY
+import com.hhst.youtubelite.player.engine.PlaybackEngine.Companion.KEY_SHORTS_SPEED
+import com.hhst.youtubelite.player.engine.PlaybackEngine.Companion.KEY_SHORTS_QUALITY
 import com.hhst.youtubelite.player.engine.PlaybackEngine.Companion.KEY_LOOP_MODE
 import com.hhst.youtubelite.player.engine.PlaybackEngine.Companion.KEY_SHORTS_LOOP_MODE
 import com.hhst.youtubelite.player.engine.PlaybackEngine.Companion.KEY_SUBTITLE
@@ -40,10 +42,18 @@ internal fun PlaybackEngine.persistPosition() {
     }
 }
 
+/** Shorts remember their own speed and quality: a talk at 1.5x doesn't speed up the next Short. */
+internal val PlaybackEngine.remembersSpeed: Boolean
+    get() = prefs.isEnabled(if (shortsMode) PreferenceKeys.REMEMBER_SHORTS_PLAYBACK else PreferenceKeys.REMEMBER_PLAYBACK_SPEED)
+
+internal val PlaybackEngine.remembersQuality: Boolean
+    get() = prefs.isEnabled(if (shortsMode) PreferenceKeys.REMEMBER_SHORTS_PLAYBACK else PreferenceKeys.REMEMBER_QUALITY)
+
+internal val PlaybackEngine.speedKey: String get() = if (shortsMode) KEY_SHORTS_SPEED else KEY_SPEED
+internal val PlaybackEngine.qualityKey: String get() = if (shortsMode) KEY_SHORTS_QUALITY else KEY_QUALITY
+
 internal fun PlaybackEngine.rememberedSpeed(): Float =
-    if (prefs.isEnabled(PreferenceKeys.REMEMBER_PLAYBACK_SPEED)) {
-        cache.get(KEY_SPEED, String::class.java)?.toFloatOrNull() ?: 1f
-    } else 1f
+    if (remembersSpeed) cache.get(speedKey, String::class.java)?.toFloatOrNull() ?: 1f else 1f
 
 internal fun PlaybackEngine.rememberedLoopMode(): LoopMode =
     cache.get(if (shortsMode) KEY_SHORTS_LOOP_MODE else KEY_LOOP_MODE, String::class.java)
@@ -53,9 +63,7 @@ internal fun PlaybackEngine.rememberedLoopMode(): LoopMode =
         ?: if (shortsMode) LoopMode.LOOP_ONE else LoopMode.QUEUE_NEXT
 
 internal fun PlaybackEngine.rememberedQuality(): String? =
-    if (prefs.isEnabled(PreferenceKeys.REMEMBER_QUALITY)) {
-        cache.get(KEY_QUALITY, String::class.java)
-    } else null
+    if (remembersQuality) cache.get(qualityKey, String::class.java) else null
 
 internal fun PlaybackEngine.playbackDemand(videoId: String? = _snapshot.value.videoId) = PlaybackDemand(
     (if (videoId == _snapshot.value.videoId) pinnedQuality else startQuality())
@@ -75,7 +83,9 @@ internal fun PlaybackEngine.startSubtitleKey(subtitles: List<com.hhst.youtubelit
 internal fun PlaybackEngine.startAudio(formats: List<Format>): String? =
     PlaybackDefaults.startAudio(prefs.choice(com.hhst.youtubelite.extension.PreferenceChoices.AUDIO_LANGUAGE), formats)
 
-internal fun PlaybackEngine.startQuality(): String? = PlaybackDefaults.startQuality(prefs, rememberedQuality(), networkMetered())
+/** A quality picked in Shorts is kept for Shorts, ahead of the default quality for videos. */
+internal fun PlaybackEngine.startQuality(): String? =
+    rememberedQuality()?.takeIf { shortsMode } ?: PlaybackDefaults.startQuality(prefs, rememberedQuality(), networkMetered())
 
 internal fun PlaybackEngine.networkMetered(): Boolean = runCatching {
     (appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager)?.isActiveNetworkMetered

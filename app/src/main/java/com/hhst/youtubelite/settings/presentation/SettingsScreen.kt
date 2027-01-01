@@ -69,6 +69,11 @@ fun SettingsScreen(
     youtubeLinks: Boolean? = null,
     onOpenLinkSettings: () -> Unit = {},
     onOpenYoutubeSettings: () -> Unit = {},
+    choices: Map<String, String> = emptyMap(),
+    onChoose: (String, String) -> Unit = { _, _ -> },
+    /** Channels hidden from Shorts with Don't recommend channel. */
+    blockedShortsChannels: Int = 0,
+    onClearBlockedShorts: () -> Unit = {},
 ) {
     Column(modifier.fillMaxSize().background(DesignTokens.Background).testTag("settings-screen")) {
         SettingsTopBar(if (page == SettingsPage.Home) "" else stringResource(when (page) {
@@ -87,6 +92,7 @@ fun SettingsScreen(
                         // Everything on one page (Matt, 2026-11-23): no sub-page to open first.
                         GeneralSettings(preferences, onToggle, onSelectTheme, onSelectAccent, feedLayout, onSelectFeedLayout, onSelectLanguage,
                             youtubeLinks, onOpenLinkSettings, onOpenYoutubeSettings)
+                        ShortsSettings(preferences, onToggle, choices, onChoose, blockedShortsChannels, onClearBlockedShorts)
                         PlaybackSettings(preferences, onToggle)
                         NotificationSettings(notificationsEnabled, onOpenNotificationSettings)
                         SettingsMore(onAbout, onAdvanced)
@@ -94,7 +100,10 @@ fun SettingsScreen(
                     SettingsPage.General -> GeneralSettings(preferences, onToggle, onSelectTheme, onSelectAccent, feedLayout,
                         onSelectFeedLayout, onSelectLanguage,
                         youtubeLinks, onOpenLinkSettings, onOpenYoutubeSettings)
-                    SettingsPage.Playback -> PlaybackSettings(preferences, onToggle)
+                    SettingsPage.Playback -> {
+                        ShortsSettings(preferences, onToggle, choices, onChoose, blockedShortsChannels, onClearBlockedShorts)
+                        PlaybackSettings(preferences, onToggle)
+                    }
                     SettingsPage.Notifications -> NotificationSettings(notificationsEnabled, onOpenNotificationSettings)
                 }
                 Spacer(Modifier.height(24.dp))
@@ -167,8 +176,6 @@ private fun GeneralSettings(
     SettingsSection(stringResource(R.string.settings_group_feed)) {
     SettingsToggle(stringResource(R.string.settings_hide_shorts), stringResource(R.string.settings_hide_shorts_summary),
         PreferenceKeys.ENABLE_HIDE_SHORTS, preferences, onToggle, AppIcon.Shorts)
-    SettingsToggle(stringResource(R.string.settings_shorts_auto_advance), stringResource(R.string.settings_shorts_auto_advance_summary),
-        PreferenceKeys.SHORTS_AUTO_ADVANCE, preferences, onToggle, AppIcon.ShortsPlay)
     SettingsToggle(stringResource(R.string.settings_hide_watched), stringResource(R.string.settings_hide_watched_summary),
         PreferenceKeys.ENABLE_HIDE_WATCHED, preferences, onToggle, AppIcon.Check)
     SettingsToggle(stringResource(R.string.settings_hide_related), stringResource(R.string.settings_hide_related_summary),
@@ -226,6 +233,25 @@ private fun GeneralSettings(
         tag = "language-dialog",
         onSelect = { index -> onSelectLanguage(AppLocale.OPTIONS[index].first); languageDialog = false },
         onDismiss = { languageDialog = false })
+}
+
+@Composable
+private fun ShortsSettings(preferences: Map<String, Boolean>, onToggle: (String, Boolean) -> Unit,
+    choices: Map<String, String>, onChoose: (String, String) -> Unit, blockedChannels: Int, onClearBlocked: () -> Unit) {
+    SettingsSection(stringResource(R.string.settings_group_shorts)) {
+    SettingsToggle(stringResource(R.string.settings_shorts_auto_advance), stringResource(R.string.settings_shorts_auto_advance_summary),
+        PreferenceKeys.SHORTS_AUTO_ADVANCE, preferences, onToggle, AppIcon.ShortsPlay)
+    SettingsToggle(stringResource(R.string.settings_hide_seen_shorts), stringResource(R.string.settings_hide_seen_shorts_summary),
+        PreferenceKeys.HIDE_SEEN_SHORTS, preferences, onToggle, AppIcon.Check)
+    SettingsToggle(stringResource(R.string.settings_remember_shorts), stringResource(R.string.settings_remember_shorts_summary),
+        PreferenceKeys.REMEMBER_SHORTS_PLAYBACK, preferences, onToggle, AppIcon.Settings)
+    SettingsChoice(stringResource(R.string.settings_shorts_limit), com.hhst.youtubelite.extension.PreferenceChoices.SHORTS_DAILY_LIMIT,
+        choices, onChoose, stringResource(R.string.settings_shorts_limit_summary), AppIcon.Clock)
+    SettingsRow(stringResource(R.string.settings_shorts_blocked),
+        stringResource(if (blockedChannels == 0) R.string.settings_shorts_blocked_none else R.string.settings_shorts_blocked_clear),
+        value = blockedChannels.takeIf { it > 0 }?.toString(), tag = "settings-row-shorts-blocked", icon = AppIcon.Block,
+        onClick = if (blockedChannels == 0) null else onClearBlocked)
+    }
 }
 
 @Composable

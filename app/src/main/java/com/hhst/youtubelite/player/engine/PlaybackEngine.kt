@@ -1081,8 +1081,8 @@ class PlaybackEngine(
         // A long-press 2x rate is transient. Persisting it would store a rate
         // the user did not select.
         if (speed != 2f || !speedHoldActive) {
-            if (prefs.isEnabled(PreferenceKeys.REMEMBER_PLAYBACK_SPEED)) {
-                cache.put(KEY_SPEED, clamped.toString(), PREF_TTL_MS)
+            if (remembersSpeed) {
+                cache.put(speedKey, clamped.toString(), PREF_TTL_MS)
             }
         }
     }
@@ -1143,8 +1143,8 @@ class PlaybackEngine(
             // requested pin until its source is published, including an explicit return to auto.
             pinnedQuality = label
             _snapshot.value = _snapshot.value.copy(qualityLabel = label)
-            if (prefs.isEnabled(PreferenceKeys.REMEMBER_QUALITY)) {
-                if (label == null) cache.invalidate(KEY_QUALITY) else cache.put(KEY_QUALITY, label, PREF_TTL_MS)
+            if (remembersQuality) {
+                if (label == null) cache.invalidate(qualityKey) else cache.put(qualityKey, label, PREF_TTL_MS)
             }
             handler.post { if (castPlayer != null) onCastManifestReload?.invoke() }
             return
@@ -1154,7 +1154,7 @@ class PlaybackEngine(
             clearVideoConstraints()
             pinnedQuality = null
             _snapshot.value = _snapshot.value.copy(qualityLabel = null)
-            if (prefs.isEnabled(PreferenceKeys.REMEMBER_QUALITY)) cache.invalidate(KEY_QUALITY)
+            if (remembersQuality) cache.invalidate(qualityKey)
             if (rebuilding) {
                 val stream = currentStream ?: return
                 val metadata = currentMetadata ?: return
@@ -1169,8 +1169,8 @@ class PlaybackEngine(
         val stream = currentStream ?: return
         val metadata = currentMetadata ?: return
         pinnedQuality = label
-        if (prefs.isEnabled(PreferenceKeys.REMEMBER_QUALITY)) {
-            cache.put(KEY_QUALITY, label, PREF_TTL_MS)
+        if (remembersQuality) {
+            cache.put(qualityKey, label, PREF_TTL_MS)
         }
         rebuildAtCurrentPosition(
             stream, metadata, preferredQuality = label, reloadCast = true,
@@ -1556,6 +1556,8 @@ class PlaybackEngine(
         internal val PROGRESS_TTL_MS = TimeUnit.DAYS.toMillis(3)
         internal const val KEY_SPEED = "player:speed"
         internal const val KEY_QUALITY = "player:quality"
+        internal const val KEY_SHORTS_SPEED = "player:shorts_speed"
+        internal const val KEY_SHORTS_QUALITY = "player:shorts_quality"
         internal const val KEY_LOOP_MODE = "player:loop_mode"
         internal const val KEY_SHORTS_LOOP_MODE = "player:shorts_loop_mode"
         internal const val KEY_SUBTITLE = "player:subtitle_language"

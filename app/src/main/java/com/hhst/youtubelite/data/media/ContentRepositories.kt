@@ -10,7 +10,8 @@ class ContentRepositories(val client: MediaClient,
     private val postWebContext: (com.liskovsoft.youtubeapi.videoinfo.V2.RequestContext) -> com.liskovsoft.youtubeapi.videoinfo.V2.RequestContext? =
         { it.takeIf { it.webSession?.signedIn == true } },
     /** Settings > Pause search history; searches still run, they just aren't remembered. */
-    private val searchHistoryPaused: () -> Boolean = { false }) {
+    private val searchHistoryPaused: () -> Boolean = { false },
+    val shortsMemory: com.hhst.youtubelite.shorts.data.ShortsMemory? = null) {
     private val authKv = object : AuthStore {
         private val storage = kv ?: error("device_library_store_missing")
         override fun read(key: String) = storage.readString(key)
@@ -103,13 +104,32 @@ class ContentRepositories(val client: MediaClient,
     val shortsEntry by lazy { com.hhst.youtubelite.shorts.data.ShortsEntryPreparation(
         load = { MediaShortsRepository(client).shorts() },
         identity = { MediaSession.snapshot().generation }, enabled = { !MediaSession.privateBrowsing() }) }
-    fun shorts(startId: String?, channelId: String?): com.hhst.youtubelite.shorts.data.ShortsRepository {
-        val repository = MediaShortsRepository(client, startId, channelId)
-        if (startId != null || channelId != null) return repository
-        return object : com.hhst.youtubelite.shorts.data.ShortsRepository by repository {
+    /** [queue] is the list [startId] was opened from, such as search results; swiping goes through it first. */
+    fun shorts(startId: String?, channelId: String?, queue: List<String> = emptyList()): com.hhst.youtubelite.shorts.data.ShortsRepository {
+        val repository = MediaShortsRepository(client, startId, channelId, queue)
+        if (channelId != null) return repository
+        val feed = if (startId != null) repository else object : com.hhst.youtubelite.shorts.data.ShortsRepository by repository {
             override suspend fun shorts() = shortsEntry.read()
         }
+        val memory = shortsMemory ?: return feed
+        return com.hhst.youtubelite.shorts.data.FilteredShortsRepository(feed, memory, chosen = (queue + listOfNotNull(startId)).toSet())
     }
+
+    /** Shorts from the channels the account is subscribed to, newest first. */
+    fun subscriptionShorts(): com.hhst.youtubelite.shorts.data.ShortsRepository {
+        val channelShorts = MediaChannelShorts(client)
+        val details = MediaShortsRepository(client)
+        val feed = com.hhst.youtubelite.shorts.data.SubscriptionShortsRepository(
+            channels = { cursor ->
+                if (!MediaSession.snapshot().signedIn) throw com.hhst.youtubelite.watch.domain.SignInRequiredException()
+                subscriptions.subscribedChannelsPage(cursor)
+            },
+            channelShorts = channelShorts::of, detail = details::hydrate)
+        val memory = shortsMemory ?: return feed
+        // Its pages are mostly read already, so passing over a long run of seen ones costs nothing.
+        return com.hhst.youtubelite.shorts.data.FilteredShortsRepository(feed, memory, maxEmptyPages = 100)
+    }
+    val shortsFeedback: com.hhst.youtubelite.shorts.data.ShortsFeedback by lazy { MediaShortsFeedback(home) }
     fun comments() = MediaCommentsRepository(client, sharedWatchReads, postWebContext)
 
     companion object {

@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -47,6 +48,8 @@ internal fun ShortPlaybackControls(
     paused: Boolean = !playing,
     ready: Boolean = true,
     notice: String? = null,
+    /** Two quick taps. With it, a single tap waits a moment to be sure it stays alone. */
+    onDoubleTap: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val buffering = loading || !ready
@@ -55,6 +58,11 @@ internal fun ShortPlaybackControls(
     val holdEnd by rememberUpdatedState(onHoldEnd)
     val canHold by rememberUpdatedState(active && !buffering && error == null && notice == null)
     val canToggle by rememberUpdatedState(active && ready && error == null && notice == null)
+    val doubleTap by rememberUpdatedState(onDoubleTap)
+    val canDoubleTap by rememberUpdatedState(active && error == null && notice == null)
+    val confirm = com.hhst.youtubelite.ui.design.rememberHapticAction(com.hhst.youtubelite.core.HapticsController.Event.CONFIRM)
+    // Each double tap leaves its own thumb where the finger was.
+    val bursts = remember { androidx.compose.runtime.mutableStateListOf<LikeBurst>() }
     var holding by remember { mutableStateOf(false) }
     var pauseVisible by remember { mutableStateOf(false) }
     LaunchedEffect(active, paused, buffering, error, notice) {
@@ -84,21 +92,20 @@ internal fun ShortPlaybackControls(
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     try {
-                        val tap = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-                            var released = false
-                            while (!released) {
-                                val changes = awaitPointerEvent().changes
-                                val change = changes.singleOrNull { it.id == down.id }
-                                    ?: return@withTimeoutOrNull false
-                                if (changes.size != 1 || change.isConsumed ||
-                                    (change.position - down.position).getDistance() > viewConfiguration.touchSlop
-                                ) return@withTimeoutOrNull false
-                                released = !change.pressed
-                                if (released) change.consume()
+                        val tap = awaitTap(down)
+                        if (tap == true) {
+                            var liked = false
+                            while (doubleTap != null && canDoubleTap) {
+                                val next = withTimeoutOrNull(viewConfiguration.doubleTapTimeoutMillis) { awaitFirstDown() } ?: break
+                                // A second finger-down that turns into a swipe or a hold is not a double tap.
+                                if (awaitTap(next) != true) break
+                                if (!liked) doubleTap?.invoke()
+                                liked = true
+                                confirm()
+                                bursts += LikeBurst(next.position)
                             }
-                            true
+                            if (!liked && canToggle) toggle()
                         }
-                        if (tap == true && canToggle) toggle()
                         if (tap == null && canHold) {
                             holding = true
                             holdStart()
@@ -117,6 +124,9 @@ internal fun ShortPlaybackControls(
                     }
                 }
             })
+        bursts.forEach { burst ->
+            androidx.compose.runtime.key(burst) { LikeBurstMark(burst) { bursts -= burst } }
+        }
         if (holding && active) {
             Text(stringResource(R.string.speed_hold_2x), color = Color.White,
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 64.dp)
@@ -136,5 +146,52 @@ internal fun ShortPlaybackControls(
                     .background(Color.Black.copy(alpha = 0.4f), CircleShape)
                     .padding(12.dp).size(40.dp))
         }
+    }
+}
+
+/** True for a tap, false when the finger moved off or another joined, null when it is held down. */
+private suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.awaitTap(
+    down: androidx.compose.ui.input.pointer.PointerInputChange,
+): Boolean? = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+    var released = false
+    while (!released) {
+        val changes = awaitPointerEvent().changes
+        val change = changes.singleOrNull { it.id == down.id } ?: return@withTimeoutOrNull false
+        if (changes.size != 1 || change.isConsumed ||
+            (change.position - down.position).getDistance() > viewConfiguration.touchSlop
+        ) return@withTimeoutOrNull false
+        released = !change.pressed
+        if (released) change.consume()
+    }
+    true
+}
+
+private class LikeBurst(val at: androidx.compose.ui.geometry.Offset)
+
+/** The thumb that pops up where you double-tapped, rises a little and fades. */
+@Composable
+private fun LikeBurstMark(burst: LikeBurst, onDone: () -> Unit) {
+    val progress = remember { androidx.compose.animation.core.Animatable(0f) }
+    val moving = com.hhst.youtubelite.ui.design.LocalMotionScale.current > 0f
+    val done by rememberUpdatedState(onDone)
+    LaunchedEffect(Unit) {
+        if (moving) progress.animateTo(1f, androidx.compose.animation.core.tween(650, easing = androidx.compose.animation.core.LinearEasing))
+        else kotlinx.coroutines.delay(400)
+        done()
+    }
+    val size = 96.dp
+    Box(Modifier.size(size).graphicsLayer {
+        val t = progress.value
+        translationX = burst.at.x - this.size.width / 2
+        translationY = burst.at.y - this.size.height - 90f * t
+        // Overshoots, settles, then fades over the last third.
+        val grown = if (t < 0.18f) 0.4f + 0.85f * (t / 0.18f) else if (t < 0.32f) 1.25f - 0.25f * ((t - 0.18f) / 0.14f) else 1f
+        scaleX = if (moving) grown else 1f
+        scaleY = scaleX
+        rotationZ = -12f
+        alpha = if (t > 0.66f) (1f - t) / 0.34f else 1f
+    }.testTag("short-like-burst"), contentAlignment = Alignment.Center) {
+        com.hhst.youtubelite.ui.design.AppIcon(com.hhst.youtubelite.ui.design.AppIcon.LikeFilled, color = Color.White,
+            modifier = Modifier.size(80.dp))
     }
 }

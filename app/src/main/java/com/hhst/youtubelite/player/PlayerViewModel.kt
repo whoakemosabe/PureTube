@@ -485,6 +485,8 @@ class PlayerViewModel(
     fun setVideoVisible(visible: Boolean) = engine.setVideoVisible(visible)
 
     fun onShortsOpened() {
+        // Ends a 2x hold on the video before its speed counts as the Shorts one.
+        if (!inShorts && speedBeforeHold != null) onSpeedHoldEnd()
         mediaKind = MediaKind.SHORTS
         engine.setShortsMode(true)
         if (inShorts) {
@@ -497,7 +499,6 @@ class PlayerViewModel(
         playbackRequestSeq++
         engine.cancelPending(pausePlayback = !_uiState.value.casting)
         engine.pauseLocal()
-        if (speedBeforeHold != null) onSpeedHoldEnd()
         fullscreenState.clearAutoEntry()
         _uiState.update { it.copy(visible = false, mini = false, fullscreen = false, locked = false) }
     }

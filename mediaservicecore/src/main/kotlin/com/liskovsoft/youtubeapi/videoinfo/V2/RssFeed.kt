@@ -3,7 +3,8 @@ package com.liskovsoft.youtubeapi.videoinfo.V2
 import org.w3c.dom.Element
 import javax.xml.parsers.DocumentBuilderFactory
 
-data class RssVideo(val videoId:String,val channelId:String?,val title:String?,val author:String?,val published:String?,val thumbnail:String?)
+data class RssVideo(val videoId:String,val channelId:String?,val title:String?,val author:String?,val published:String?,val thumbnail:String?,
+    val views:Long?=null,val likes:Long?=null)
 data class RssFeed(val videos:List<RssVideo>,val failures:Map<String,RequestError>)
 fun rssVideos(body:String):ReadResult<List<RssVideo>> {
     try {
@@ -29,8 +30,11 @@ fun rssVideos(body:String):ReadResult<List<RssVideo>> {
             val id=entry.text(youtube,"videoId") ?: continue
             if(!videoIdAccepted(id)) continue
             val thumbnail=entry.getElementsByTagNameNS("http://search.yahoo.com/mrss/","thumbnail").item(0) as? Element
+            val media="http://search.yahoo.com/mrss/"
+            val views=(entry.getElementsByTagNameNS(media,"statistics").item(0) as? Element)?.getAttribute("views")?.toLongOrNull()
+            val likes=(entry.getElementsByTagNameNS(media,"starRating").item(0) as? Element)?.getAttribute("count")?.toLongOrNull()
             result.add(RssVideo(id,entry.text(youtube,"channelId"),entry.text(atom,"title"),entry.text(atom,"name"),
-                entry.text(atom,"published"),thumbnail?.getAttribute("url")))
+                entry.text(atom,"published"),thumbnail?.getAttribute("url"),views,likes))
         }
         return ReadResult(result)
     } catch(_:Exception) { return ReadResult(error=RequestError(RequestFailure.PARSE,"invalid_rss")) }
@@ -48,4 +52,16 @@ fun loadRssFeed(channelIds:List<String>,http:HttpClient=JvmHttpClient()):ReadRes
     }
     fun published(video:RssVideo)=try{java.time.Instant.parse(video.published).toEpochMilli()}catch(_:Exception){Long.MIN_VALUE}
     return ReadResult(RssFeed(videos.distinctBy {it.videoId}.sortedByDescending(::published),failures))
+}
+
+/** The playlist YouTube keeps of a channel's Shorts, newest first; null when [channelId] isn't a channel id. */
+fun shortsPlaylistId(channelId:String):String? =
+    channelId.takeIf {it.startsWith("UC") && it.length==24 && videoIdAccepted(it)}?.let {"UUSH"+it.drop(2)}
+/** A channel's newest Shorts (up to 15). A channel without Shorts answers 404, which is an empty list, not a failure. */
+fun loadChannelShortsFeed(channelId:String,http:HttpClient=JvmHttpClient()):ReadResult<List<RssVideo>> {
+    val playlist=shortsPlaylistId(channelId) ?: return ReadResult(error=RequestError(RequestFailure.INVALID,"invalid_channel_id"))
+    val response=requestBody(HttpRequest("GET",urlWithParameter("https://www.youtube.com/feeds/videos.xml","playlist_id",playlist)),http)
+    if(!response.ok) return if(response.error?.status==404) ReadResult(emptyList()) else ReadResult(error=response.error)
+    val parsed=rssVideos(response.value!!)
+    return if(parsed.ok) ReadResult(parsed.value!!.map {it.copy(channelId=it.channelId?.takeIf(String::isNotBlank) ?: channelId)}) else parsed
 }

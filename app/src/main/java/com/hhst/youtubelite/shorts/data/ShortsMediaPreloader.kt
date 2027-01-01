@@ -68,22 +68,50 @@ class ShortsMediaPreloader(
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Long>?): Boolean = size > MAX_WARMED
     }
 
-    override fun preload(videoId: String?) {
-        val id = videoId?.let(VideoId::parse) ?: run { cancel(); return }
+    override fun preload(videoId: String?) = preloadAhead(listOfNotNull(videoId))
+
+    /** The Shorts after [target], nearest first; only one is read at a time. */
+    private var queue: List<String> = emptyList()
+
+    override fun preloadAhead(videoIds: List<String>) {
+        val ids = videoIds.mapNotNull(VideoId::parse).distinct()
+        val first = ids.firstOrNull() ?: run { cancel(); return }
         synchronized(lock) {
-            if (id == target && (job?.isActive == true || warmed[id]?.let { it > 0 } == true)) return
-            if (target != null && target != id) AppLog.detail(
+            val wanted = if (metered()) ids.take(1) else ids
+            val cold = wanted.filterNot { warmed[it]?.let { bytes -> bytes > 0 } == true }
+            if (job?.isActive == true && target != null && target == cold.firstOrNull()) {
+                queue = cold.drop(1)
+                return
+            }
+            if (cold.isEmpty()) return
+            if (target != null && target != first) AppLog.detail(
                 AppLog.Category.PLAYER, "shorts_prefetch_retarget",
-                mapOf("video_id" to id, "superseded" to true))
+                mapOf("video_id" to first, "superseded" to true))
             job?.cancel()
-            target = id
-            val demand = demandFor(id)
-            job = scope.launch { run(id, demand) }
+            target = null
+            queue = cold
+            job = scope.launch {
+                while (true) {
+                    val id = synchronized(lock) {
+                        // A newer call owns the queue once this job is cancelled.
+                        ensureActive()
+                        queue.firstOrNull().also { queue = queue.drop(1); target = it }
+                    } ?: break
+                    run(id, demandFor(id))
+                }
+            }
         }
     }
 
+    /** On mobile data only the very next Short is fetched ahead. */
+    private fun metered(): Boolean = runCatching {
+        (context.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager)?.isActiveNetworkMetered
+    }.getOrNull() ?: false
+
     override fun select(videoId: String) {
         synchronized(lock) {
+            // The selected Short gets the connection; the ones behind it are asked for again once it plays.
+            queue = emptyList()
             // Keep matching work until the engine claims it. PlaybackClaim then makes
             // byte warming yield while the player reuses the extraction and cached spans.
             if (target == videoId) return
@@ -100,6 +128,7 @@ class ShortsMediaPreloader(
             job?.cancel()
             job = null
             target = null
+            queue = emptyList()
             warmed.clear()
         }
     }
@@ -329,7 +358,7 @@ class ShortsMediaPreloader(
         } finally {
             runCatching { source.close() }
             if (written > 0) synchronized(lock) {
-                if (target == videoId) warmed[videoId] = (warmed[videoId] ?: 0L) + written
+                warmed[videoId] = (warmed[videoId] ?: 0L) + written
             }
         }
         return written

@@ -20,6 +20,10 @@ object PreferenceKeys {
     /** Mirrors the Shorts playback order: on = Play next, off = Loop (or Pause at end). */
     const val SHORTS_AUTO_ADVANCE = "shorts_auto_advance"
     const val PRIVATE_BROWSING = "private_browsing"
+    /** Shorts you've already seen stay out of the Shorts feeds. */
+    const val HIDE_SEEN_SHORTS = "hide_seen_shorts"
+    /** Shorts keep their own speed and quality, apart from the ones other videos remember. */
+    const val REMEMBER_SHORTS_PLAYBACK = "remember_shorts_playback"
     const val REMEMBER_QUALITY = "remember_quality"
     const val REMEMBER_PLAYBACK_SPEED = "remember_playback_speed"
     const val REMEMBER_LAST_POSITION = "remember_last_position"
@@ -114,6 +118,8 @@ object PreferenceKeys {
         SHOW_PLAYER_TITLE to true,
         PLAYER_GLOW to true,
         SHORTS_AUTO_ADVANCE to false,
+        HIDE_SEEN_SHORTS to true,
+        REMEMBER_SHORTS_PLAYBACK to true,
         PRIVATE_BROWSING to false,
         SKIP_SPONSORS to true,
         SKIP_SELF_PROMO to true,

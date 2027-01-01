@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -20,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -38,6 +40,7 @@ import com.hhst.youtubelite.library.presentation.LibraryError
 import com.hhst.youtubelite.shorts.domain.ShortItem
 import com.hhst.youtubelite.shorts.domain.ShortsAction
 import com.hhst.youtubelite.shorts.domain.ShortsContent
+import com.hhst.youtubelite.shorts.domain.ShortsFeed
 import com.hhst.youtubelite.shorts.domain.ShortsUiState
 import com.hhst.youtubelite.ui.design.AppIconButton
 import com.hhst.youtubelite.ui.design.AppIcon
@@ -52,8 +55,10 @@ import com.hhst.youtubelite.dearrow.rememberDeArrowTitle
 fun ShortsScreen(state: ShortsUiState, onAction: (ShortsAction) -> Unit, modifier: Modifier = Modifier,
     videoContent: (@Composable (String) -> Unit)? = null,
     isVideoReady: (String) -> Boolean = { false },
-    playbackControls: (@Composable (String, Boolean) -> Unit)? = null,
-    onSwipeStart: (() -> Unit)? = null, onSwipeCancel: ((String) -> Unit)? = null) {
+    playbackControls: (@Composable BoxScope.(String, Boolean) -> Unit)? = null,
+    onSwipeStart: (() -> Unit)? = null, onSwipeCancel: ((String) -> Unit)? = null,
+    onSearch: (() -> Unit)? = null,
+    onSignIn: (() -> Unit)? = null) {
     Box(modifier.fillMaxSize().background(Color.Black).testTag("shorts-screen")) {
         when (val content = state.content) {
             ShortsContent.Loading -> ShortsSkeleton()
@@ -65,12 +70,54 @@ fun ShortsScreen(state: ShortsUiState, onAction: (ShortsAction) -> Unit, modifie
                 }
             }
             ShortsContent.Empty -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                AppText(stringResource(R.string.ui_no_shorts_available), color = Color.White, size = 16, line = 22)
+                AppText(stringResource(if (state.feeds.isEmpty()) R.string.ui_no_shorts_available else R.string.shorts_caught_up),
+                    Modifier.padding(horizontal = 32.dp).testTag("shorts-empty"), color = Color.White, size = 16, line = 22,
+                    align = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+            ShortsContent.SignedOut -> Column(Modifier.fillMaxSize().padding(horizontal = 32.dp).testTag("shorts-signed-out"),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                AppText(stringResource(R.string.shorts_subscriptions_sign_in), color = Color.White, size = 16, line = 22,
+                    align = androidx.compose.ui.text.style.TextAlign.Center)
+                if (onSignIn != null) {
+                    Spacer(Modifier.height(16.dp))
+                    com.hhst.youtubelite.home.presentation.PillButton(stringResource(R.string.ui_sign_in), onSignIn)
+                }
             }
             is ShortsContent.Ready -> ShortsPager(content.page.items, state.currentItemId, onAction, videoContent, isVideoReady, playbackControls, state, onSwipeStart, onSwipeCancel)
         }
+        ShortsTopBar(state, onAction, onSearch)
     }
 }
+
+/** The two feeds on the left and search on the right, over whatever the feed shows. */
+@Composable
+private fun BoxScope.ShortsTopBar(state: ShortsUiState, onAction: (ShortsAction) -> Unit, onSearch: (() -> Unit)?) {
+    Row(Modifier.align(Alignment.TopStart).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing)
+        .padding(start = 8.dp, top = 8.dp, end = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (state.feeds.size > 1) state.feeds.forEach { feed ->
+            val picked = feed == state.feed
+            val accent = DesignTokens.Accent
+            Box(Modifier.heightIn(min = 40.dp).clip(DesignTokens.ControlShape)
+                .selectable(selected = picked, role = Role.Tab) { onAction(ShortsAction.SelectFeed(feed)) }
+                .padding(horizontal = 8.dp)
+                .drawWithContent {
+                    drawContent()
+                    if (picked) drawRect(accent, androidx.compose.ui.geometry.Offset(0f, size.height - 3.dp.toPx()),
+                        androidx.compose.ui.geometry.Size(size.width, 3.dp.toPx()))
+                }.testTag("shorts-feed-${feed.name}"), contentAlignment = Alignment.Center) {
+                AppText(stringResource(if (feed == ShortsFeed.ForYou) R.string.shorts_feed_for_you else R.string.shorts_feed_subscriptions),
+                    size = 16, line = 22, weight = FontWeight.Bold, maxLines = 1,
+                    color = if (picked) Color.White else Color.White.copy(alpha = 0.72f))
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        if (onSearch != null) AppIconButton(AppIcon.Search, stringResource(R.string.shorts_search),
+            modifier = Modifier.testTag("shorts-search"), diameter = 40.dp, color = Color.White, onClick = onSearch)
+    }
+}
+
+/** A Short's own upright picture, the shape the video will have; the wide one stands in when YouTube has none. */
+internal fun shortCoverUrl(videoId: String): String = "https://i.ytimg.com/vi/$videoId/oardefault.jpg"
 
 @Composable
 private fun ShortsSkeleton() {
@@ -95,7 +142,7 @@ private fun ShortsSkeleton() {
 @Composable
 private fun ShortsPager(items: List<ShortItem>, startItemId: String?, onAction: (ShortsAction) -> Unit, videoContent: (@Composable (String) -> Unit)?,
     isVideoReady: (String) -> Boolean,
-    playbackControls: (@Composable (String, Boolean) -> Unit)?,
+    playbackControls: (@Composable BoxScope.(String, Boolean) -> Unit)?,
     state: ShortsUiState, onSwipeStart: (() -> Unit)?, onSwipeCancel: ((String) -> Unit)?) {
     val pagerState = rememberPagerState(initialPage = items.indexOfFirst { it.id == startItemId }.coerceAtLeast(0)) { items.size }
     val currentAction by rememberUpdatedState(onAction)
@@ -141,7 +188,7 @@ private fun ShortsPager(items: List<ShortItem>, startItemId: String?, onAction: 
             showArtwork = videoContent == null,
             videoReady = page == pagerState.settledPage && isVideoReady(items[page].id),
             playbackControls = if (page == pagerState.settledPage) playbackControls?.let { controls ->
-                { id -> controls(id, !pagerState.isScrollInProgress && id == state.currentItemId) }
+                { id -> controls(this, id, !pagerState.isScrollInProgress && id == state.currentItemId) }
             } else null,
             rating = state.ratings[items[page].id] ?: com.hhst.youtubelite.watch.domain.VideoRating.None,
             subscribed = state.subscriptions[items[page].channelId] == true,
@@ -161,21 +208,22 @@ private fun ShortsPager(items: List<ShortItem>, startItemId: String?, onAction: 
 private fun ShortPage(item: ShortItem, onAction: (ShortsAction) -> Unit, videoContent: (@Composable (String) -> Unit)?,
     showArtwork: Boolean = true,
     videoReady: Boolean = false,
-    playbackControls: (@Composable (String) -> Unit)? = null,
+    playbackControls: (@Composable BoxScope.(String) -> Unit)? = null,
     rating: com.hhst.youtubelite.watch.domain.VideoRating = com.hhst.youtubelite.watch.domain.VideoRating.None,
     subscribed: Boolean = false, subscribePending: Boolean = false, ratingPending: Boolean = false, menuVisible: Boolean = true) {
     Box(Modifier.fillMaxSize().testTag("short-page-${item.id}")) {
         videoContent?.invoke(item.id)
         if (!videoReady) {
             val cover = Modifier.fillMaxSize().background(Color.Black).testTag("short-cover-${item.id}")
-            // Live pages only reveal decoder output, including neighbors during a swipe.
-            if (!showArtwork) Box(cover)
+            // The picture fills the same space the video will, so the first frame takes over in place.
+            if (!showArtwork) com.hhst.youtubelite.ui.YoutubeThumb(shortCoverUrl(item.id), cover, contentScale = ContentScale.Fit,
+                placeholderColor = Color.Black, fallbackUrl = item.artwork.takeIf { it.startsWith("https://") })
             else com.hhst.youtubelite.ui.design.Artwork(item.artwork,
                 cover.appDescription(R.string.a11y_play_title, item.title), contentScale = ContentScale.Fit)
         }
         Box(Modifier.matchParentSize().background(
             Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.6f))))
-        playbackControls?.invoke(item.id)
+        playbackControls?.invoke(this, item.id)
         BoxWithConstraints(Modifier.matchParentSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         if (menuVisible) AppIconButton(AppIcon.More, stringResource(R.string.a11y_more_actions_for, item.title),
             modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp).testTag("short-more-${item.id}"), diameter = 40.dp, color = Color.White) {
@@ -185,9 +233,15 @@ private fun ShortPage(item: ShortItem, onAction: (ShortsAction) -> Unit, videoCo
         Column(Modifier.align(Alignment.BottomEnd).width(railWidth)
             .padding(end = 8.dp, bottom = minOf(76.dp, maxHeight / 5))
             .heightIn(max = (maxHeight - 48.dp).coerceAtLeast(0.dp)).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-            RailAction(AppIcon.Like, stringResource(R.string.ui_like_1_s , item.title), item.likes,
-                tinted = rating == com.hhst.youtubelite.watch.domain.VideoRating.Like, pending = ratingPending,
+            val liked = rating == com.hhst.youtubelite.watch.domain.VideoRating.Like
+            val disliked = rating == com.hhst.youtubelite.watch.domain.VideoRating.Dislike
+            RailAction(if (liked) AppIcon.LikeFilled else AppIcon.Like, stringResource(R.string.ui_like_1_s , item.title), item.likes,
+                tinted = liked, pending = ratingPending,
                 onClick = { onAction(ShortsAction.Like(item.id)) })
+            Spacer(Modifier.height(12.dp))
+            RailAction(if (disliked) AppIcon.DislikeFilled else AppIcon.Dislike, stringResource(R.string.ui_dislike_1_s, item.title),
+                stringResource(R.string.watch_tile_dislike), tinted = disliked, enabled = !ratingPending,
+                onClick = { onAction(ShortsAction.Dislike(item.id)) })
             Spacer(Modifier.height(12.dp))
             RailAction(AppIcon.Comment, stringResource(R.string.ui_comments_for_1_s , item.title), item.comments, onClick = {
                 onAction(ShortsAction.OpenComments(item.id))
@@ -195,7 +249,7 @@ private fun ShortPage(item: ShortItem, onAction: (ShortsAction) -> Unit, videoCo
             Spacer(Modifier.height(12.dp))
             RailAction(AppIcon.Share, stringResource(R.string.ui_share_1_s , item.title), stringResource(R.string.share), onClick = { onAction(ShortsAction.Share(item.id)) })
         }
-        Column(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = railWidth + 8.dp, bottom = 16.dp)
+        Column(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = railWidth + 8.dp, bottom = SHORT_SEEK_BAR_HEIGHT)
             .heightIn(max = (maxHeight - 48.dp).coerceAtLeast(0.dp)).verticalScroll(rememberScrollState())) {
             Row(Modifier.heightIn(min = 40.dp).testTag("short-channel-${item.id}"),
                 verticalAlignment = Alignment.CenterVertically) {
@@ -222,9 +276,9 @@ private fun ShortPage(item: ShortItem, onAction: (ShortsAction) -> Unit, videoCo
 }
 
 @Composable
-private fun RailAction(icon: AppIcon, description: String, label: String, onClick: () -> Unit, tinted: Boolean = false, pending: Boolean = false) {
+private fun RailAction(icon: AppIcon, description: String, label: String, onClick: () -> Unit, tinted: Boolean = false, pending: Boolean = false, enabled: Boolean = true) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(40.dp).clickable(enabled = !pending, role = Role.Button, onClick = onClick)
+        Box(Modifier.size(40.dp).clickable(enabled = enabled && !pending, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
             if (pending) com.hhst.youtubelite.ui.design.ActionProgress(color = Color.White)
             else AppIcon(icon, color = if (tinted) DesignTokens.Accent else Color.White)

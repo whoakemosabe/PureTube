@@ -298,14 +298,16 @@ class MediaExploreRepository(private val client: MediaClient) : ExploreRepositor
     }
 }
 
-class MediaShortsRepository(private val client: MediaClient, private val startId: String? = null, private val channelId: String? = null) : ShortsRepository {
+class MediaShortsRepository(private val client: MediaClient, private val startId: String? = null, private val channelId: String? = null,
+    /** The list it was opened from (search results), in its order; the main feed follows after them. */
+    private val queue: List<String> = emptyList()) : ShortsRepository {
     override suspend fun shorts(): com.hhst.youtubelite.shorts.domain.ShortsPage {
         val started = android.os.SystemClock.elapsedRealtime()
         // A known id can attach its video surface immediately. The playback pipeline decides
         // playability; metadata failure must neither hold that surface nor replace the seed.
-        val page = if (startId != null) ShortsPage(listOf(ShortItem(
-            startId, "", "", "", "https://i.ytimg.com/vi/$startId/hqdefault.jpg", "", "", "",
-        )), INITIAL_CURSOR) else client.read { context, http -> shortsPage(context, http, null) }
+        val page = if (startId != null) ShortsPage((if (startId in queue) queue.distinct() else listOf(startId)).map { id ->
+            ShortItem(id, "", "", "", "https://i.ytimg.com/vi/$id/hqdefault.jpg", "", "", "")
+        }, INITIAL_CURSOR) else client.read { context, http -> shortsPage(context, http, null) }
         com.hhst.youtubelite.diagnostics.AppLog.event(com.hhst.youtubelite.diagnostics.AppLog.Category.PLAYER,
             "shorts_seed_read", mapOf("ms" to (android.os.SystemClock.elapsedRealtime() - started),
                 "seeded" to (startId != null), "items" to page.items.size))
@@ -358,6 +360,39 @@ class MediaShortsRepository(private val client: MediaClient, private val startId
     }
 
     private companion object { const val INITIAL_CURSOR = "local:shorts-initial" }
+}
+
+/** A channel's newest Shorts with their publish times; they come from YouTube's public feed of the channel. */
+internal class MediaChannelShorts(private val client: MediaClient) {
+    suspend fun of(channel: SubscribedChannel): List<com.hhst.youtubelite.shorts.data.DatedShort> = client.readBackgroundIdempotent { _, http ->
+        com.liskovsoft.youtubeapi.videoinfo.V2.loadChannelShortsFeed(channel.channelId, http).requireValue().map { short ->
+            com.hhst.youtubelite.shorts.data.DatedShort(
+                ShortItem(short.videoId, short.title.orEmpty(), channel.name.ifBlank { short.author.orEmpty() }, channel.channelId,
+                    short.thumbnail ?: "https://i.ytimg.com/vi/${short.videoId}/hqdefault.jpg",
+                    short.views?.let { com.hhst.youtubelite.core.compactCount(it) + " views" }.orEmpty(),
+                    short.likes?.takeIf { it > 0 }?.let { com.hhst.youtubelite.core.compactCount(it) }.orEmpty(), "", channel.avatar),
+                runCatching { java.time.Instant.parse(short.published).toEpochMilli() }
+                    .recoverCatching { java.time.OffsetDateTime.parse(short.published).toInstant().toEpochMilli() }.getOrDefault(0L))
+        }
+    }
+}
+
+/** Not interested and Don't recommend channel for a Short, over the same menu Home's videos use. */
+internal class MediaShortsFeedback(private val home: com.hhst.youtubelite.home.domain.HomeRepository) :
+    com.hhst.youtubelite.shorts.data.ShortsFeedback {
+    override suspend fun notInterested(item: ShortItem) = send(item, com.hhst.youtubelite.home.domain.FeedMenuAction.NotInterested)
+    override suspend fun dontRecommend(item: ShortItem) = send(item, com.hhst.youtubelite.home.domain.FeedMenuAction.DontRecommend)
+
+    private suspend fun send(item: ShortItem, action: com.hhst.youtubelite.home.domain.FeedMenuAction): Boolean {
+        val session = MediaSession.snapshot()
+        if (!session.signedIn) return false
+        val video = home.menu(com.hhst.youtubelite.home.domain.FeedItem.Video(item.id, item.title, item.author, "", item.artwork, "",
+            item.channelId, feedbackGeneration = session.generation, short = true))
+        val token = if (action == com.hhst.youtubelite.home.domain.FeedMenuAction.NotInterested) video.notInterestedToken else video.dontRecommendToken
+        if (token.isNullOrBlank()) return false
+        home.feedback(video, action)
+        return true
+    }
 }
 
 /**

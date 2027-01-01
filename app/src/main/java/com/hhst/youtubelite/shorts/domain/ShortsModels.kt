@@ -44,7 +44,12 @@ sealed interface ShortsContent {
     data class Ready(val page: ShortsPage) : ShortsContent
     data object Failed : ShortsContent
     data object Empty : ShortsContent
+    /** The feed needs an account: Shorts from your subscriptions. */
+    data object SignedOut : ShortsContent
 }
+
+/** The two Shorts feeds: YouTube's picks, or only the channels you're subscribed to. */
+enum class ShortsFeed { ForYou, Subscriptions }
 
 data class ShortsUiState(
     val content: ShortsContent = ShortsContent.Loading,
@@ -62,6 +67,9 @@ data class ShortsUiState(
     val subscriptionsPending: Set<String> = emptySet(),
     val ratingsPending: Set<String> = emptySet(),
     val details: Map<String, ShortDetail> = emptyMap(),
+    val feed: ShortsFeed = ShortsFeed.ForYou,
+    /** The feeds to switch between; fewer than two shows no switcher (a channel's Shorts, search results). */
+    val feeds: List<ShortsFeed> = emptyList(),
 )
 
 sealed interface ShortsOverlay {
@@ -96,11 +104,16 @@ sealed interface ShortsAction {
     data class Dislike(val itemId: String) : ShortsAction
     data class SelectItem(val itemId: String) : ShortsAction
     data class Subscribe(val channelId: String) : ShortsAction
+    /** A double tap: likes, and never takes a like back. */
+    data class LikeOnly(val itemId: String) : ShortsAction
+    data class SelectFeed(val feed: ShortsFeed) : ShortsAction
+    data class NotInterested(val itemId: String) : ShortsAction
+    data class DontRecommend(val itemId: String) : ShortsAction
 }
 
 /**
  * Production Shorts overflow rows. These are app capabilities rendered from
- * live player state, not a recorded server menu — report/feedback stay out
- * because no Shorts path carries those write capabilities.
+ * live player state, not a recorded server menu. The two feedback rows work on
+ * this device at once and reach YouTube when it offers them for the Short.
  */
-enum class ShortsMenuAction { Description, SaveToPlaylist, Captions, AudioTrack, PlaybackSpeed, PlaybackOrder, Quality, Download, Share }
+enum class ShortsMenuAction { Description, SaveToPlaylist, NotInterested, DontRecommend, Captions, AudioTrack, PlaybackSpeed, PlaybackOrder, Quality, Download, Share }

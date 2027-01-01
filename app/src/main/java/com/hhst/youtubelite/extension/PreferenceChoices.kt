@@ -26,6 +26,9 @@ object PreferenceChoices {
     /** Video previews in feeds: "wifi" (default), "always" or "off". */
     const val FEED_PREVIEWS = "feed_previews"
 
+    /** Minutes of Shorts a day before a reminder; "0" is no limit. */
+    const val SHORTS_DAILY_LIMIT = "shorts_daily_limit"
+
     private val qualities = listOf(
         ChoiceOption("", "Auto"),
         ChoiceOption("2160p", "4K"),
@@ -56,6 +59,9 @@ object PreferenceChoices {
         }),
         ChoiceSetting(FEED_PREVIEWS, listOf(ChoiceOption("wifi", "On Wi-Fi only"), ChoiceOption("always", "Always"),
             ChoiceOption("off", "Off"))),
+        ChoiceSetting(SHORTS_DAILY_LIMIT, listOf(ChoiceOption("0", "No limit")) + listOf(15, 30, 45, 60, 90, 120).map {
+            ChoiceOption(it.toString(), if (it < 60) "$it minutes" else if (it == 60) "1 hour" else if (it == 90) "1 hour 30 minutes" else "2 hours")
+        }),
     )
 
     private val byKey = ALL.associateBy { it.key }

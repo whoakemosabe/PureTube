@@ -103,7 +103,8 @@ val appModule = module {
             com.hhst.youtubelite.data.media.PreferencesAuthStore(androidContext()))
         val prefs = get<com.hhst.youtubelite.extension.ExtensionManager>()
         com.hhst.youtubelite.data.media.ContentRepositories(get(), get(), get(), get(), postSessions::context,
-            searchHistoryPaused = { prefs.isEnabled(com.hhst.youtubelite.extension.PreferenceKeys.SEARCH_HISTORY_PAUSED) })
+            searchHistoryPaused = { prefs.isEnabled(com.hhst.youtubelite.extension.PreferenceKeys.SEARCH_HISTORY_PAUSED) },
+            shortsMemory = get())
     }
     single {
         com.hhst.youtubelite.data.media.PlaybackWatchReporting(get(), { get<com.hhst.youtubelite.data.media.ContentRepositories>().localLibrary },
@@ -142,6 +143,18 @@ val appModule = module {
     single<DownloadPrefs> { PreferenceDownloadPrefs(get()) }
     single { ExtensionManager(get()) }
     single { com.hhst.youtubelite.data.media.WatchMarks(PreferenceStore.of(androidContext(), "watch-marks")) }
+    single {
+        val prefs = get<ExtensionManager>()
+        com.hhst.youtubelite.shorts.data.ShortsMemory(PreferenceStore.of(androidContext(), "shorts"),
+            hideSeen = { prefs.isEnabled(com.hhst.youtubelite.extension.PreferenceKeys.HIDE_SEEN_SHORTS) },
+            remembers = { !com.hhst.youtubelite.data.media.MediaSession.privateBrowsing() })
+    }
+    single {
+        val prefs = get<ExtensionManager>()
+        com.hhst.youtubelite.shorts.domain.ShortsLimit(PreferenceStore.of(androidContext(), "shorts-limit"),
+            limitMinutes = { prefs.choice(com.hhst.youtubelite.extension.PreferenceChoices.SHORTS_DAILY_LIMIT).toIntOrNull() ?: 0 },
+            today = { java.time.LocalDate.now().toEpochDay() })
+    }
     single { com.hhst.youtubelite.data.media.WatchProgress(PreferenceStore.of(androidContext(), "watch-progress")) }
     single { HapticsController(androidContext(), get()) }
 

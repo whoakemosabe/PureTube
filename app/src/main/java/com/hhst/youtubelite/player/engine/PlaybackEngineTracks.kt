@@ -2,12 +2,10 @@
 
 package com.hhst.youtubelite.player.engine
 
-import com.hhst.youtubelite.player.engine.PlaybackEngine.Companion.KEY_QUALITY
 import com.hhst.youtubelite.player.engine.PlaybackEngine.VideoTrackRef
 import androidx.media3.common.C
 import androidx.media3.common.Format as MediaFormat
 import androidx.media3.common.TrackSelectionOverride
-import com.hhst.youtubelite.extension.PreferenceKeys
 import com.hhst.youtubelite.extractor.Format
 import com.hhst.youtubelite.player.PREF_TTL_MS
 import com.hhst.youtubelite.player.datasource.AudioTrackIdentity
@@ -25,8 +23,8 @@ internal fun PlaybackEngine.switchQualityByTrack(label: String): Boolean {
     applyVideoTrackOverride(match)
     pinnedQuality = qualityLabelOf(match.format.height, kotlin.math.round(match.format.frameRate).toInt())
     _snapshot.value = _snapshot.value.copy(qualityLabel = pinnedQuality)
-    if (prefs.isEnabled(PreferenceKeys.REMEMBER_QUALITY)) {
-        cache.put(KEY_QUALITY, label, PREF_TTL_MS)
+    if (remembersQuality) {
+        cache.put(qualityKey, label, PREF_TTL_MS)
     }
     if (castPlayer != null) {
         handler.post { onCastManifestReload?.invoke() }

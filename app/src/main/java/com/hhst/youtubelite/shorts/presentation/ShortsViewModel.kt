@@ -33,6 +33,12 @@ class ShortsViewModel(
     private val preloader: com.hhst.youtubelite.shorts.data.ShortsPreloader? = null,
     /** Shared save flow; null in fixtures, where the save sheet stays request-only. */
     private val saves: com.hhst.youtubelite.saves.domain.SaveRepository? = null,
+    /** Shorts from subscribed channels only; null leaves the feed switcher out. */
+    private val subscriptionsFeed: ShortsRepository? = null,
+    private val memory: com.hhst.youtubelite.shorts.data.ShortsMemory? = null,
+    private val feedback: com.hhst.youtubelite.shorts.data.ShortsFeedback? = null,
+    /** A recommendation feed leaves out blocked channels; a channel's own Shorts or a search don't. */
+    private val recommended: Boolean = true,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ShortsUiState(
         startItemId = startItemId,
@@ -42,7 +48,12 @@ class ShortsViewModel(
             else ShortsOverlay.Menu(id)
         } ?: ShortsOverlay.None,
         live = videoActions != null,
+        feed = savedState.get<String>("feed")?.let { name -> ShortsFeed.entries.firstOrNull { it.name == name } }
+            ?.takeIf { subscriptionsFeed != null } ?: ShortsFeed.ForYou,
+        feeds = if (subscriptionsFeed == null) emptyList() else ShortsFeed.entries,
     ))
+    private val source: ShortsRepository
+        get() = subscriptionsFeed?.takeIf { _uiState.value.feed == ShortsFeed.Subscriptions } ?: repository
     private var loadJob: Job? = null
     private var appendJob: Job? = null
     private val consumedCursors = mutableSetOf<String>()
@@ -73,9 +84,92 @@ class ShortsViewModel(
         // toggle after the switch would write stale choices under the new one.
         saveSheet?.resetSession()
         preloader?.cancel()
-        savedState["currentItem"] = startItemId
-        _uiState.update { it.copy(currentItemId = startItemId) }
+        // The opening Short belongs to the main feed only.
+        val start = startItemId.takeIf { _uiState.value.feed == ShortsFeed.ForYou }
+        savedState["currentItem"] = start
+        _uiState.update { it.copy(currentItemId = start) }
         refresh()
+    }
+
+    private fun selectFeed(feed: ShortsFeed) {
+        if (feed == _uiState.value.feed || feed !in _uiState.value.feeds) return
+        savedState["feed"] = feed.name
+        savedState["currentItem"] = null
+        overlay(ShortsOverlay.None)
+        preloader?.cancel()
+        _uiState.update { it.copy(feed = feed, currentItemId = null) }
+        refresh()
+    }
+
+    private fun item(itemId: String): ShortItem? =
+        (_uiState.value.content as? ShortsContent.Ready)?.page?.items?.firstOrNull { it.id == itemId }
+
+    private fun notInterested(itemId: String) {
+        val item = item(itemId) ?: return
+        memory?.hide(itemId)
+        tellYouTube("shorts_not_interested", itemId) { it.notInterested(item) }
+        notices.trySend(AppNotice.Message("Got it. You won't see this Short again."))
+        remove { it.id == itemId }
+    }
+
+    private fun dontRecommend(itemId: String) {
+        val item = item(itemId) ?: return
+        if (item.channelId.isBlank()) {
+            notices.trySend(AppNotice.Message("This Short's channel is still loading. Try again in a moment."))
+            return
+        }
+        memory?.block(item.channelId)
+        tellYouTube("shorts_dont_recommend", itemId) { it.dontRecommend(item) }
+        notices.trySend(AppNotice.Message("You won't see Shorts from ${item.author.ifBlank { "this channel" }}."))
+        remove { it.channelId == item.channelId }
+    }
+
+    /** One try, off to the side: the Short is already gone here, whatever YouTube answers. */
+    private fun tellYouTube(operation: String, itemId: String, send: suspend (com.hhst.youtubelite.shorts.data.ShortsFeedback) -> Boolean) {
+        val target = feedback ?: return
+        viewModelScope.launch {
+            val outcome = try {
+                if (send(target)) "sent" else "not_offered"
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                error.javaClass.simpleName
+            }
+            com.hhst.youtubelite.diagnostics.AppLog.event(com.hhst.youtubelite.diagnostics.AppLog.Category.PLAYER,
+                operation, mapOf("video_id" to itemId, "outcome" to outcome))
+        }
+    }
+
+    /** Drops Shorts from the feed; when the one on screen goes, the next one takes its place. */
+    private fun remove(gone: (ShortItem) -> Boolean) {
+        val state = _uiState.value
+        val items = (state.content as? ShortsContent.Ready)?.page?.items ?: return
+        val kept = items.filterNot(gone)
+        if (kept.size == items.size) return
+        if (kept.isEmpty()) {
+            savedState["currentItem"] = null
+            _uiState.update { it.copy(currentItemId = null) }
+            refresh()
+            return
+        }
+        val index = items.indexOfFirst { it.id == state.currentItemId }
+        val showing = items.getOrNull(index)?.takeUnless(gone)
+            ?: items.drop(index + 1).firstOrNull { !gone(it) } ?: items.take(index.coerceAtLeast(0)).lastOrNull { !gone(it) } ?: kept.first()
+        _uiState.update { current ->
+            val ready = current.content as? ShortsContent.Ready ?: return@update current
+            current.copy(content = ready.copy(page = ready.page.copy(items = ready.page.items.filterNot(gone))),
+                currentItemId = if (index < 0) current.currentItemId else showing.id)
+        }
+        if (index >= 0 && showing.id != state.currentItemId) select(showing.id)
+    }
+
+    private fun select(itemId: String) {
+        if (itemId != readyItemId) readyItemId = null
+        preloader?.select(itemId)
+        savedState["currentItem"] = itemId
+        _uiState.update { it.copy(currentItemId = itemId) }
+        trimUpcomingHydration(itemId)
+        hydrateSelected(itemId)
     }
     val uiState: StateFlow<ShortsUiState> = _uiState.asStateFlow()
     private val navigation = Channel<ShortsNavigationRequest>(Channel.BUFFERED)
@@ -99,14 +193,12 @@ class ShortsViewModel(
             ShortsAction.Retry -> refresh()
             ShortsAction.LoadMore -> loadMore()
             ShortsAction.RetryMore -> loadMore(retry = true)
-            is ShortsAction.SelectItem -> {
-                if (action.itemId != _uiState.value.currentItemId) readyItemId = null
-                preloader?.select(action.itemId)
-                savedState["currentItem"] = action.itemId
-                _uiState.update { it.copy(currentItemId = action.itemId) }
-                trimUpcomingHydration(action.itemId)
-                hydrateSelected(action.itemId)
-            }
+            is ShortsAction.SelectItem -> select(action.itemId)
+            is ShortsAction.SelectFeed -> selectFeed(action.feed)
+            is ShortsAction.NotInterested -> notInterested(action.itemId)
+            is ShortsAction.DontRecommend -> dontRecommend(action.itemId)
+            is ShortsAction.LikeOnly -> if (_uiState.value.ratings[action.itemId] != com.hhst.youtubelite.watch.domain.VideoRating.Like)
+                rate(action.itemId, com.hhst.youtubelite.watch.domain.VideoRating.Like)
             is ShortsAction.Subscribe -> {
                 val actions = videoActions
                 if (actions == null) navigation.trySend(ShortsNavigationRequest.Subscribe(action.channelId))
@@ -229,6 +321,7 @@ class ShortsViewModel(
         if (itemId != _uiState.value.currentItemId) return
         if (readyItemId == itemId) return
         readyItemId = itemId
+        memory?.markSeen(itemId)
         hydrateSelected(itemId, immediate = true)
         preloadNext()
     }
@@ -250,11 +343,12 @@ class ShortsViewModel(
         val id = readyItemId?.takeIf { it == state.currentItemId } ?: return
         val items = (state.content as? ShortsContent.Ready)?.page?.items ?: return
         val index = items.indexOfFirst { it.id == id }
-        if (index >= 0) items.getOrNull(index + 1)?.id?.let { preloader?.preload(it) }
+        if (index >= 0) items.drop(index + 1).take(MEDIA_LOOKAHEAD).map { it.id }
+            .takeIf { it.isNotEmpty() }?.let { preloader?.preloadAhead(it) }
         if (index < 0) return
         val request = generation
         // Only after a real frame: two bounded metadata reads overlap the current
-        // short and survive a swipe onto their item; media bytes warm one ahead.
+        // short and survive a swipe onto their item, while media bytes warm in order.
         items.drop(index + 1).take(METADATA_LOOKAHEAD).forEach { item ->
             if (item.id in upcomingHydration || hydration[item.id] is Hydration.Running ||
                 hydration[item.id] == Hydration.Done && item.id in state.details ||
@@ -290,7 +384,7 @@ class ShortsViewModel(
         val running = Hydration.Running()
         hydration[itemId] = running
         val detail = try {
-            repository.hydrate(itemId).also { currentCoroutineContext().ensureActive() }
+            source.hydrate(itemId).also { currentCoroutineContext().ensureActive() }
         } catch (cancelled: CancellationException) {
             // A cancelled read must stay retryable, never a terminal state.
             if (request == generation && hydration[itemId] === running) hydration.remove(itemId)
@@ -324,12 +418,18 @@ class ShortsViewModel(
                 else state.ratings,
             )
         }
+        // The main feed names no channels, so a blocked one only shows itself here. The Short on
+        // screen stays; the ones ahead go before you reach them.
+        val channelId = detail.item.channelId
+        if (recommended && itemId != _uiState.value.currentItemId && memory?.isBlocked(channelId) == true) remove { it.id == itemId }
     }
 
     private companion object {
         const val UNCONFIRMED = "The server did not confirm this change. Please refresh before trying again."
         const val MAX_DETAILS = 24
         const val METADATA_LOOKAHEAD = 2
+        /** Shorts whose first seconds are fetched ahead, so a quick run of swipes stays smooth. */
+        const val MEDIA_LOOKAHEAD = 3
         const val MAX_HYDRATION_STATES = 96
         const val MAX_HYDRATION_ATTEMPTS = 2
         const val DETAILS_STARTUP_GRACE_MS = 3_000L
@@ -360,7 +460,7 @@ class ShortsViewModel(
         _uiState.update { it.copy(appendLoading = true, appendFailed = false) }
         appendJob = viewModelScope.launch {
             try {
-                val page = repository.shortsNext(cursor)
+                val page = source.shortsNext(cursor)
                 if (request != generation) return@launch
                 consumedCursors += cursor
                 _uiState.update { state ->
@@ -402,11 +502,13 @@ class ShortsViewModel(
             ratings = emptyMap(), subscriptions = emptyMap(), subscriptionsPending = emptySet(), ratingsPending = emptySet(), details = emptyMap()) }
         loadJob = viewModelScope.launch {
             try {
-                val page = repository.shorts()
+                val page = source.shorts()
                 if (request != generation) return@launch
                 _uiState.update { it.copy(content = if (page.items.isEmpty()) ShortsContent.Empty else ShortsContent.Ready(page)) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (_: com.hhst.youtubelite.watch.domain.SignInRequiredException) {
+                if (request == generation) _uiState.update { it.copy(content = ShortsContent.SignedOut) }
             } catch (_: Exception) {
                 if (request == generation) _uiState.update { it.copy(content = ShortsContent.Failed) }
             }

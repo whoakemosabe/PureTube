@@ -46,6 +46,9 @@ class SettingsActivity : com.hhst.youtubelite.ui.NativeActivity() {
         setAppContent {
             var page by rememberSaveable { mutableStateOf(initial.argument) }
             var preferences by remember { mutableStateOf(extensionManager.allPreferences()) }
+            var choices by remember { mutableStateOf(extensionManager.allChoices()) }
+            val shortsMemory: com.hhst.youtubelite.shorts.data.ShortsMemory = org.koin.compose.koinInject()
+            var blockedShorts by remember { mutableStateOf(shortsMemory.blockedCount) }
             val context = LocalContext.current
             var notifications by remember { mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled()) }
             var youtubeLinks by remember { mutableStateOf(LinkHandling.enabled(context)) }
@@ -55,10 +58,14 @@ class SettingsActivity : com.hhst.youtubelite.ui.NativeActivity() {
                     if (event == Lifecycle.Event.ON_RESUME) {
                         notifications = NotificationManagerCompat.from(context).areNotificationsEnabled()
                         youtubeLinks = LinkHandling.enabled(context)
+                        blockedShorts = shortsMemory.blockedCount
                     }
                 }
                 // The Advanced host and backup imports write through the same manager; follow it.
-                val preferenceListener: (String) -> Unit = { preferences = extensionManager.allPreferences() }
+                val preferenceListener: (String) -> Unit = {
+                    preferences = extensionManager.allPreferences()
+                    choices = extensionManager.allChoices()
+                }
                 extensionManager.addOnChangedListener(preferenceListener)
                 lifecycleOwner.lifecycle.addObserver(observer)
                 onDispose {
@@ -87,6 +94,10 @@ class SettingsActivity : com.hhst.youtubelite.ui.NativeActivity() {
                     // The change listener above refreshes the map; this writes, never mirrors.
                     extensionManager.setEnabled(key, enabled)
                 },
+                choices = choices,
+                onChoose = extensionManager::setChoice,
+                blockedShortsChannels = blockedShorts,
+                onClearBlockedShorts = { shortsMemory.clearBlocked(); blockedShorts = 0 },
                 onAbout = { startActivity(Intent(this@SettingsActivity, AboutActivity::class.java)) },
                 onAdvanced = { startActivity(Intent(this@SettingsActivity, AdvancedActivity::class.java)) },
                 onSelectTheme = { mode ->

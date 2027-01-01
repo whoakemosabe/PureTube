@@ -75,6 +75,7 @@ import com.hhst.youtubelite.shorts.domain.ShortsMenuAction
 import com.hhst.youtubelite.shorts.domain.ShortsNavigationRequest
 import com.hhst.youtubelite.shorts.domain.ShortsOverlay
 import com.hhst.youtubelite.shorts.presentation.ShortsDescriptionSheet
+import com.hhst.youtubelite.shorts.presentation.ShortSeekBar
 import com.hhst.youtubelite.shorts.presentation.ShortsScreen
 import com.hhst.youtubelite.shorts.presentation.ShortsViewModel
 import com.hhst.youtubelite.shorts.presentation.RecentCommentsViewModel
@@ -197,15 +198,22 @@ class ShortsActivity : ComponentActivity() {
         }
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         val startItemId = intent.getStringExtra(EXTRA_START_ITEM)
+        val channelId = intent.getStringExtra(EXTRA_CHANNEL_ID)
+        val queue = intent.getStringArrayListExtra(EXTRA_QUEUE).orEmpty()
         val scenario = if (BuildConfig.DEBUG) ShortsScenario.parse(intent.getStringExtra(EXTRA_SCENARIO)) else ShortsScenario.Content
         commentsScenario = if (BuildConfig.DEBUG) CommentsScenario.parse(intent.getStringExtra(EXTRA_COMMENTS_SCENARIO)) else CommentsScenario.Content
         shortsViewModel = ViewModelProvider(this, object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
                 require(modelClass == ShortsViewModel::class.java)
-                return ShortsViewModel(if (fixtures) FixtureShortsRepository(scenario, intent.getStringExtra(EXTRA_CHANNEL_ID)) else sources.shorts(startItemId, intent.getStringExtra(EXTRA_CHANNEL_ID)), extras.createSavedStateHandle(), scenario, startItemId, if (fixtures) null else sources.videoActions,
+                return ShortsViewModel(if (fixtures) FixtureShortsRepository(scenario, intent.getStringExtra(EXTRA_CHANNEL_ID)) else sources.shorts(startItemId, channelId, queue), extras.createSavedStateHandle(), scenario, startItemId, if (fixtures) null else sources.videoActions,
                     if (fixtures) null else org.koin.java.KoinJavaComponent.getKoin().get<com.hhst.youtubelite.shorts.data.ShortsMediaPreloader>(),
-                    if (fixtures) null else sources.saves) as T
+                    if (fixtures) null else sources.saves,
+                    // A channel's Shorts and a search stay what they are; the two feeds are for browsing.
+                    subscriptionsFeed = if (fixtures || channelId != null || queue.isNotEmpty()) null else sources.subscriptionShorts(),
+                    memory = if (fixtures) null else sources.shortsMemory,
+                    feedback = if (fixtures) null else sources.shortsFeedback,
+                    recommended = channelId == null) as T
             }
         })[ShortsViewModel::class.java]
         lifecycleScope.launch {
@@ -282,6 +290,8 @@ class ShortsActivity : ComponentActivity() {
                 when (action) {
                     ShortsMenuAction.Description -> descriptionItem = itemId
                     ShortsMenuAction.SaveToPlaylist -> shortsViewModel.onAction(ShortsAction.OpenSaveToPlaylist(itemId))
+                    ShortsMenuAction.NotInterested -> shortsViewModel.onAction(ShortsAction.NotInterested(itemId))
+                    ShortsMenuAction.DontRecommend -> shortsViewModel.onAction(ShortsAction.DontRecommend(itemId))
                     ShortsMenuAction.Captions -> shortsPlayerDialog = PlayerDialog.Captions
                     ShortsMenuAction.AudioTrack -> shortsPlayerDialog = PlayerDialog.Audio
                     ShortsMenuAction.PlaybackSpeed -> shortsPlayerDialog = PlayerDialog.Speed
@@ -337,9 +347,17 @@ class ShortsActivity : ComponentActivity() {
                         playerState.videoId?.let(shortsViewModel::onPlaybackReady)
                     }
                 }
+                // Between feeds nothing is selected: the Short you left must not play on behind the new one.
+                LaunchedEffect(state.feed, state.currentItemId == null) {
+                    if (state.currentItemId == null) playerViewModel.holdShortsForSwipe()
+                }
                 LaunchedEffect(state.currentItemId, lifecycle) {
                     lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                        state.currentItemId?.let(playerViewModel::openShort)
+                        state.currentItemId?.let {
+                            playerViewModel.openShort(it)
+                            // The same Short can lead both feeds; it was only held while switching.
+                            playerViewModel.resumeShortsAfterSwipe(it)
+                        }
                         kotlinx.coroutines.awaitCancellation()
                     }
                 }
@@ -426,6 +444,10 @@ class ShortsActivity : ComponentActivity() {
                 lifecycle = lifecycle, minActiveState = Lifecycle.State.CREATED,
             )
             val resumed = lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+            val limit = remember { if (fixtures) null else org.koin.java.KoinJavaComponent.getKoin()
+                .get<com.hhst.youtubelite.shorts.domain.ShortsLimit>() }
+            val (limitReached, ignoreLimit) = com.hhst.youtubelite.shorts.presentation.rememberShortsLimitReached(
+                limit, playing = resumed && playerState.isPlaying) { if (playerState.isPlaying) playerViewModel.onPlayPause() }
             LaunchedEffect(playerState.ended, playerState.prepared, playerState.videoId, state.currentItemId,
                 playerState.loopMode, feedPage?.items?.size, feedPage?.nextKey, state.overlay, resumed,
                 playbackOrderOpen, shortsPlayerDialog, descriptionItem, saveSheetOpen) {
@@ -435,6 +457,10 @@ class ShortsActivity : ComponentActivity() {
                 }
             }
             ShortsScreen(state, shortsViewModel::onAction, Modifier.fillMaxSize(),
+                onSearch = if (fixtures) null else { {
+                    startActivity(com.hhst.youtubelite.search.SearchResultsActivity.shortsIntent(this@ShortsActivity))
+                } },
+                onSignIn = { com.hhst.youtubelite.account.SignInFlow.open(this@ShortsActivity) },
                 videoContent = if (fixtures) null else { itemId ->
                     // Only the short the engine actually loaded may render; every
                     // other page keeps its cover, so a stale frame can never leak
@@ -460,7 +486,11 @@ class ShortsActivity : ComponentActivity() {
                             onToggle = playerViewModel::onPlayPause,
                             onHoldStart = playerViewModel::onSpeedHoldStart,
                             onHoldEnd = playerViewModel::onSpeedHoldEnd,
+                            onDoubleTap = { shortsViewModel.onAction(ShortsAction.LikeOnly(itemId)) },
                         ) {}
+                        if (active && playerState.prepared && playerState.error == null && playerState.notice == null)
+                            ShortSeekBar(playerViewModel.positionState,
+                                playerViewModel.bufferedPositionState, playerState.durationMs, playerViewModel::onSeek)
                     }
                 },
                 // Surface resets and same-video recovery must not cover a real retained frame.
@@ -500,6 +530,9 @@ class ShortsActivity : ComponentActivity() {
                     )
                 }
             }
+            if (limitReached) com.hhst.youtubelite.shorts.presentation.ShortsLimitDialog(limit?.minutes ?: 0,
+                onKeepWatching = { ignoreLimit(); if (!playerState.isPlaying) playerViewModel.onPlayPause() },
+                onLeave = { finish() })
             shortsPlayerDialog?.let { dialog ->
                 PlayerDialogHost(dialog, playerState, shortsCallbacks, onDismiss = { shortsPlayerDialog = null })
             }
@@ -589,6 +622,8 @@ class ShortsActivity : ComponentActivity() {
     private fun shortsMenuRows(description: String?): List<ShortsMenuAction> = buildList {
         if (!description.isNullOrBlank()) add(ShortsMenuAction.Description)
         if (shortsViewModel.saveSheet != null) add(ShortsMenuAction.SaveToPlaylist)
+        add(ShortsMenuAction.NotInterested)
+        add(ShortsMenuAction.DontRecommend)
         add(ShortsMenuAction.Captions)
         add(ShortsMenuAction.AudioTrack)
         add(ShortsMenuAction.PlaybackOrder)
@@ -601,6 +636,8 @@ class ShortsActivity : ComponentActivity() {
     private fun ShortsMenuAction.iconOrNull(): AppIcon? = when (this) {
         ShortsMenuAction.Description -> AppIcon.Info
         ShortsMenuAction.SaveToPlaylist -> AppIcon.Bookmark
+        ShortsMenuAction.NotInterested -> AppIcon.Block
+        ShortsMenuAction.DontRecommend -> AppIcon.Close
         ShortsMenuAction.Download -> AppIcon.Download
         ShortsMenuAction.Share -> AppIcon.Share
         else -> null
@@ -619,6 +656,8 @@ class ShortsActivity : ComponentActivity() {
     private fun shortsMenuLabel(action: ShortsMenuAction, state: PlayerUiState): String = when (action) {
         ShortsMenuAction.Description -> stringResource(R.string.video_description)
         ShortsMenuAction.SaveToPlaylist -> stringResource(R.string.save_to_playlist)
+        ShortsMenuAction.NotInterested -> stringResource(R.string.ui_not_interested)
+        ShortsMenuAction.DontRecommend -> stringResource(R.string.shorts_dont_recommend)
         ShortsMenuAction.Captions -> stringResource(R.string.subtitles) + when {
             !state.subtitleEnabled && state.subtitleTracks.isNotEmpty() -> " · " + stringResource(R.string.subtitles_off)
             else -> state.subtitleTracks
@@ -653,11 +692,15 @@ class ShortsActivity : ComponentActivity() {
         const val EXTRA_COMMENTS_SCENARIO = "shorts_comments_scenario"
         const val EXTRA_CHANNEL_ID = "shorts_channel_id"
         const val EXTRA_START_ITEM = "shorts_start_item"
+        const val EXTRA_QUEUE = "shorts_queue"
 
-        fun intent(context: Context, startItemId: String? = null, scenario: ShortsScenario? = null, channelId: String? = null) =
+        /** [queue] is the list the Short was opened from; swiping moves through it. */
+        fun intent(context: Context, startItemId: String? = null, scenario: ShortsScenario? = null, channelId: String? = null,
+            queue: List<String> = emptyList()) =
             Intent(context, ShortsActivity::class.java)
                 .putExtra(EXTRA_START_ITEM, startItemId)
                 .putExtra(EXTRA_CHANNEL_ID, channelId)
+                .apply { if (queue.isNotEmpty()) putStringArrayListExtra(EXTRA_QUEUE, ArrayList(queue)) }
                 .apply { if (scenario != null) putExtra(EXTRA_SCENARIO, scenario.argument) }
     }
 }

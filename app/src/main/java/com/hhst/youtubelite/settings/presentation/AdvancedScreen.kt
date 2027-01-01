@@ -132,12 +132,12 @@ fun AdvancedScreen(
 
 /** A setting with a list of values: the current one under the title, a radio list on tap. */
 @Composable
-private fun SettingsChoice(title: String, key: String, choices: Map<String, String>, onChoose: (String, String) -> Unit,
-    note: String? = null) {
+internal fun SettingsChoice(title: String, key: String, choices: Map<String, String>, onChoose: (String, String) -> Unit,
+    note: String? = null, icon: AppIcon? = null) {
     val setting = PreferenceChoices.setting(key) ?: return
     val current = choices[key] ?: setting.default
     var open by rememberSaveable(key) { mutableStateOf(false) }
-    SettingsRow(title, summary = note, value = setting.label(current), tag = "settings-choice-$key", onClick = { open = true })
+    SettingsRow(title, summary = note, value = setting.label(current), tag = "settings-choice-$key", icon = icon, onClick = { open = true })
     if (open) RadioDialog(
         title = title,
         options = setting.options.map { it.label to (it.value == current) },
