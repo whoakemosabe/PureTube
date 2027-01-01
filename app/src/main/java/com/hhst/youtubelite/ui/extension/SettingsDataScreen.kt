@@ -80,7 +80,9 @@ fun SettingsDataScreen(
         scope.launch {
             val written = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 runCatching {
-                    context.contentResolver.openOutputStream(uri)?.use {
+                    // "wt" empties a file picked to be replaced: plain "w" can leave the end of a
+                    // longer old backup behind the new one, which then can't be imported.
+                    context.contentResolver.openOutputStream(uri, "wt")?.use {
                         it.write(SettingsBackup.export(manager, downloadPrefs).toByteArray())
                     } != null
                 }.getOrDefault(false)
