@@ -32,7 +32,7 @@ internal fun mapStream(load: PlaybackLoad, context: ExtractionContext): Stream {
         it.toFormat(chunkPlan(it, context, floorClient, expiresAt, MediaRange.HEADER,
             if (floorClient == client) readyAfterMs else 0), muxed = true)
     } +
-        withoutAlteredAudio(answer.adaptiveFormats).asSequence().map {
+        withoutCutShortAv1(withoutAlteredAudio(answer.adaptiveFormats)).asSequence().map {
             it.toFormat(chunkPlan(it, context, client, expiresAt, MediaRange.QUERY, readyAfterMs), muxed = false)
         })
         .mapNotNull { it }
@@ -81,6 +81,22 @@ internal fun withoutAlteredAudio(formats: List<PlayerFormat>): List<PlayerFormat
         .map { it.audioTrack?.id }.toSet()
     return formats.filterNot { altered(it) && it.audioTrack?.id in normal }
 }
+
+/**
+ * YouTube's AV1 copy of some videos stops seconds before the end (SmartTube's getCutShort; seen
+ * as 244.7 s against 254.7 s for the same video). The picture would freeze while the sound goes
+ * on, so an AV1 copy clearly shorter than the other codecs' is left out. A missing length, or a
+ * video with nothing but AV1, changes nothing.
+ */
+internal fun withoutCutShortAv1(formats: List<PlayerFormat>): List<PlayerFormat> {
+    fun av1(format: PlayerFormat) = format.mimeType?.contains("av01", ignoreCase = true) == true
+    val full = formats.filter { it.mimeType?.startsWith("video/") == true && !av1(it) }
+        .mapNotNull { it.approxDurationMs }.maxOrNull() ?: return formats
+    return formats.filterNot { av1(it) && (it.approxDurationMs ?: full) <= full - CUT_SHORT_MS }
+}
+
+/** Codecs round a video's length differently by a frame or so; this much is a missing ending. */
+private const val CUT_SHORT_MS = 2_000L
 
 /** Media bytes are addressed as bounded `range=` windows on googlevideo. */
 private fun chunkPlan(format: PlayerFormat, context: ExtractionContext, client: StreamClient, expiresAt: Long,
