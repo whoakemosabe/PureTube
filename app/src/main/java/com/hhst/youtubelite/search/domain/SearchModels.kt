@@ -166,7 +166,8 @@ enum class SearchDestination(val label: String) {
 
 sealed interface SearchNavigationRequest {
     data class Watch(val videoId: String) : SearchNavigationRequest
-    data class Shorts(val itemId: String) : SearchNavigationRequest
+    /** [queue] is every Short the results show, so swiping goes through them. */
+    data class Shorts(val itemId: String, val queue: List<String> = emptyList()) : SearchNavigationRequest
     data class Subscribe(val channelId: String) : SearchNavigationRequest
     data class Channel(val channelId: String) : SearchNavigationRequest
     data class Destination(val destination: SearchDestination) : SearchNavigationRequest

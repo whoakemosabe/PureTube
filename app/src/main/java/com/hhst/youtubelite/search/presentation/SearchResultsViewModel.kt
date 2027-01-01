@@ -32,11 +32,13 @@ class SearchResultsViewModel(
     private val videoActions: com.hhst.youtubelite.watch.domain.VideoActions? = null,
     saveRepository: com.hhst.youtubelite.saves.domain.SaveRepository? = null,
     private val avatars: com.hhst.youtubelite.data.media.MediaAvatarDirectory? = null,
+    /** What to look for first; Shorts when the search was opened from Shorts. */
+    startType: SearchResultType = SearchResultType.All,
 ) : ViewModel() {
     private val restoredQuery = savedState.get<String>("query") ?: query
     private val restoredFilters = SearchFilters(
         type = runCatching { SearchResultType.valueOf(savedState.get<String>(KEY_TYPE) ?: "") }
-            .getOrDefault(SearchResultType.All),
+            .getOrDefault(startType),
         uploaded = runCatching { SearchUploadDate.valueOf(savedState.get<String>(KEY_DATE) ?: "") }
             .getOrDefault(SearchUploadDate.Anytime),
         duration = runCatching { com.hhst.youtubelite.search.domain.SearchDuration.valueOf(savedState.get<String>(KEY_DURATION) ?: "") }
@@ -50,7 +52,8 @@ class SearchResultsViewModel(
         "search" -> SearchOverlay.Search
         "menu" -> savedState.get<String>(KEY_MENU_VIDEO)?.let { SearchOverlay.ItemMenu(it) }
         "playlist" -> savedState.get<String>(KEY_MENU_VIDEO)?.let { SearchOverlay.PlaylistMenu(it) }
-        else -> SearchOverlay.None
+        // Opened without words: start on the search field.
+        else -> if (restoredQuery.isBlank()) SearchOverlay.Search else SearchOverlay.None
     } ?: SearchOverlay.None
     private val _state = MutableStateFlow(
         SearchUiState(
@@ -118,7 +121,7 @@ class SearchResultsViewModel(
         persistOverlay(restoredOverlay)
         persistFilters(restoredFilters)
         savedState[KEY_FILTERS_OPEN] = _state.value.filtersOpen
-        if (scenario.loadsResults() && _state.value.content is SearchContent.Loading) load()
+        if (scenario.loadsResults() && _state.value.content is SearchContent.Loading && restoredQuery.isNotBlank()) load()
     }
 
     fun onAction(action: SearchAction) {
@@ -142,7 +145,8 @@ class SearchResultsViewModel(
                 if (query.isNotEmpty()) updateQuery(query)
             }
             is SearchAction.OpenResult -> navigation.trySend(
-                if (uiState.value.filters.type == SearchResultType.Shorts) SearchNavigationRequest.Shorts(action.videoId)
+                if (uiState.value.filters.type == SearchResultType.Shorts) SearchNavigationRequest.Shorts(action.videoId,
+                    (uiState.value.content as? SearchContent.Results)?.page?.shorts.orEmpty().map { it.id })
                 else SearchNavigationRequest.Watch(action.videoId))
             is SearchAction.OpenPlaylist -> navigation.trySend(SearchNavigationRequest.Playlist(action.playlistId))
             is SearchAction.OpenPlaylistMenu -> overlay(SearchOverlay.PlaylistMenu(action.playlistId))

@@ -69,7 +69,9 @@ class SearchResultsActivity : com.hhst.youtubelite.ui.ContentActivity() {
             override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
                 require(modelClass == SearchResultsViewModel::class.java)
                 return SearchResultsViewModel(if (fixtures) FixtureSearchRepository(scenario) else sources.search, extras.createSavedStateHandle(), query, scenario, if (fixtures) null else com.hhst.youtubelite.data.media.MediaSession.signedIn(),
-                    if (fixtures) null else sources.videoActions, if (fixtures) null else sources.saves, if (fixtures) null else sources.avatars) as T
+                    if (fixtures) null else sources.videoActions, if (fixtures) null else sources.saves, if (fixtures) null else sources.avatars,
+                    startType = if (intent.getBooleanExtra(EXTRA_SHORTS, false)) com.hhst.youtubelite.search.domain.SearchResultType.Shorts
+                        else com.hhst.youtubelite.search.domain.SearchResultType.All) as T
             }
         })[SearchResultsViewModel::class.java]
         if (!fixtures) observeAccountChanges(::syncSession)
@@ -86,7 +88,7 @@ class SearchResultsActivity : com.hhst.youtubelite.ui.ContentActivity() {
                         launchNavigation(WatchActivity.intent(this@SearchResultsActivity, request.videoId))
                     }
                     if (request is SearchNavigationRequest.Shorts) {
-                        launchNavigation(com.hhst.youtubelite.shorts.ShortsActivity.intent(this@SearchResultsActivity, request.itemId))
+                        launchNavigation(com.hhst.youtubelite.shorts.ShortsActivity.intent(this@SearchResultsActivity, request.itemId, queue = request.queue))
                     }
                     if (request is SearchNavigationRequest.Channel) {
                         launchNavigation(ChannelActivity.intent(this@SearchResultsActivity, request.channelId))
@@ -126,7 +128,10 @@ class SearchResultsActivity : com.hhst.youtubelite.ui.ContentActivity() {
             val back: () -> Unit = {
                 if (searchViewModel.saveSheet?.state?.value != null) searchViewModel.saveSheet?.dismiss()
                 else if (state.overlay is SearchOverlay.ItemMenu || state.overlay is SearchOverlay.PlaylistMenu) searchViewModel.onAction(SearchAction.CloseItemMenu)
-                else if (state.searchOpen) searchViewModel.onAction(SearchAction.CloseSearch)
+                else if (state.searchOpen) {
+                    // Nothing was searched yet, so there are no results to go back to.
+                    if (state.query.isBlank()) finish() else searchViewModel.onAction(SearchAction.CloseSearch)
+                }
                 else if (state.filtersOpen) searchViewModel.onAction(SearchAction.CloseFilters)
                 else finish()
             }
@@ -134,7 +139,7 @@ class SearchResultsActivity : com.hhst.youtubelite.ui.ContentActivity() {
             androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
                 com.hhst.youtubelite.preview.MaybeFeedPreviews(!fixtures) {
                     SearchResultsScreen(
-                        state, searchViewModel::onAction, onBack = back,
+                        state, { if (it == SearchAction.CloseSearch) back() else searchViewModel.onAction(it) }, onBack = back,
                         modifier = Modifier.fillMaxSize().background(com.hhst.youtubelite.ui.design.DesignTokens.Background)
                             .windowInsetsPadding(WindowInsets.safeDrawing).imePadding(),
                         searchRows = com.hhst.youtubelite.ui.components.rememberSearchRows(if (fixtures || !state.searchOpen) null else sources.suggestions, state.draftQuery.trim()),
@@ -189,6 +194,10 @@ class SearchResultsActivity : com.hhst.youtubelite.ui.ContentActivity() {
     companion object {
         const val EXTRA_QUERY = "search_query"
         const val EXTRA_SCENARIO = "search_scenario"
+        const val EXTRA_SHORTS = "search_shorts"
+
+        /** An empty search that looks for Shorts first. */
+        fun shortsIntent(context: Context) = intent(context, "").putExtra(EXTRA_SHORTS, true)
 
         fun intent(context: Context, query: String, scenario: SearchScenario? = null) =
             Intent(context, SearchResultsActivity::class.java)

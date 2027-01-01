@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -40,6 +41,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -137,6 +139,7 @@ fun SearchResultsScreen(
                     SearchTopBar(state.query, onAction, onBack)
                 }
 
+                SearchTypeTabs(state.filters.type, onAction)
                 val motion = LocalMotionScale.current > 0f
                 androidx.compose.animation.AnimatedVisibility(visible = state.filtersOpen,
                     enter = if (motion) fadeIn(tween(160)) + expandVertically(tween(180)) else EnterTransition.None,
@@ -242,6 +245,31 @@ private fun SearchVideoMenuAction.icon(): AppIcon = when (this) {
     SearchVideoMenuAction.Share -> AppIcon.Share
     SearchVideoMenuAction.NotInterested -> AppIcon.Block
     SearchVideoMenuAction.DontRecommend -> AppIcon.Close
+}
+
+/** What the results show: everything, or only Shorts, channels or playlists. Always in view, one tap to switch. */
+@Composable
+private fun SearchTypeTabs(selected: SearchResultType, onAction: (SearchAction) -> Unit) {
+    val types = SearchResultType.entries.filterNot { LocalHideShorts.current && it == SearchResultType.Shorts }
+    val accent = DesignTokens.Accent
+    val line = DesignTokens.Border.copy(alpha = SearchResultsLayout.FilterDividerAlpha)
+    Row(Modifier.fillMaxWidth().drawBehind {
+        drawRect(line, androidx.compose.ui.geometry.Offset(0f, size.height - 1.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
+    }.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp).testTag("search-type-tabs")) {
+        types.forEach { type ->
+            val picked = type == selected
+            Box(Modifier.heightIn(min = 44.dp).clip(DesignTokens.ControlShape)
+                .selectable(selected = picked, role = Role.Tab) { onAction(SearchAction.SelectResultType(type)) }
+                .padding(horizontal = 12.dp)
+                .drawBehind {
+                    if (picked) drawRect(accent, androidx.compose.ui.geometry.Offset(0f, size.height - 3.dp.toPx()),
+                        androidx.compose.ui.geometry.Size(size.width, 3.dp.toPx()))
+                }.testTag("search-type-${type.name}"), contentAlignment = Alignment.Center) {
+                AppText(stringResource(type.labelResource), size = 15, line = 22, weight = FontWeight.Medium, maxLines = 1,
+                    color = if (picked) DesignTokens.Ink else DesignTokens.Secondary)
+            }
+        }
+    }
 }
 
 /** Inline dual-select strip sampled below the 48-high bar; selections apply immediately. */
