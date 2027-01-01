@@ -184,6 +184,7 @@ internal fun TvBrowse(
             null -> when (section) {
                 TvSection.Home -> HOME_PLACE
                 TvSection.Search -> searchPlace(browse.query.value, browse.searchFilters.value)
+                TvSection.Shorts -> TvBrowseModels.shortsPlace(browse.shortsFeed.value)
                 else -> section.name
             }
         }
@@ -375,9 +376,11 @@ internal fun TvBrowse(
                                 NeedsAccount(section, onSignIn)
                             } else if (section == TvSection.Subscriptions || section == TvSection.Channels) {
                                 SubscriptionsSection(browse, list, subscriptionsFilter, onPlay, open)
+                            } else if (section == TvSection.Shorts) {
+                                ShortsSection(browse, onPlay, open)
                             } else {
                                 key(list) {
-                                    CardGrid(section.label, list, onPlay = onPlay, onOpen = open, tall = section == TvSection.Shorts,
+                                    CardGrid(section.label, list, onPlay = onPlay, onOpen = open,
                                         placeKey = section.name, enters = true)
                                 }
                             }
@@ -422,12 +425,18 @@ internal fun TvBrowse(
                     TileAction.PlayNext -> { onPlayNext(card); exitHint = "Plays next" }
                     TileAction.WatchLater -> browse.saveToWatchLater(card)
                     TileAction.Channel -> browse.openChannelOf(card)
+                    TileAction.BlockChannel -> scope.launch {
+                        repeat(2) { withFrameNanos { } }
+                        browse.hideShort(card, card.ownerId, wholeChannel = true)
+                        // Its neighbours may be from the same channel, so focus starts over.
+                        rest()
+                    }
                     TileAction.NotInterested -> scope.launch {
                         // The tile is about to leave Home: once the menu is off the screen, step
                         // to the tile's neighbour, so focus doesn't leave with it.
                         repeat(2) { withFrameNanos { } }
                         if (!focusManager.moveFocus(FocusDirection.Right)) focusManager.moveFocus(FocusDirection.Left)
-                        browse.notInterested(card)
+                        if (card.short) browse.hideShort(card, card.ownerId, wholeChannel = false) else browse.notInterested(card)
                     }
                 }
             }, onClose = closeTileMenu)
@@ -592,6 +601,8 @@ internal fun CardGrid(
     /** Tiles a row when the grid shares the screen (Subscriptions' channel list); null keeps the usual. */
     columnCount: Int? = null,
     startPadding: androidx.compose.ui.unit.Dp = 40.dp,
+    /** What an empty list says. */
+    empty: String = "Nothing here yet.",
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     LaunchedEffect(model) { model.loadFirst() }
@@ -656,7 +667,7 @@ internal fun CardGrid(
             state.loading -> Message("Loading…")
             state.failed && state.needsAccount -> Message("Sign in from Settings to see this here.")
             state.failed -> RetryMessage("Couldn't load this.", model::reload)
-            state.cards.isEmpty() -> Message("Nothing here yet.")
+            state.cards.isEmpty() -> Message(empty)
             else -> LazyVerticalGrid(
                 columns = GridCells.Fixed(columns),
                 state = grid,
@@ -866,6 +877,28 @@ internal fun RelatedRow(model: TvListModel, onPlay: (TvCard, List<TvCard>) -> Un
     }
 }
 
+/** Shorts picked for you, or only the ones from your subscriptions. */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun ShortsSection(browse: TvBrowseModels, onPlay: (TvCard, List<TvCard>) -> Unit, onOpen: (TvCard) -> Unit) {
+    val feed by browse.shortsFeed.collectAsStateWithLifecycle()
+    Column(Modifier.fillMaxSize()) {
+        SectionTitle(TvSection.Shorts.label)
+        ChipRow(com.hhst.youtubelite.shorts.domain.ShortsFeed.entries, feed, { it.tvLabel() }, browse::pickShortsFeed,
+            Modifier.padding(start = 40.dp, bottom = 4.dp).focusRestorer())
+        key(feed, browse.shorts(feed)) {
+            CardGrid(null, browse.shorts(feed), onPlay = onPlay, onOpen = onOpen, tall = true,
+                placeKey = TvBrowseModels.shortsPlace(feed), enters = true,
+                empty = "You're all caught up. New Shorts show up here as they come out.")
+        }
+    }
+}
+
+private fun com.hhst.youtubelite.shorts.domain.ShortsFeed.tvLabel(): String = when (this) {
+    com.hhst.youtubelite.shorts.domain.ShortsFeed.ForYou -> "For you"
+    com.hhst.youtubelite.shorts.domain.ShortsFeed.Subscriptions -> "Subscriptions"
+}
+
 @Composable
 private fun SearchSection(browse: TvBrowseModels, onPlay: (TvCard, List<TvCard>) -> Unit, onOpen: (TvCard) -> Unit, typeNow: Boolean = false, onTyping: () -> Unit = {}) {
     val query by browse.query.collectAsStateWithLifecycle()
@@ -974,6 +1007,7 @@ private fun SearchSection(browse: TvBrowseModels, onPlay: (TvCard, List<TvCard>)
         } else if (query.isNotBlank()) {
             key(browse.searchResults) {
                 CardGrid("Results for \"$query\"", browse.searchResults, onPlay = onPlay, onOpen = onOpen,
+                    tall = filters.type == com.hhst.youtubelite.search.domain.SearchResultType.Shorts,
                     placeKey = searchPlace(query, filters))
             }
         }

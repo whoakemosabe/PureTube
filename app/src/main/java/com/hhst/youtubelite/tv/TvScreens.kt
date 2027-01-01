@@ -1,6 +1,7 @@
 package com.hhst.youtubelite.tv
 
 import androidx.compose.foundation.layout.heightIn
+import com.hhst.youtubelite.core.compactCount
 import com.hhst.youtubelite.tv.browse.okPress
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.positionInParent
@@ -115,7 +116,8 @@ internal fun TvApp(receiver: TvReceiver, engine: PlaybackApi, browse: TvBrowseMo
     accounts: com.hhst.youtubelite.tv.browse.TvAccounts,
     onAccount: (com.hhst.youtubelite.tv.browse.TvAccountPick) -> Unit,
     onSignOut: () -> Unit, openSignIn: () -> TvSignInSession, onOpenDownloads: () -> Unit,
-    onDownload: (videoId: String, title: String, author: String?, artwork: String?) -> Unit, onExit: () -> Unit) {
+    onDownload: (videoId: String, title: String, author: String?, artwork: String?) -> Unit, onExit: () -> Unit,
+    shorts: TvShortsExtras = TvShortsExtras()) {
     var signingIn by remember { mutableStateOf(false) }
     // The player reads position (four times a second) only where it shows it; everything
     // else sees a copy without it, so the whole overlay doesn't redraw on every tick.
@@ -138,7 +140,14 @@ internal fun TvApp(receiver: TvReceiver, engine: PlaybackApi, browse: TvBrowseMo
         queueShorts = card.short
         playNext = playNext.filterNot { it.videoId == card.videoId }
         // OK on a tile whose preview plays carries on from the preview's spot.
-        card.videoId?.let { receiver.playLocal(it, card.title, card.author, com.hhst.youtubelite.preview.FeedPreview.startFor(it)) }
+        card.videoId?.let { receiver.playLocal(it, card.title, card.author, com.hhst.youtubelite.preview.FeedPreview.startFor(it), short = card.short) }
+    }
+    /** Another Short of the same list: the list and its pages stay as they are. */
+    val playShort: (TvCard) -> Unit = { card ->
+        card.videoId?.let {
+            shorts.preloader?.select(it)
+            receiver.playLocal(it, card.title, card.author, short = true)
+        }
     }
     val currentQueue: () -> List<TvCard> = {
         queueSource?.state?.value?.cards?.let { cards -> playQueue(cards.firstOrNull { it.short == queueShorts } ?: return@let null, cards) }
@@ -159,9 +168,10 @@ internal fun TvApp(receiver: TvReceiver, engine: PlaybackApi, browse: TvBrowseMo
                 list.getOrNull(if (forward) index + 1 else index - 1).takeIf { index >= 0 }
             }
             LaunchedEffect(videoId) { player.video.load(videoId) }
+            val shortCard = if (queueShorts) currentQueue().firstOrNull { it.videoId == videoId } else null
             // The next video comes from here even when the overlay (and its row) never opened.
             // One lost answer used to leave the video with nothing after it, so it asks again.
-            LaunchedEffect(related, snapshot.ended) { related.loadUntilRead() }
+            LaunchedEffect(related, snapshot.ended) { if (shortCard == null) related.loadUntilRead() }
             // Near the end of what's loaded of a playlist or Shorts, read its next page.
             LaunchedEffect(videoId, queueSource) {
                 val list = currentQueue()
@@ -170,7 +180,7 @@ internal fun TvApp(receiver: TvReceiver, engine: PlaybackApi, browse: TvBrowseMo
             }
             // Watching on the TV alone, the next video follows, like YouTube's autoplay: a
             // "Play next" pick, the next one in the playlist or Shorts, else the top recommendation.
-            val autoplay = !hasPhone && player.sleptOn != videoId && values[PreferenceKeys.ENABLE_AUTOPLAY] != false
+            val autoplay = shortCard == null && !hasPhone && player.sleptOn != videoId && values[PreferenceKeys.ENABLE_AUTOPLAY] != false
             // The Up next card comes in over the last seconds of the video, as on YouTube TV,
             // not only once it has ended. The sleep timer's "End of video" stops there instead.
             val nearEnd by remember { derivedStateOf { upNextLead(snapshotState.value) } }
@@ -181,7 +191,7 @@ internal fun TvApp(receiver: TvReceiver, engine: PlaybackApi, browse: TvBrowseMo
                     ?: nextRecommended(relatedState.cards, videoId)
             // One line per finished video saying what follows it, or why nothing does.
             LaunchedEffect(videoId, snapshot.ended) {
-                if (snapshot.ended) AppLog.event(AppLog.Category.PLAYER, "autoplay", mapOf(
+                if (snapshot.ended && shortCard == null) AppLog.event(AppLog.Category.PLAYER, "autoplay", mapOf(
                     "setting" to (values[PreferenceKeys.ENABLE_AUTOPLAY] != false), "phone_leads" to hasPhone,
                     "slept" to (player.sleptOn == videoId), "loop" to snapshot.loopMode.name, "next" to (nextUp != null),
                     "related" to relatedState.cards.size, "related_failed" to relatedState.failed))
@@ -194,7 +204,47 @@ internal fun TvApp(receiver: TvReceiver, engine: PlaybackApi, browse: TvBrowseMo
                     ?: nextRecommended(related.state.value.cards, videoId)
                 TvWarmup.now(next?.videoId)
             }
-            PlayerScreen(
+            if (shortCard != null) {
+                val browseNotice by browse.notice.collectAsStateWithLifecycle()
+                TvShortsPlayer(
+                    shortCard, snapshot, live, engine, player, captions, shorts,
+                    upcoming = {
+                        val list = currentQueue()
+                        list.drop(list.indexOfFirst { it.videoId == videoId } + 1).take(TV_SHORTS_AHEAD).mapNotNull(TvCard::videoId)
+                    },
+                    onMove = { forward ->
+                        // "Play next" picks come first, whatever they are.
+                        val picked = playNext.firstOrNull()?.takeIf { forward }
+                        val next = following(forward)
+                        when {
+                            picked != null -> play(picked, if (picked.short) listOf(picked) + currentQueue() else emptyList())
+                            next != null -> playShort(next)
+                            else -> queueSource?.loadMore()
+                        }
+                        picked != null || next != null
+                    },
+                    onSeen = { browse.shortSeen(videoId) },
+                    onHide = { channelId, wholeChannel ->
+                        val gone: (TvCard) -> Boolean = { it.videoId == videoId || (wholeChannel && channelId != null && it.ownerId == channelId) }
+                        val list = currentQueue()
+                        val index = list.indexOfFirst { it.videoId == videoId }
+                        val next = list.drop(index + 1).firstOrNull { !gone(it) } ?: list.take(index.coerceAtLeast(0)).lastOrNull { !gone(it) }
+                        if (next != null) playShort(next) else receiver.stopPlayback()
+                        queue = queue.filterNot(gone)
+                        browse.hideShort(shortCard, channelId, wholeChannel)
+                    },
+                    notice = browseNotice,
+                    onNoticeDone = browse::clearNotice,
+                    onOpenChannel = { channelId ->
+                        if (channelId.isNotBlank()) {
+                            receiver.stopPlayback()
+                            browse.openChannel(channelId)
+                        }
+                    },
+                    onDownload = onDownload,
+                    onStop = receiver::stopPlayback,
+                )
+            } else PlayerScreen(
                 snapshot, live, nowPlaying, engine, player, chat, captions,
                 canSkip = hasPhone || currentQueue().isNotEmpty() || playNext.isNotEmpty(),
                 related = relatedRow,
@@ -263,7 +313,8 @@ internal fun withoutPosition(snapshot: PlaybackSnapshot): PlaybackSnapshot =
 
 /** Playlists and Shorts play in order; anything else is followed by its recommendations. */
 internal fun playQueue(card: TvCard, list: List<TvCard>): List<TvCard> = when {
-    card.short -> list.filter { it.short && it.videoId != null }
+    // On its own (from a tile's menu) a Short is a list of one.
+    card.short -> list.filter { it.short && it.videoId != null }.ifEmpty { listOf(card) }
     list.isNotEmpty() && list.all { it.key.startsWith(RepositoryTvBrowseSource.ENTRY_PREFIX) } -> list.filter { it.videoId != null }
     else -> emptyList()
 }
@@ -505,7 +556,7 @@ private fun PlayerScreen(
         // "frost" froze as one splotchy picture on the Onn and never showed the video moving behind.
         val frost = remember { com.hhst.youtubelite.ui.design.VideoFrost() }
         val frostSurface = remember { arrayOfNulls<SurfaceView>(1) }
-        VideoSurface(engine, frostSurface)
+        VideoSurface(engine, frostSurface, videoAspect(snapshot))
         TvCaptionLayer(live, captionStyle, lifted = controlsVisible || panel != null)
         if (statsVisible) StatsOverlay(live, Modifier.align(Alignment.TopStart).padding(32.dp))
         // A spinner whenever the video is loading or catching up, controls or not.
@@ -597,7 +648,7 @@ private fun PlayerScreen(
 }
 
 @Composable
-private fun PlayerPanel(
+internal fun PlayerPanel(
     panel: TvPanel,
     /** The panel a player button opened, which decides where a pick goes back to. */
     origin: TvPanel?,
@@ -615,6 +666,9 @@ private fun PlayerPanel(
     onPanel: (TvPanel?) -> Unit,
     onOpenChannel: (String) -> Unit,
     onDownload: () -> Unit,
+    /** Rows of its own a Short puts first in Settings, which is then called More. */
+    more: List<TvPanelRow> = emptyList(),
+    onMore: (String) -> Unit = {},
 ) {
     val pick: (TvPanelRow) -> Unit = { row ->
         applyPick(panel, row.key, engine, player::setSleep)
@@ -668,11 +722,12 @@ private fun PlayerPanel(
                 }
             }
         }
-        TvPanel.Settings -> TvSidePanel("Settings", eyebrow = nowTitle) {
-            TvPanelList(settingsRows(snapshot, sleep) + TvPanelRow(DOWNLOAD, "Download", icon = AppIcon.Download) +
+        TvPanel.Settings -> TvSidePanel(if (more.isEmpty()) "Settings" else "More", eyebrow = nowTitle) {
+            TvPanelList(more + settingsRows(snapshot, sleep) + TvPanelRow(DOWNLOAD, "Download", icon = AppIcon.Download) +
                 TvPanelRow(STATS, "Stats for nerds", if (statsVisible) "On" else "Off", icon = AppIcon.Info),
                 focusKey = settingsReturn) { row ->
                 when (row.key) {
+                    SHORT_NOT_INTERESTED, SHORT_BLOCK -> onMore(row.key)
                     STATS -> onStats()
                     DOWNLOAD -> onDownload()
                     LOOP -> engine.setLoopMode(toggledLoop(snapshot.loopMode))
@@ -702,15 +757,32 @@ private fun PlayerPanel(
  * output rather than a second render path.
  */
 @Composable
-private fun VideoSurface(engine: PlaybackApi, holder: Array<SurfaceView?> = remember { arrayOfNulls<SurfaceView>(1) }) {
-    AndroidView(
-        factory = { context -> SurfaceView(context).also { holder[0] = it; engine.setVideoSurface(it) } },
-        modifier = Modifier.fillMaxSize(),
-    )
-    DisposableEffect(Unit) {
-        onDispose { if (holder[0] != null) engine.setVideoSurface(null) }
+internal fun VideoSurface(engine: PlaybackApi, holder: Array<SurfaceView?> = remember { arrayOfNulls<SurfaceView>(1) },
+    /** The picture's width to height; null fills the space. A surface stretches what it's given, so it takes the video's shape. */
+    aspect: Float? = null) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val room = maxWidth / maxHeight
+        AndroidView(
+            factory = { context -> SurfaceView(context).also { holder[0] = it } },
+            modifier = if (aspect == null || kotlin.math.abs(aspect / room - 1f) < SAME_SHAPE) Modifier.fillMaxSize()
+                else Modifier.size(width = minOf(maxWidth, maxHeight * aspect), height = minOf(maxHeight, maxWidth / aspect)),
+        )
+        // Set after the surface before this one was let go: going from a Short to a video, the old
+        // screen leaves as the new one comes in, and would otherwise take the new surface with it.
+        // In here because the surface is only made once the room for it is known.
+        DisposableEffect(Unit) {
+            holder[0]?.let(engine::setVideoSurface)
+            onDispose { if (holder[0] != null) engine.setVideoSurface(null) }
+        }
     }
 }
+
+/** The playing video's width to height; null until it is known. */
+internal fun videoAspect(snapshot: PlaybackSnapshot): Float? =
+    if (snapshot.videoWidth > 0 && snapshot.videoHeight > 0) snapshot.videoWidth.toFloat() / snapshot.videoHeight else null
+
+/** Closer to the screen's own shape than this, the video just fills it. */
+private const val SAME_SHAPE = 0.02f
 
 /**
  * The full info overlay, sized for a 960 x 540 dp TV screen. From the top: the channel, title
@@ -1525,7 +1597,7 @@ private val THUMB_SIZE = 10.dp
 
 /** What the TV is actually doing, to compare buffering against other apps on the same TV. */
 @Composable
-private fun StatsOverlay(live: () -> PlaybackSnapshot, modifier: Modifier = Modifier) {
+internal fun StatsOverlay(live: () -> PlaybackSnapshot, modifier: Modifier = Modifier) {
     val lines = statsLines(live())
     Column(
         modifier

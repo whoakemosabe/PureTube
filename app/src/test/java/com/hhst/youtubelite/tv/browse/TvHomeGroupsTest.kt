@@ -33,7 +33,7 @@ class TvHomeGroupsTest {
         val playlist = TvCard("p-1", "List", "", "", playlistId = "1")
         assertEquals(listOf(TileAction.Play), tileActions(playlist, signedIn = true))
         val home = video("x", owner = "UC1")
-        assertEquals(TileAction.entries - TileAction.StartOver, tileActions(home, signedIn = true))
+        assertEquals(TileAction.entries - TileAction.StartOver - TileAction.BlockChannel, tileActions(home, signedIn = true))
         assertTrue(TileAction.StartOver in tileActions(home.copy(progress = 0.4f), signedIn = true))
         assertTrue(TileAction.Subscribe !in tileActions(home, signedIn = false))
         val signedOut = tileActions(home, signedIn = false)

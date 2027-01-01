@@ -88,13 +88,15 @@ private fun <T> List<T>.after(current: (T) -> Boolean): T {
  * new line redraws only the captions. [lifted] moves them up clear of the player controls.
  */
 @Composable
-internal fun TvCaptionLayer(live: () -> PlaybackSnapshot, style: SubtitleStyle, lifted: Boolean) {
+internal fun TvCaptionLayer(live: () -> PlaybackSnapshot, style: SubtitleStyle, lifted: Boolean,
+    /** Kept clear at each side; small over a Short, which is narrow. */
+    side: androidx.compose.ui.unit.Dp = 64.dp) {
     val cues by remember { derivedStateOf { live().subtitleCues } }
     if (cues.isEmpty()) return
     val top = style.vertical < 0.5f
     Box(
         Modifier.fillMaxSize().padding(
-            start = 64.dp, end = 64.dp,
+            start = side, end = side,
             top = if (top && lifted) 140.dp else 40.dp,
             bottom = if (!top && lifted) 230.dp else 48.dp,
         ),

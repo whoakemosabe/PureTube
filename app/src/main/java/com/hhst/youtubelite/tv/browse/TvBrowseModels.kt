@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.hhst.youtubelite.search.domain.SearchFilters
+import com.hhst.youtubelite.shorts.domain.ShortsFeed
 import com.hhst.youtubelite.subscriptions.data.SubscriptionsFilter
 
 /** A list's scroll spot and focused tile. */
@@ -51,6 +52,7 @@ internal class TvBrowseModels(private val scope: CoroutineScope, private val sou
     fun identityChanged(generation: Long) {
         if (generation == _identity.value) return
         lists.clear()
+        subscriptionShorts = null
         relatedFor = null
         relatedList = null
         _opened.value = emptyList()
@@ -67,6 +69,7 @@ internal class TvBrowseModels(private val scope: CoroutineScope, private val sou
     fun reloadLists() {
         val showing = _section.value
         lists.forEach { (section, list) -> if (section == showing) list.reload() else list.markStale() }
+        subscriptionShorts?.markStale()
         places.clear()
     }
 
@@ -78,6 +81,7 @@ internal class TvBrowseModels(private val scope: CoroutineScope, private val sou
     fun cameBack(awayMs: Long) {
         if (awayMs >= STALE_AFTER_MS) {
             lists.values.forEach(TvListModel::markStale)
+            subscriptionShorts?.markStale()
             refresh(_section.value)
             places.clear()
         } else {
@@ -95,6 +99,10 @@ internal class TvBrowseModels(private val scope: CoroutineScope, private val sou
             else -> listOf(section)
         }
         sections.forEach { lists[it]?.reload() }
+        if (section == TvSection.Shorts) {
+            subscriptionShorts?.reload()
+            ShortsFeed.entries.forEach { places.remove(shortsPlace(it)) }
+        }
         sections.forEach { places.remove(it.name) }
         if (section == TvSection.Home) places.remove("home")
         if (section == TvSection.Channels) _channelFilter.value = ""
@@ -106,7 +114,7 @@ internal class TvBrowseModels(private val scope: CoroutineScope, private val sou
     /** The paged list these cards were read from, so a playlist keeps paging while it plays. */
     fun sourceOf(cards: List<TvCard>): TvListModel? {
         if (cards.isEmpty()) return null
-        val candidates = lists.values + searchResults + _opened.value.flatMap { page ->
+        val candidates = lists.values + listOfNotNull(subscriptionShorts) + searchResults + _opened.value.flatMap { page ->
             when (page) {
                 is TvOpen.Playlist -> listOf(page.list)
                 is TvOpen.Channel -> page.model.openLists()
@@ -133,6 +141,43 @@ internal class TvBrowseModels(private val scope: CoroutineScope, private val sou
                 TvSection.Playlists -> source.playlists(cursor)
                 TvSection.WatchLater -> source.playlist(RepositoryTvBrowseSource.WATCH_LATER, cursor)
                 else -> section.explore?.let { source.explore(it, cursor) } ?: TvPage(emptyList())
+            }
+        }
+    }
+
+    private var subscriptionShorts: TvListModel? = null
+    private val _shortsFeed = MutableStateFlow(ShortsFeed.ForYou)
+    /** Which Shorts the Shorts section shows; Home's shelf always has the ones picked for you. */
+    val shortsFeed: StateFlow<ShortsFeed> = _shortsFeed.asStateFlow()
+
+    fun pickShortsFeed(feed: ShortsFeed) { _shortsFeed.value = feed }
+
+    fun shorts(feed: ShortsFeed): TvListModel = when (feed) {
+        ShortsFeed.ForYou -> list(TvSection.Shorts)
+        ShortsFeed.Subscriptions -> subscriptionShorts
+            ?: TvListModel(scope) { cursor -> source.subscriptionShorts(cursor) }.also { subscriptionShorts = it }
+    }
+
+    fun shortSeen(videoId: String) = source.shortSeen(videoId)
+
+    /** Not interested, or with [wholeChannel] Don't recommend channel: gone here at once, whatever YouTube answers. */
+    fun hideShort(card: TvCard, channelId: String?, wholeChannel: Boolean) {
+        val channel = channelId?.takeIf(String::isNotBlank)
+        if (wholeChannel && channel == null) {
+            _notice.value = "Couldn't find this Short's channel."
+            return
+        }
+        val gone: (TvCard) -> Boolean = { it.short && (it.videoId == card.videoId || (wholeChannel && it.ownerId == channel)) }
+        (listOfNotNull(lists[TvSection.Shorts], subscriptionShorts) + searchResults).forEach { it.removeAll(gone) }
+        _notice.value = if (wholeChannel) "You won't see Shorts from ${card.author?.takeIf(String::isNotBlank) ?: "this channel"} here."
+            else "Got it. You won't see this Short again."
+        scope.launch {
+            try {
+                source.hideShort(card, channel, wholeChannel)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // YouTube didn't take it; on this TV it's hidden all the same.
             }
         }
     }
@@ -345,11 +390,14 @@ internal class TvBrowseModels(private val scope: CoroutineScope, private val sou
             }
     }
 
-    private companion object {
+    companion object {
+        fun shortsPlace(feed: ShortsFeed) = "shorts-${feed.name}"
+
+
         /** Channel to playlist to channel… stays this deep; older pages drop off. */
-        const val MAX_OPEN = 8
+        private const val MAX_OPEN = 8
         /** Lists older than this read again when the TV comes back (the phone's Home uses 15 min). */
-        const val STALE_AFTER_MS = 30 * 60 * 1000L
+        private const val STALE_AFTER_MS = 30 * 60 * 1000L
     }
 }
 

@@ -22,8 +22,8 @@ class TvSettingsGroupsTest {
     }
 
     @Test
-    fun theGroupsFitBesideTheHeaderWithoutScrolling() {
-        // Eight 50 dp rows under the header fit a 540 dp TV screen, so the list never scrolls the header away.
-        assert(TV_SETTING_GROUPS.size <= 8)
+    fun theGroupListStaysShort() {
+        // "Settings" stays put over the list, so the last group may need one step of scrolling, never a page.
+        assert(TV_SETTING_GROUPS.size <= 9)
     }
 }

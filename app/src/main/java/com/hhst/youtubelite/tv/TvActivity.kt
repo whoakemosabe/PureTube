@@ -66,6 +66,10 @@ class TvActivity : ComponentActivity() {
     private val accounts = MutableStateFlow(com.hhst.youtubelite.tv.browse.TvAccounts())
     private val prefs: ExtensionManager by inject()
     private lateinit var settings: ExtensionTvSettings
+    private val shortsExtras by lazy {
+        TvShortsExtras(getKoin().getOrNull<com.hhst.youtubelite.shorts.domain.ShortsLimit>(),
+            getKoin().getOrNull<com.hhst.youtubelite.shorts.data.ShortsMediaPreloader>())
+    }
     private val captions: TvCaptionStyleStore by lazy { CachedCaptionStyle(get<JsonCache>()) }
     private val chat: LiveChatViewModel by lazy {
         ViewModelProvider(this, object : ViewModelProvider.Factory {
@@ -171,7 +175,8 @@ class TvActivity : ComponentActivity() {
                     openSignIn = { TvSignInSession(MediaSignInService(get<OkHttpClient>(), PreferencesAuthStore(this@TvActivity))) },
                     onOpenDownloads = { DownloadUi.openManager(this@TvActivity) },
                     onDownload = { id, title, author, artwork -> DownloadUi.showSingleConfirm(this@TvActivity, id, title, author, artwork) },
-                    onExit = ::finish)
+                    onExit = ::finish,
+                    shorts = shortsExtras)
                 TvClock(clockDimmed.value, note = clockNote.value, modifier = androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopEnd)
                     .padding(top = 24.dp, end = 40.dp))
                }

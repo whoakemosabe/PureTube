@@ -62,7 +62,9 @@ internal class TvListModel(
     }
 
     /** Drops one tile (Not interested) without reading the list again. */
-    fun remove(key: String) = _state.update { it.copy(cards = it.cards.filterNot { card -> card.key == key }) }
+    fun remove(key: String) = removeAll { it.key == key }
+
+    fun removeAll(gone: (TvCard) -> Boolean) = _state.update { it.copy(cards = it.cards.filterNot(gone)) }
 
     /** Read again the next time the list comes on screen, instead of now. */
     fun markStale() { stale = true }

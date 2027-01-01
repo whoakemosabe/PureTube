@@ -96,6 +96,7 @@ internal enum class TileAction(val label: String, val icon: AppIcon) {
     StartOver("Play from the start", AppIcon.Refresh),
     PlayNext("Play next", AppIcon.QueueAdd),
     NotInterested("Not interested", AppIcon.Block),
+    BlockChannel("Don't recommend channel", AppIcon.Block),
     Dislike("Dislike", AppIcon.Dislike),
     WatchLater("Save to Watch later", AppIcon.Clock),
     Subscribe("Subscribe", AppIcon.Bell),
@@ -113,7 +114,9 @@ internal fun tileActions(card: TvCard, signedIn: Boolean): List<TileAction> = bu
     if ((card.progress ?: 0f) > 0f && !card.live) add(TileAction.StartOver)
     add(TileAction.PlayNext)
     // Only Home's own tiles carry what YouTube needs for this.
-    if (signedIn && card.key.startsWith("v-")) add(TileAction.NotInterested)
+    // A Short is hidden on this TV too, so it needs neither an account nor YouTube's answer.
+    if (card.short || (signedIn && card.key.startsWith("v-"))) add(TileAction.NotInterested)
+    if (card.short && !card.ownerId.isNullOrBlank()) add(TileAction.BlockChannel)
     if (signedIn) add(TileAction.Dislike)
     if (signedIn) add(TileAction.WatchLater)
     val hasChannel = !card.ownerId.isNullOrBlank()
@@ -467,18 +470,22 @@ internal fun SubscriptionsFilter.label(): String = when (this) {
     SubscriptionsFilter.Posts -> "Posts"
 }
 
-/** Search's filters as three pills that each step to the next choice when pressed. */
+/** Search's types as tabs, then upload date and order as pills that step to the next choice when pressed. */
 @Composable
 internal fun SearchFilterPills(
     filters: SearchFilters,
     onChange: (SearchFilters) -> Unit,
     modifier: Modifier = Modifier,
-    /** Takes focus when a search starts: the first pill, which is always on screen. */
+    /** Takes focus when a search starts: the picked type, which is always on screen. */
     first: FocusRequester? = null,
 ) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        FrostPill("Type: ${filters.type.label}", { onChange(filters.copy(type = filters.type.next())) },
-            first?.let { Modifier.focusRequester(it) } ?: Modifier, selected = filters.type != SearchResultType.All)
+        // What to look for, side by side: one press on Shorts shows only Shorts.
+        SearchResultType.entries.forEach { type ->
+            val target = if (type == filters.type && first != null) Modifier.focusRequester(first) else Modifier
+            FrostPill(type.label, { onChange(filters.copy(type = type)) }, target, selected = type == filters.type)
+        }
+        androidx.compose.foundation.layout.Spacer(Modifier.width(10.dp))
         FrostPill("Uploaded: ${filters.uploaded.label}", { onChange(filters.copy(uploaded = filters.uploaded.next())) },
             selected = filters.uploaded != SearchUploadDate.Anytime)
         FrostPill("Sort: ${filters.sort.label}", { onChange(filters.copy(sort = filters.sort.next())) },

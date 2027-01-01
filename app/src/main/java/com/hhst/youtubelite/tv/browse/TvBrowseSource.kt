@@ -127,6 +127,12 @@ internal interface TvBrowseSource {
     /** Tells YouTube you're not interested; false when the tile can't say that (no account, not a feed tile). */
     suspend fun notInterested(card: TvCard): Boolean = false
     suspend fun shorts(cursor: String?): TvPage
+    /** Shorts from the channels you're subscribed to only. */
+    suspend fun subscriptionShorts(cursor: String?): TvPage = TvPage(emptyList())
+    /** A Short played: the feeds don't bring it back while Hide seen Shorts is on. */
+    fun shortSeen(videoId: String) {}
+    /** Keeps this Short, or with [wholeChannel] every Short of [channelId], out of the feeds from now on, and tells YouTube if it can. */
+    suspend fun hideShort(card: TvCard, channelId: String?, wholeChannel: Boolean) {}
     /** The Explore page for one category; its shelves come flattened into one grid. */
     suspend fun explore(category: String, cursor: String?): TvPage
     suspend fun channels(cursor: String?): TvPage
@@ -203,7 +209,24 @@ internal class RepositoryTvBrowseSource(
 
     private val shortsFeed by lazy { repos.shorts(null, null) }
 
-    override suspend fun shorts(cursor: String?): TvPage {
+    private val subscriptionFeed by lazy { repos.subscriptionShorts() }
+
+    override fun shortSeen(videoId: String) { repos.shortsMemory?.markSeen(videoId) }
+
+    override suspend fun hideShort(card: TvCard, channelId: String?, wholeChannel: Boolean) {
+        val id = card.videoId ?: return
+        // On this TV first, so it holds even when YouTube doesn't take it.
+        if (wholeChannel && !channelId.isNullOrBlank()) repos.shortsMemory?.block(channelId) else repos.shortsMemory?.hide(id)
+        if (!signedIn) return
+        val item = ShortItem(id, card.title, card.author.orEmpty(), channelId.orEmpty(), card.artwork, "", "", "")
+        if (wholeChannel) repos.shortsFeedback.dontRecommend(item) else repos.shortsFeedback.notInterested(item)
+    }
+
+    override suspend fun shorts(cursor: String?): TvPage = shorts(shortsFeed, cursor)
+
+    override suspend fun subscriptionShorts(cursor: String?): TvPage = shorts(subscriptionFeed, cursor)
+
+    private suspend fun shorts(shortsFeed: com.hhst.youtubelite.shorts.data.ShortsRepository, cursor: String?): TvPage {
         // Hide Shorts empties the Shorts section and shelf too.
         if (visibility().hideShorts) return TvPage(emptyList())
         var page = if (cursor == null) shortsFeed.shorts() else shortsFeed.shortsNext(cursor)
@@ -360,7 +383,7 @@ internal class RepositoryTvBrowseSource(
             key = "s-${item.id}", title = item.title, subtitle = listOf(item.author, item.views).filter(String::isNotBlank).joinToString(" • "),
             // The tall frame YouTube keeps for every Short, when the feed sent no picture.
             artwork = item.artwork.ifBlank { "https://i.ytimg.com/vi/${item.id}/oar2.jpg" },
-            videoId = item.id, author = item.author, short = true,
+            videoId = item.id, author = item.author, short = true, ownerId = item.channelId.ifBlank { null },
         )
 
         internal fun videoCard(video: FeedItem.Video) = TvCard(

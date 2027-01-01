@@ -83,6 +83,9 @@ internal interface TvSettingsStore {
     val choices: StateFlow<Map<String, String>> get() = MutableStateFlow(emptyMap())
     fun choose(key: String, value: String) {}
     fun clearSearchHistory() {}
+    /** Channels hidden with Don't recommend channel, and showing their Shorts again. */
+    val blockedShortsChannels: Int get() = 0
+    fun clearBlockedShorts() {}
     /** The accent colour, shared with the phone screens. */
     val accent: com.hhst.youtubelite.ui.theme.AccentColor get() = com.hhst.youtubelite.ui.theme.AppAppearance.accent
     fun setAccent(color: com.hhst.youtubelite.ui.theme.AccentColor) = com.hhst.youtubelite.ui.theme.AppAppearance.updateAccent(color)
@@ -114,6 +117,10 @@ internal class ExtensionTvSettings(private val prefs: ExtensionManager) : TvSett
             com.hhst.youtubelite.data.media.ContentRepositories::class.java).suggestions.clear()
     }
 
+    private val shortsMemory get() = org.koin.java.KoinJavaComponent.getKoin().getOrNull<com.hhst.youtubelite.shorts.data.ShortsMemory>()
+    override val blockedShortsChannels: Int get() = shortsMemory?.blockedCount ?: 0
+    override fun clearBlockedShorts() { shortsMemory?.clearBlocked() }
+
     fun close() = prefs.removeOnChangedListener(listener)
 }
 
@@ -133,7 +140,7 @@ internal data class TvAction(val id: String, override val title: String) : TvSet
 internal data class TvToggleGroup(val title: String, val toggles: List<TvSetting>, val icon: AppIcon? = null)
 
 /** Keys whose change alters what browse lists show, so they are read again. */
-internal val LIST_KEYS = setOf(PreferenceKeys.ENABLE_HIDE_SHORTS, PreferenceKeys.ENABLE_HIDE_WATCHED)
+internal val LIST_KEYS = setOf(PreferenceKeys.ENABLE_HIDE_SHORTS, PreferenceKeys.ENABLE_HIDE_WATCHED, PreferenceKeys.HIDE_SEEN_SHORTS)
 
 internal const val ACTION_ACCOUNT = "account"
 internal const val ACTION_PHONES = "phones"
@@ -141,6 +148,7 @@ internal const val ACTION_UPDATES = "updates"
 internal const val ACTION_CLEAR_SEARCH = "clear_search"
 internal const val ACTION_SEND_LOG = "send_log"
 internal const val ACTION_ACCENT = "accent"
+internal const val ACTION_CLEAR_BLOCKED = "clear_blocked_shorts"
 
 /**
  * Every phone setting that means something on a TV (gestures, PiP and haptics don't), in
@@ -164,7 +172,6 @@ internal val TV_SETTING_GROUPS = listOf(
     ), AppIcon.Home),
     TvToggleGroup("Playback", listOf(
         TvToggle(PreferenceKeys.ENABLE_AUTOPLAY, "Autoplay", "Play the next video when one ends"),
-        TvToggle(PreferenceKeys.SHORTS_AUTO_ADVANCE, "Shorts auto-advance", "Play the next Short when one ends"),
         TvToggle(PreferenceKeys.REMEMBER_LAST_POSITION, "Resume videos", "Start where you left off"),
         TvChoice(com.hhst.youtubelite.extension.PreferenceChoices.DEFAULT_QUALITY_WIFI, "Default quality"),
         TvToggle(PreferenceKeys.REMEMBER_QUALITY, "Remember quality", "Keep the quality you last picked for the next video"),
@@ -176,6 +183,13 @@ internal val TV_SETTING_GROUPS = listOf(
         TvToggle(PreferenceKeys.ENABLE_HIDE_RELATED, "Hide recommended videos", "No recommended row under the player"),
         TvToggle(PreferenceKeys.FAST_CONNECTION, "Fast connection (HTTP/3)", "Turn off if videos stop loading"),
     ), AppIcon.Play),
+    TvToggleGroup("Shorts", listOf(
+        TvToggle(PreferenceKeys.SHORTS_AUTO_ADVANCE, "Play next Short automatically", "When a Short ends, go to the next one instead of replaying it"),
+        TvToggle(PreferenceKeys.HIDE_SEEN_SHORTS, "Hide Shorts you've seen", "A Short you've watched doesn't come back in the Shorts feeds"),
+        TvToggle(PreferenceKeys.REMEMBER_SHORTS_PLAYBACK, "Remember speed and quality", "Shorts keep their own, apart from your other videos"),
+        TvChoice(com.hhst.youtubelite.extension.PreferenceChoices.SHORTS_DAILY_LIMIT, "Daily Shorts limit"),
+        TvAction(ACTION_CLEAR_BLOCKED, "Hidden Shorts channels"),
+    ), AppIcon.Shorts),
     TvToggleGroup("Captions & audio", listOf(
         TvToggle(PreferenceKeys.CAPTIONS_ON, "Captions on", "Turn captions on for every video"),
         TvChoice(com.hhst.youtubelite.extension.PreferenceChoices.CAPTION_LANGUAGE, "Caption language"),
@@ -256,6 +270,7 @@ internal fun SettingsSection(
     // Settings opens on its group list, at the group last looked at.
     LaunchedEffect(Unit) { com.hhst.youtubelite.tv.requestFocusSoon(groupFocus[selected]) }
     val group = TV_SETTING_GROUPS[selected]
+    var blocked by remember { mutableIntStateOf(settings.blockedShortsChannels) }
 
     fun act(action: TvAction) { when (action.id) {
         ACTION_ACCOUNT -> if (account != null) onSignOut() else onSignIn()
@@ -270,6 +285,11 @@ internal fun SettingsSection(
                 if (logShare == LogShareUi.Writing) logShare = offer?.let(LogShareUi::Ready) ?: LogShareUi.Failed
                 else com.hhst.youtubelite.tv.TvLogShare.stop()
             }
+        }
+        ACTION_CLEAR_BLOCKED -> {
+            settings.clearBlockedShorts()
+            blocked = settings.blockedShortsChannels
+            context.showMessage("Their Shorts show again")
         }
         ACTION_CLEAR_SEARCH -> {
             settings.clearSearchHistory()
@@ -363,8 +383,16 @@ internal fun SettingsSection(
                         }
                         is TvAction -> TvMenuRow(actionTitle(setting, account), { act(setting) },
                             base.then(cell).then(if (setting.id == ACTION_SEND_LOG) Modifier.focusRequester(logRow) else Modifier),
-                            summary = actionSummary(setting, account, link, version),
-                            enabled = setting.id != ACTION_PHONES || link.pairedPhones.isNotEmpty())
+                            summary = if (setting.id == ACTION_CLEAR_BLOCKED) when (blocked) {
+                                0 -> "None. Hide one from a Short's menu with Don't recommend channel"
+                                1 -> "1 channel. Press to show its Shorts again"
+                                else -> "$blocked channels. Press to show their Shorts again"
+                            } else actionSummary(setting, account, link, version),
+                            enabled = when (setting.id) {
+                                ACTION_PHONES -> link.pairedPhones.isNotEmpty()
+                                ACTION_CLEAR_BLOCKED -> blocked > 0
+                                else -> true
+                            })
                     }
                 }
             }

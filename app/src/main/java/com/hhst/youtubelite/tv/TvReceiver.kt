@@ -93,7 +93,9 @@ internal class TvReceiver(context: Context, private val engine: PlaybackApi, sto
     }
 
     /** A video picked on the TV itself, from a row or a search. */
-    fun playLocal(videoId: String, title: String, author: String?, startMs: Long? = null) {
+    fun playLocal(videoId: String, title: String, author: String?, startMs: Long? = null, short: Boolean = false) {
+        // Shorts loop (or advance) and keep their own speed and quality.
+        engine.setShortsMode(short)
         _nowPlaying.value = TvNowPlaying(videoId, title, author)
         pendingStart = startMs?.let { PendingStart(videoId, it, autoplay = true) }
         engine.setVideoVisible(true)
@@ -112,6 +114,7 @@ internal class TvReceiver(context: Context, private val engine: PlaybackApi, sto
             is TvLinkMessage.Load -> {
                 _nowPlaying.value = TvNowPlaying(message.videoId, message.title, message.author, fromPhone = true)
                 pendingStart = PendingStart(message.videoId, message.startMs.coerceAtLeast(0), message.autoplay)
+                engine.setShortsMode(false)
                 engine.setVideoVisible(true)
                 engine.play(message.videoId)
                 applyPendingStart(engine.snapshot.value)

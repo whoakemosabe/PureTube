@@ -162,7 +162,21 @@ fun TvSettingsPlaybackScreenshot() = Browse(settingsGroup = 2) { select(TvSectio
 @PreviewTest
 @Preview(name = "TV", widthDp = 960, heightDp = 540)
 @Composable
-fun TvSettingsSponsorBlockScreenshot() = Browse(settingsGroup = 4) { select(TvSection.Settings) }
+fun TvSettingsShortsScreenshot() = Browse(settingsGroup = 3) { select(TvSection.Settings) }
+
+@PreviewTest
+@Preview(name = "TV", widthDp = 960, heightDp = 540)
+@Composable
+fun TvSearchShortsScreenshot() = Browse(focus = "q2") {
+    select(TvSection.Search)
+    filterSearch(SearchFilters(type = com.hhst.youtubelite.search.domain.SearchResultType.Shorts))
+    search("caving")
+}
+
+@PreviewTest
+@Preview(name = "TV", widthDp = 960, heightDp = 540)
+@Composable
+fun TvSettingsSponsorBlockScreenshot() = Browse(settingsGroup = 5) { select(TvSection.Settings) }
 
 @PreviewTest
 @Preview(name = "TV", widthDp = 960, heightDp = 540)
