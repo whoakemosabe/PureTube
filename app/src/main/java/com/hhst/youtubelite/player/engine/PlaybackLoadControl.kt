@@ -6,7 +6,7 @@ import androidx.media3.exoplayer.DefaultLoadControl
 /**
  * Bound compressed samples too: a 50 s high-bitrate buffer can exhaust a 256 MB heap.
  *
- * A TV gets a larger share (Matt, 2026-12-09: buffering on the TV). It plays 4K and HDR, at
+ * A TV gets a larger share (buffering on the TV). It plays 4K and HDR, at
  * 20 to 40 Mbit/s, and an eighth of a TV's small heap held only a few seconds of that, so any
  * dip in the Wi-Fi ran the buffer dry. A quarter of the heap, up to 96 MB, holds 20 s or more.
  */

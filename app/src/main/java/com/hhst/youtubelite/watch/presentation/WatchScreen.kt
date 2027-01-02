@@ -1094,7 +1094,7 @@ internal object PlayerGlow {
     const val SPILL_DP = 260f
     const val DARK_ALPHA = 0.5f
     const val LIGHT_ALPHA = 0.3f
-    /** The glow is the accent colour (Matt, 2026-11-23), not the video's own picture. */
+    /** The glow is the accent colour, not the video's own picture. */
     const val FOLLOWS_ACCENT = true
     /** The accent glow is a plain gradient; only the picture glow needs Android 12's blur. */
     val available: Boolean get() = FOLLOWS_ACCENT || android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S

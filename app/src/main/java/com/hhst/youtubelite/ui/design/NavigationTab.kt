@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
  * draws its tabs through this, so spacing and the current tab look the same everywhere
  * (LiTube #397). The current tab is the accent colour with a soft glow of it falling from
  * above, like a light shining down; the others are the secondary colour. In the side rail the
- * light shines in from the window's edge instead (Matt, 2026-12-18), see [LocalTabGlowFromSide].
+ * light shines in from the window's edge instead, see [LocalTabGlowFromSide].
  * The account picture replaces the icon only when there is one.
  */
 @Composable

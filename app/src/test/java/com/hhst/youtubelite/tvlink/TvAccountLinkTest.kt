@@ -37,7 +37,7 @@ class TvAccountLinkTest {
         MediaSession.completeSignIn(
             SignInClient("client", "secret", "device"),
             AccessToken("access", "refresh", Long.MAX_VALUE),
-            listOf(Account("a1", "Matt", null, null, false, false, null), Account("a2", "Brand", null, null, true, false, "page")),
+            listOf(Account("a1", "Sam", null, null, false, false, null), Account("a2", "Brand", null, null, true, false, "page")),
         )
     }
 

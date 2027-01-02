@@ -32,8 +32,7 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
 /**
- * Video and audio bytes over HTTP/3 (QUIC) through Android's built-in HttpEngine (Matt,
- * 2026-11-29). QUIC copes with weak Wi-Fi and mobile data better than TCP. Only plain GET
+ * Video and audio bytes over HTTP/3 (QUIC) through Android's built-in HttpEngine. QUIC copes with weak Wi-Fi and mobile data better than TCP. Only plain GET
  * reads of googlevideo media go this way; everything else, and every read the engine can't
  * start, takes the usual OkHttp connection, so a QUIC problem costs one fallback, not a video.
  */

@@ -65,7 +65,7 @@ object MenuSheetLayout {
     const val WidthWideShort = 400f
     const val BottomInset = 24f
     const val Corner = 12f
-    /** Taller rows with 18 sp labels (Matt, 2026-11-23): easier to read and to hit. */
+    /** Taller rows with 18 sp labels: easier to read and to hit. */
     const val RowHeight = 56f
     const val RowStart = 22f
     const val RowVertical = 2f

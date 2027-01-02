@@ -105,7 +105,7 @@ internal enum class TileAction(val label: String, val icon: AppIcon) {
 
 /** The actions that make sense for [card]: videos get all of them, a playlist only opens. */
 internal fun tileActions(card: TvCard, signedIn: Boolean): List<TileAction> = buildList {
-    // Open channel leads a video's menu (Matt, 2026-12-08). Tiles that don't name their
+    // Open channel leads a video's menu. Tiles that don't name their
     // channel look it up when it's picked.
     if (card.videoId != null) add(TileAction.Channel)
     add(TileAction.Play)

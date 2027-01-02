@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.backdrops.LayerBackdrop
 
 /**
- * Where the tabs go (Matt, 2026-12-18). Windows 600 dp wide or more (tablets, open
+ * Where the tabs go. Windows 600 dp wide or more (tablets, open
  * foldables, phones on their side) show the tabs in a glass rail down the start edge, and the
  * page moves over by the rail's width. Narrower windows keep the bottom tab bar.
  */

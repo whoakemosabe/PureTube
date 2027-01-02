@@ -6,7 +6,7 @@ import androidx.media3.common.TrackSelectionParameters.AudioOffloadPreferences
 import androidx.media3.common.util.UnstableApi
 
 /**
- * Low-power audio (Matt, 2026-11-29). With the picture off (background or screen-off play),
+ * Low-power audio. With the picture off (background or screen-off play),
  * the phone's audio chip can decode the sound itself while the main processor sleeps.
  * Media3 uses it only when no video track plays and the device reports support for the
  * format, speed changes and gapless joins; otherwise playback stays exactly as before.

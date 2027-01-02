@@ -199,7 +199,7 @@ enum class FeedMenuKind(val actions: List<FeedMenuAction>) {
 
 fun FeedMenuKind.productionActions(signedIn: Boolean = false, video: FeedItem.Video? = null): List<FeedMenuAction> = when (this) {
     FeedMenuKind.Video -> buildList {
-        // First, so it's right under your thumb when the menu opens (Matt, 2026-12-08).
+        // First, so it's right under your thumb when the menu opens.
         add(FeedMenuAction.OpenChannel)
         addAll(listOf(FeedMenuAction.Queue, FeedMenuAction.Download, FeedMenuAction.WatchLater, FeedMenuAction.SaveToPlaylist, FeedMenuAction.Share))
         add(video.watchMarkAction())
@@ -233,7 +233,7 @@ sealed interface HomeNavigationRequest {
     data class OpenVerification(val challengeUrl: String) : HomeNavigationRequest
     data object VoiceSearch : HomeNavigationRequest
     data object Explore : HomeNavigationRequest
-    /** The gear in the top bar: Settings in one tap (Matt, 2026-11-23). */
+    /** The gear in the top bar: Settings in one tap. */
     data object Settings : HomeNavigationRequest
 }
 

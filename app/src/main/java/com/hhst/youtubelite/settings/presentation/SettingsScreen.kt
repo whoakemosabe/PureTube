@@ -89,7 +89,7 @@ fun SettingsScreen(
                     SettingsPage.Home -> {
                         AppText(stringResource(R.string.settings_title), Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp)
                             .semantics { heading() }, size = 34, line = 40, weight = FontWeight.Black)
-                        // Everything on one page (Matt, 2026-11-23): no sub-page to open first.
+                        // Everything on one page: no sub-page to open first.
                         GeneralSettings(preferences, onToggle, onSelectTheme, onSelectAccent, feedLayout, onSelectFeedLayout, onSelectLanguage,
                             youtubeLinks, onOpenLinkSettings, onOpenYoutubeSettings)
                         ShortsSettings(preferences, onToggle, choices, onChoose, blockedShortsChannels, onClearBlockedShorts)

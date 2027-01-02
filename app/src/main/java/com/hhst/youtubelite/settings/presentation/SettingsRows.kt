@@ -32,7 +32,7 @@ import com.hhst.youtubelite.ui.design.DesignTokens
 
 /**
  * One Settings section: a bold red heading over a rounded card of rows. Settings is one
- * page now (Matt, 2026-11-23), so the headings are what the eye scans for.
+ * page now, so the headings are what the eye scans for.
  */
 @Composable
 internal fun SettingsSection(label: String, content: @Composable ColumnScope.() -> Unit) {

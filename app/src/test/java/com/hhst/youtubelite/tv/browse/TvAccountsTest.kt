@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TvAccountsTest {
-    private val two = listOf(TvAccount("me", "Matt", "matt@example.com", null), TvAccount("brand", "Brand", null, null))
+    private val two = listOf(TvAccount("me", "Sam", "sam@example.com", null), TvAccount("brand", "Brand", null, null))
 
     @Test fun everyAccountThenTheWaysOut() {
         assertEquals(

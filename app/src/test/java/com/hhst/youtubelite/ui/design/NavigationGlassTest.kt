@@ -6,7 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The bottom tab bar's clear glass with a refracting rim (Matt, 2026-11-23). */
+/** The bottom tab bar's clear glass with a refracting rim. */
 class NavigationGlassTest {
     // Kyant's lens needs corner radii to trace the rim; any other shape throws at draw time.
     @Test fun theBarShapeHasCornersForTheLens() = assertTrue(NavigationGlass.Shape is CornerBasedShape)
@@ -28,7 +28,7 @@ class NavigationGlassTest {
         assertTrue(HeaderGlass.BottomRadius == NavigationGlass.TopRadius)
     }
 
-    // One pane under the top bar and chips (Matt, 2026-11-25): it starts above the top bar, so
+    // One pane under the top bar and chips: it starts above the top bar, so
     // its bent top edge is off screen, and ends at the chips' bottom, where the rim is.
     @Test fun theHeaderIsOnePaneFromAboveTheTopBarToTheChipsBottom() {
         val shown = HeaderGlass.pane(topBarHeight = 48f, chipHeight = 48f, chipTravel = 108f, hidden = 0f)

@@ -251,7 +251,7 @@ jobs:
               git log --no-merges --pretty='- %s' "$prev..HEAD" | head -25
               echo
             fi
-            echo "Puretube — ad-free YouTube for Android. Built from ${GITHUB_SHA}."
+            echo "Puretube — ad-free YouTube for Android."
           } > notes.md
 
       - name: Publish release

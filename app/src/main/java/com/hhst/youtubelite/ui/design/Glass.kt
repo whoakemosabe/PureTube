@@ -49,7 +49,7 @@ private val glassBase: Color @Composable get() = DesignTokens.Background
 private val glassDark: Boolean @Composable get() = LocalAppColors.current.dark
 
 /**
- * The bottom tab bar's glass (Matt, 2026-11-23): clearer than the top bars, with rounded
+ * The bottom tab bar's glass: clearer than the top bars, with rounded
  * top corners and a band along the top edge that bends the feed behind it like the rim of a
  * glass pane (Kyant's lens refraction, Android 13+). A soft light line traces the rim.
  */
@@ -69,8 +69,8 @@ fun Modifier.navigationGlass(backdrop: LayerBackdrop): Modifier =
     clearGlass(backdrop, NavigationGlass.Shape, rim = GlassRim.Top)
 
 /**
- * The header's glass, matching the tab bar (Matt, 2026-11-23): the same clear tint and blur.
- * The top bar and the chip strip sit on one pane (Matt, 2026-11-25): two panes showed a seam,
+ * The header's glass, matching the tab bar: the same clear tint and blur.
+ * The top bar and the chip strip sit on one pane: two panes showed a seam,
  * because the lens bends every edge of a pane, so the chip strip's own sides and top edge
  * read as a pill inside the header. The one pane has the rounded, refracting rim along its
  * bottom edge and reaches [RefractionHeight][NavigationGlass.RefractionHeight] above the top

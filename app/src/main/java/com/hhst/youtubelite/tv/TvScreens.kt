@@ -281,7 +281,7 @@ internal fun TvApp(receiver: TvReceiver, engine: PlaybackApi, browse: TvBrowseMo
                     onSignOut = onSignOut, onSignIn = { signingIn = true }, onOpenDownloads = onOpenDownloads,
                     onDownload = onDownload, onExit = onExit)
             }
-            // A newer Puretube: the panel with what's new pops up over Home (Matt wants this, not a bar, on the TV).
+            // A newer Puretube: the panel with what's new pops up over Home (not a bar, on the TV).
             if (tvUpdateWaiting()) TvUpdatePanel()
         }
         // Idle with nothing playing (browsing, or a paused video): Home's pictures fill the

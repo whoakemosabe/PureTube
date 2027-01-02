@@ -42,7 +42,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * The app's small moving icons (Matt, 2026-12-20): play/pause morph, the thumb pop, the
+ * The app's small moving icons: play/pause morph, the thumb pop, the
  * subscribe bell, the Puretube loader, download arrow to check, and the tab hop. Phone,
  * tablet and TV draw them through these, so they move the same everywhere.
  *

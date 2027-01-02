@@ -391,8 +391,8 @@ internal fun Modifier.glassCircle(): Modifier = this.clip(CircleShape)
  * Cinematic line: times sit at the ends of a hairline bar with the chapter name
  * centred above it. Under the bar, one dock of frosted glass holds the buttons: how
  * you watch on the left (CC, speed, quality), this video on the right (comments, loop,
- * queue, PiP, fullscreen). Play, Previous and Next stay in the middle of the picture
- * (Matt, 2026-12-19). An upright phone's small player keeps CC, speed and fullscreen.
+ * queue, PiP, fullscreen). Play, Previous and Next stay in the middle of the picture.
+ * An upright phone's small player keeps CC, speed and fullscreen.
  *
  * Position/buffered arrive as [State]s and are consumed only by the time bar
  * and the time labels, so 4 Hz playback ticks never recompose this bar.
